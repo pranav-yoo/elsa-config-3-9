@@ -6,12 +6,12 @@ namespace ilworkflow.Tests;
 /// <summary>
 /// Executes the actual MAIN SEQUENCE of the repository's .http files without logging tokens
 /// (ports of Tests/VerifyConfiguredRequests.py and Tests/VerifyHttpSequence.py).
-/// Requires accounts provisioned by Authentication.http or <see cref="ConfiguredWorkflowTests"/>.
+/// Requires accounts provisioned by Authentication.http.
 /// </summary>
 public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposable
 {
-    private static readonly string[] TaskLists = ["aTasks", "bTasks", "cTasks", "dTasks", "observedTasks", "observedDanTask"];
-    private static readonly string[] FinishedNames = ["finishedInstance", "observedFinished"];
+    private static readonly string[] TaskLists = ["aTasks", "bTasks", "cTasks", "dTasks"];
+    private static readonly string[] FinishedNames = ["finishedInstance"];
 
     private readonly LiveApi api = new(TimeSpan.FromSeconds(30));
     private readonly Dictionary<string, JsonNode?> responses = new();
@@ -29,40 +29,6 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
             variables[name + "Id"] = users.First(u => (string)u!["name"]! == "configured-" + name)!["id"]!.ToString();
         var count = await RunAsync(["Workflow-Configuration.http", "Ticket-Workflow.http"]);
         output.WriteLine($"PASS {count} actual HTTP-file requests; named response IDs/revisions and status filters verified");
-    }
-
-    [Fact]
-    public async Task ObservedTasksFile_MainSequence_PaginationAndVersionSnapshots()
-    {
-        LiveSettings.Require();
-        await api.LoginAsync("admin", "admin", "password");
-        var count = await RunAsync(["Observed-Tasks.http"]);
-        output.WriteLine($"PASS {count} actual HTTP-file requests; named response IDs/revisions and status filters verified");
-
-        string Actor(string actor) => actor == "admin" ? "admin" : Register(actor);
-        var execute = "/elsa/api/workflow-definitions/" + variables["definitionId"] + "/execute";
-        var payload = new { input = new { attributes = new { claimAmount = 6000 } } };
-        var existing = (string)(await api.PostAsync(execute, payload))["workflowState"]!["id"]!;
-        const string observedPath = "/elsa/api/user-tasks?scope=observed";
-        var first = await api.GetAsync(observedPath + "&limit=1&includeTotalCount=true", Actor("dan"));
-        var second = await api.GetAsync(observedPath + "&limit=1&cursor=" + Uri.EscapeDataString((string)first["nextCursor"]!), Actor("dan"));
-        Assert.True((int)first["totalCount"]! >= 2);
-        Assert.NotEqual((string)first["items"]![0]!["id"]!, (string)second["items"]![0]!["id"]!);
-
-        var published = responses["observerPublished"]!["data"]!; // /api responses use the { trace_id, messages, data } envelope
-        var current = await api.PostAsync("/api/workflow-configurations/get", new JsonObject { ["workflowDefinitionId"] = published["workflow_definition_id"]!.DeepClone(), ["workflowVersion"] = published["workflow_version"]!.DeepClone() });
-        var setup = current["configuration"]!.AsObject();
-        setup.Remove("attributes");
-        setup["stages"]![0]!.AsObject().Remove("viewableByStages");
-        // No version: the published definition gets its next version.
-        var draft = await api.PostAsync("/api/workflow-configurations",
-            new JsonObject { ["workflowDefinitionId"] = current["workflowDefinitionId"]!.DeepClone(), ["configuration"] = setup.DeepClone() });
-        Assert.Equal((int)current["workflowVersion"]! + 1, (int)draft["workflowVersion"]!);
-        await api.PostAsync($"/api/workflow-configurations/{draft["workflowDefinitionId"]}/versions/{draft["workflowVersion"]}/publish", null);
-        var created = (string)(await api.PostAsync(execute, payload))["workflowState"]!["id"]!;
-        Assert.Single((await api.GetAsync(observedPath + "&workflowInstanceId=" + existing, Actor("dan")))["items"]!.AsArray());
-        Assert.Empty((await api.GetAsync(observedPath + "&workflowInstanceId=" + created, Actor("dan")))["items"]!.AsArray());
-        output.WriteLine("PASS observed pagination and observer snapshots across definition versions");
     }
 
     /// <summary>
@@ -112,7 +78,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
             var file = new HttpFile(Path.Combine(LiveSettings.RepoRoot, filename));
             foreach (var (key, value) in file.Variables) variables[key] = value;
             variables["baseUrl"] = api.BaseUrl;
-            if (filename is "Workflow-Configuration.http" or "Observed-Tasks.http") variables["definitionId"] = "example-" + Hex();
+            if (filename == "Workflow-Configuration.http") variables["definitionId"] = "example-" + Hex();
             if (filename == "Ticket-Workflow.http") variables["definitionId"] = (string)responses["publishConfiguration"]!["data"]!["workflow_definition_id"]!;
 
             foreach (var request in file.Requests)
@@ -133,23 +99,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 responses[name] = result;
                 count++;
 
-                if (FinishedNames.Contains(name)) Assert.Equal("Approved", (string)result!["workflowState"]!["output"]!["ticketOutcome"]!);
-                if (name == "observedTasks")
-                {
-                    Assert.Equal(1, (int)result!["totalCount"]!);
-                    Assert.Equal("C - Clara review", (string)result["items"]![0]!["title"]!);
-                    Assert.Empty(result["items"]![0]!["allowedActions"]!.AsArray());
-                }
-                if (name is "observerAssigned" or "observerAvailable" or "outsiderObserved") Assert.Empty(result!["items"]!.AsArray());
-                if (name == "outsiderObserved") Assert.Equal(0, (int)result!["totalCount"]!);
-                if (name == "observedDetail")
-                {
-                    Assert.Equal(6000m, (decimal)result!["data"]!["claimAmount"]!);
-                    Assert.True((bool)result["disclosure"]!["canViewHistory"]!);
-                    Assert.Empty(result["allowedActions"]!.AsArray());
-                }
-                if (name == "observedEvents")
-                    Assert.True(result!["items"]!.AsArray().Any(e => (string)e!["kind"]! == "Created"), result.ToJsonString());
+                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["workflowState"]!["output"]!["lastDecision"]!);
                 output.WriteLine($"PASS {filename}: {name} HTTP {status}");
             }
         }

@@ -41,8 +41,9 @@ Content-Type: application/json
 
 { "username": "configured-alice", "password": "{{samplePassword}}" }
 
-### 2. Create B → (C and D) → E
-# C owns the routing. D keeps the same default routes and has its own assignment.
+### 2. Create B → (C and D in parallel) → E
+# B's APPROVE lists two destinations, so C and D open together. E sets "join": "Any": the first approval opens E and the other task is cancelled.
+# Use "join": "All" to open E only after both approve. A REJECT that goes to End finishes the ticket at once and cancels the other task.
 # @name parallelDraft
 POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
@@ -58,32 +59,32 @@ Content-Type: application/json
         "key": "B", "title": "B - Initial review",
         "assignment": { "policy": "Specific", "members": ["c73b4b68d73d6e2b"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "C" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "C" }, { "kind": "Stage", "stage_key": "D" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       },
       {
-        "key": "C", "title": "C - Clara review", "parallel_with": ["D"],
+        "key": "C", "title": "C - Clara review",
         "assignment": { "policy": "Specific", "members": ["57cdff015b09629b"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "E" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       },
       {
         "key": "D", "title": "D - Dan review",
         "assignment": { "policy": "Specific", "members": ["b8d227eec7f9b8e9"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "E" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       },
       {
-        "key": "E", "title": "E - Final review",
+        "key": "E", "title": "E - Final review", "join": "Any",
         "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Approved" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       }
     ]
@@ -140,21 +141,13 @@ Content-Type: application/json
 
 { "expectedRevision": {{dParallelTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
 
-### 9C. C rejects first
-# D remains open. Choose 9B to advance or 9D to reject the entire group.
+### 9C. C rejects
+# The ticket ends immediately (REJECT goes to End) and D is cancelled.
 POST {{baseUrl}}/elsa/api/user-tasks/{{cParallelTask.response.body.$.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expectedRevision": {{cParallelTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "REJECT", "data": { "reason": "Needs supporting evidence" } }
-
-### 9D. D rejects after C rejects
-# The instance ends as Rejected, with no E task.
-POST {{baseUrl}}/elsa/api/user-tasks/{{dParallelTask.response.body.$.items[0].id}}/complete
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{ "expectedRevision": {{dParallelTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "REJECT", "data": { "reason": "Claim declined" } }
 
 ### 10. Inspect all task statuses as admin
 GET {{baseUrl}}/elsa/api/user-tasks?scope=all&workflowInstanceId={{parallelRun.response.body.$.workflowState.id}}
@@ -172,6 +165,7 @@ Content-Type: application/json
 
 { "expectedRevision": {{eParallelTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
 
-### 13. Read the business outcome
+### 13. Read the result
+# status Finished; workflowState.output.lastDecision is the last action pressed (APPROVE or REJECT).
 GET {{baseUrl}}/elsa/api/workflow-instances/{{parallelRun.response.body.$.workflowState.id}}
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}

@@ -12,7 +12,6 @@ namespace IlWorkflow.Infrastructure.Workflows;
 public static class TicketState
 {
     public const string Requester = "requesterId";
-    public const string Outcome = "ticketOutcome";
     public const string CurrentStage = "currentStage";
     public const string LastDecision = "lastDecision";
     public const string Attributes = "attributes";
@@ -23,9 +22,6 @@ public static class TicketState
 
     public static JsonElement GetAttributes(WorkflowExecutionContext workflow) =>
         JsonSerializer.SerializeToElement(workflow.Output[Attributes]);
-
-    public static void SetOutcome(WorkflowExecutionContext workflow, TicketOutcome outcome) =>
-        workflow.Output[Outcome] = outcome.ToString();
 
     /// <summary>Stores new attributes and appends them to the history as the next revision.</summary>
     public static void AddAttributeRevision(WorkflowExecutionContext workflow, JsonElement attributes)

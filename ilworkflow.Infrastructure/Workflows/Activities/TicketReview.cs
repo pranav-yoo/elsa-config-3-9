@@ -25,27 +25,26 @@ namespace IlWorkflow.Infrastructure.Workflows;
 /// The same activity is used for correction tasks (Correction = true): the requester gets a RESUBMIT button.
 /// </summary>
 [Activity("Tickets", "Tickets", "Creates one approval or correction task and waits for the decision.")]
-[FlowNode(StagePorts.Resubmit)]
+[FlowNode(ResubmitPort)]
 public sealed class TicketReview : Activity
 {
     public const string TaskType = "configured-ticket";
+
+    /// <summary>Outcome port of a correction task: the requester resubmitted. Other tasks leave through a port named after the pressed action key.</summary>
+    public const string ResubmitPort = "Resubmit";
 
     // Values saved on this activity's context in ExecuteAsync and read back by the user task (keys of the property bag).
     private const string SetupKey = "schema";
     private const string StageKeyKey = "stageKey";
     private const string AssignmentKey = "assignment";
     private const string CorrectionKey = "correction";
-    private const string ParallelBranchKey = "parallelBranch";
     private const string TitleKey = "title";
-    private const string ObserverTagsKey = "observerTags";
 
     /// <summary>The setup snapshot this workflow version was built from (never the latest editable draft).</summary>
     [Input] public Input<string> ConfigurationJson { get; set; } = null!;
     [Input] public Input<string> StageKey { get; set; } = null!;
     /// <summary>True for a "correct and resubmit" task for the requester.</summary>
     [Input] public Input<bool> Correction { get; set; } = new(false);
-    /// <summary>True when this task is one branch of a <see cref="ParallelTicketReview"/>.</summary>
-    [Input] public Input<bool> ParallelBranch { get; set; } = new(false);
 
     [JsonIgnore, Port("Review")] public UserTask Review { get; set; }
 
@@ -56,7 +55,7 @@ public sealed class TicketReview : Activity
         Review = new UserTask
         {
             Id = "review",
-            TaskType = new(ctx => Owner(ctx).GetProperty<bool>(ParallelBranchKey) ? ParallelTicketReview.TaskType : TaskType),
+            TaskType = new(TaskType),
             Title = new(ctx => Owner(ctx).GetProperty<string>(TitleKey)!),
             Summary = new(ctx => GetAssignment(Owner(ctx)).Blocked ? "Assignment blocked. Supervisor reassignment required." : "Review this request."),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
@@ -65,7 +64,6 @@ public sealed class TicketReview : Activity
             Assignee = new(ctx => GetAssignment(Owner(ctx)).Assignee is { } id ? TicketState.User(id) : null),
             // Snapshot: keep the candidate list as it was when the task was created.
             MembershipResolutionMode = new(UserTaskMembershipResolutionMode.Snapshot),
-            Tags = new(ctx => Core.Common.ConfigurationJson.Read<string[]>(Owner(ctx).GetProperty<string>(ObserverTagsKey)!)),
             TaskData = new(ctx => TicketState.GetAttributes(Owner(ctx).WorkflowExecutionContext)),
             ActionDefinitions = new(ctx => GetButtons(Owner(ctx))),
             // TicketFormProvider validates the completion data. The key tells it which stage's rules apply.
@@ -79,7 +77,6 @@ public sealed class TicketReview : Activity
         var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(setupJson);
         var stage = setup.FindStage(StageKey.Get(context)) ?? throw new InvalidOperationException($"Unknown stage '{StageKey.Get(context)}'.");
         var correction = Correction.Get(context);
-        var parallelBranch = ParallelBranch.Get(context);
         var workflow = context.WorkflowExecutionContext;
 
         // A correction always goes back to the requester. A review goes to the stage's members.
@@ -92,17 +89,9 @@ public sealed class TicketReview : Activity
         context.SetProperty(StageKeyKey, stage.Key);
         context.SetProperty(AssignmentKey, Core.Common.ConfigurationJson.Write(assignment));
         context.SetProperty(CorrectionKey, correction);
-        context.SetProperty(ParallelBranchKey, parallelBranch);
         context.SetProperty(TitleKey, correction ? "Correct and resubmit: " + stage.Title : stage.Title);
-        // Stored as JSON text: the property bag keeps plain values most reliably.
-        context.SetProperty(ObserverTagsKey, Core.Common.ConfigurationJson.Write(await ObserverTagsAsync(context, setup, stage, correction)));
 
-        // Parallel branches share one stage entry; ParallelTicketReview updates the stage for the whole group.
-        if (!parallelBranch)
-        {
-            workflow.Output[TicketState.CurrentStage] = stage.Key;
-            TicketState.SetOutcome(workflow, correction ? TicketOutcome.Returned : TicketOutcome.InReview);
-        }
+        workflow.Output[TicketState.CurrentStage] = stage.Key;
 
         await context.ScheduleActivityAsync(Review, OnReviewCompletedAsync);
     }
@@ -118,38 +107,14 @@ public sealed class TicketReview : Activity
             // TicketFormProvider has already checked the data shape.
             var attributes = stimulus.CompletionData!.Value.GetProperty(TicketState.Attributes).Clone();
             TicketState.AddAttributeRevision(workflow, attributes);
-            await context.CompleteActivityWithOutcomesAsync(StagePorts.Resubmit);
+            await context.CompleteActivityWithOutcomesAsync(ResubmitPort);
             return;
         }
 
         // Use the key exactly as configured, whatever casing the client sent.
         var action = GetStage(context).Actions!.First(x => string.Equals(x.Key, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
-        if (!context.GetProperty<bool>(ParallelBranchKey))
-            workflow.Output[TicketState.LastDecision] = action.Key;
+        workflow.Output[TicketState.LastDecision] = action.Key;
         await context.CompleteActivityWithOutcomesAsync(action.Key);
-    }
-
-    /// <summary>Members of the stages in ViewableByStages may read this task. Elsa stores that as task tags.</summary>
-    private static async Task<string[]> ObserverTagsAsync(ActivityExecutionContext context, WorkflowSetup setup, StageDefinition stage, bool correction)
-    {
-        var users = context.GetRequiredService<IApproverDirectory>();
-        var tags = new List<string>();
-
-        if (!correction)
-        {
-            var viewerStages = stage.ViewableByStages ?? [];
-            var viewers = setup.Stages.Where(other => viewerStages.Contains(other.Key)).SelectMany(other => other.Assignment.Members).Distinct();
-            foreach (var viewer in viewers)
-                if (await users.HasRoleAsync(viewer, WorkflowConfigurationValidator.ApproverRole, context.CancellationToken))
-                    tags.Add(ObservedTaskAccess.TagFor(TicketState.User(viewer)));
-        }
-
-        // Workflow supervisors see every task of this workflow, including corrections.
-        foreach (var supervisor in setup.Supervisors ?? [])
-            if (await users.HasRoleAsync(supervisor, WorkflowSetup.SupervisorRole, context.CancellationToken))
-                tags.Add(ObservedTaskAccess.SupervisorTagFor(TicketState.User(supervisor)));
-
-        return [.. tags];
     }
 
     private static ActivityExecutionContext Owner(ExpressionExecutionContext context) =>

@@ -203,7 +203,7 @@ Content-Type: application/json
 
 
 ### Read final instance
-# Poll until status and subStatus are Finished. workflowState.output.ticketOutcome=Approved. Faulted/Cancelled are technical states, not rejection.
+# Poll until status and subStatus are Finished. workflowState.output.lastDecision=APPROVE. Faulted/Cancelled are technical states, not rejection.
 # @name finishedInstance
 GET {{baseUrl}}/elsa/api/workflow-instances/{{startTicket.response.body.$.workflowState.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}

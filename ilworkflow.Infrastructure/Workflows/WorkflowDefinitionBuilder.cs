@@ -13,8 +13,7 @@ namespace IlWorkflow.Infrastructure.Workflows;
 public sealed class WorkflowDefinitionBuilder
 {
     private const string StartNode = "initialize";
-    private const string ApprovedNode = "approved";
-    private const string RejectedNode = "rejected";
+    private const string EndNode = "end";
 
     public string Build(WorkflowSetup setup) => new Graph(setup).Build();
 
@@ -31,16 +30,12 @@ public sealed class WorkflowDefinitionBuilder
         public string Build()
         {
             _activities.Add(new { id = StartNode, type = "Tickets.InitializeTicket", version = 1 });
-            _activities.Add(Finish(ApprovedNode, TicketOutcome.Approved));
-            _activities.Add(Finish(RejectedNode, TicketOutcome.Rejected));
+            _activities.Add(new { id = EndNode, type = "Elsa.End", version = 1 });
             Connect(StartNode, "Done", StageNode(setup.StartStage));
 
-            var parallelMembers = setup.Stages.SelectMany(stage => stage.ParallelWith ?? []).ToHashSet();
-            foreach (var stage in setup.Stages.Where(stage => !parallelMembers.Contains(stage.Key)))
-            {
-                if (stage.IsParallelGroup) AddParallelGroup(stage);
-                else AddStage(stage);
-            }
+            var branchStages = setup.Stages.SelectMany(stage => stage.Actions!).Where(action => action.Destinations.Length > 1)
+                .SelectMany(action => action.Destinations).Select(destination => destination.StageKey).ToHashSet();
+            foreach (var stage in setup.Stages.Where(stage => !branchStages.Contains(stage.Key))) AddStage(stage);
 
             return ConfigurationJson.Write(new
             {
@@ -49,34 +44,43 @@ public sealed class WorkflowDefinitionBuilder
             });
         }
 
-        /// <summary>A review node with one outgoing connection per button, named after the button key.</summary>
+        /// <summary>
+        /// A review node with one outgoing connection per button, named after the button key. A button with several
+        /// destinations opens them in parallel through a <c>ParallelReview</c> node. Branch stages exist only inside that node.
+        /// </summary>
         private void AddStage(StageDefinition stage)
         {
             _activities.Add(Review(StageNode(stage.Key), stage.Key));
             foreach (var action in stage.Actions!)
-                Connect(StageNode(stage.Key), action.Key, Target(action.Destination, stage.Key));
+            {
+                if (action.Destinations.Length == 1)
+                    Connect(StageNode(stage.Key), action.Key, Target(action.Destinations[0], stage.Key));
+                else
+                    AddFork(stage, action);
+            }
         }
 
-        /// <summary>All stages of the group open at once; the group leaves through Approve or Reject.</summary>
-        private void AddParallelGroup(StageDefinition entry)
+        private void AddFork(StageDefinition stage, StageAction action)
         {
-            var branchKeys = entry.ParallelWith!.Prepend(entry.Key);
+            var fork = $"fork_{stage.Key}_{action.Key}";
+            var branches = action.Destinations.Select(destination => setup.FindStage(destination.StageKey!)!).ToList();
+            // Every branch leads to the same join stage, which says whether to wait for All branches or Any one.
+            var join = branches[0].Actions!.SelectMany(a => a.Destinations).First(destination => destination.Kind == DestinationKind.Stage).StageKey!;
             _activities.Add(new
             {
-                id = StageNode(entry.Key), type = "Tickets.ParallelTicketReview", version = 1, stageKey = Literal(entry.Key),
-                branches = branchKeys.Select(key => Review($"parallel-branch-{entry.Key}-{key}", key, parallel: true)).ToArray()
+                id = fork, type = "Tickets.ParallelReview", version = 1,
+                configurationJson = Literal(_snapshot), join = Literal(setup.FindStage(join)!.Join.ToString()!),
+                branches = branches.Select(branch => Review($"{fork}_{branch.Key}", branch.Key)).ToArray()
             });
-            var approve = entry.Actions!.Single(action => action.Key == TaskActionKeys.Approve);
-            var reject = entry.Actions!.Single(action => action.Key == TaskActionKeys.Reject);
-            Connect(StageNode(entry.Key), StagePorts.Approve, Target(approve.Destination, entry.Key));
-            Connect(StageNode(entry.Key), StagePorts.Reject, Target(reject.Destination, entry.Key));
+            Connect(StageNode(stage.Key), action.Key, fork);
+            Connect(fork, ParallelReview.Continue, StageNode(join));
+            Connect(fork, ParallelReview.End, EndNode);
         }
 
         /// <summary>The node a destination points to. Correction nodes are created on first use.</summary>
         private string Target(Destination destination, string fromStage) => destination.Kind switch
         {
-            DestinationKind.Approved => ApprovedNode,
-            DestinationKind.Rejected => RejectedNode,
+            DestinationKind.End => EndNode,
             DestinationKind.Stage => StageNode(destination.StageKey!),
             DestinationKind.Correction => CorrectionNode(fromStage, destination.StageKey!),
             _ => throw new ArgumentOutOfRangeException(nameof(destination))
@@ -89,19 +93,15 @@ public sealed class WorkflowDefinitionBuilder
             var id = $"correction_{fromStage}_{resumeAt}";
             _corrections[(fromStage, resumeAt)] = id;
             _activities.Add(Review(id, fromStage, correction: true));
-            Connect(id, StagePorts.Resubmit, StageNode(resumeAt));
+            Connect(id, TicketReview.ResubmitPort, StageNode(resumeAt));
             return id;
         }
 
-        private object Review(string id, string stageKey, bool correction = false, bool parallel = false) => new
+        private object Review(string id, string stageKey, bool correction = false) => new
         {
             id, type = "Tickets.TicketReview", version = 1,
-            configurationJson = Literal(_snapshot), stageKey = Literal(stageKey),
-            correction = Literal(correction, "Boolean"), parallelBranch = Literal(parallel, "Boolean")
+            configurationJson = Literal(_snapshot), stageKey = Literal(stageKey), correction = Literal(correction, "Boolean")
         };
-
-        private static object Finish(string id, TicketOutcome outcome) =>
-            new { id, type = "Tickets.FinishTicket", version = 1, outcome = Literal(outcome.ToString()) };
 
         private void Connect(string from, string port, string to) =>
             _connections.Add(new { source = new { activity = from, port }, target = new { activity = to, port = "In" } });

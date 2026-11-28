@@ -25,8 +25,8 @@ public class WorkflowDefinitionBuilderTests
         var graph = Build(TwoStages());
         Assert.Contains("initialize:Done -> stage_A", graph.Connections);
         Assert.Contains("stage_A:APPROVE -> stage_B", graph.Connections);
-        Assert.Contains("stage_B:APPROVE -> approved", graph.Connections);
-        Assert.Contains("stage_B:REJECT -> rejected", graph.Connections);
+        Assert.Contains("stage_B:APPROVE -> end", graph.Connections);
+        Assert.Contains("stage_B:REJECT -> end", graph.Connections);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class WorkflowDefinitionBuilderTests
     {
         var setup = new WorkflowSetup("Shared", "A", [Stage("A", ["alice"],
         [
-            Action("REJECT", DestinationKind.Correction, "A"), Action("RETURN", DestinationKind.Correction, "A"), Action("APPROVE", DestinationKind.Approved)
+            Action("REJECT", DestinationKind.Correction, "A"), Action("RETURN", DestinationKind.Correction, "A"), Action("APPROVE", DestinationKind.End)
         ])]);
         var graph = Build(setup);
         Assert.Single(graph.Nodes.Keys, id => id.StartsWith("correction_"));
@@ -54,22 +54,28 @@ public class WorkflowDefinitionBuilderTests
     {
         var setup = new WorkflowSetup("Custom", "A",
         [
-            Stage("A", ["alice"], [Action("REFER_UW", DestinationKind.Stage, "B"), Action("APPROVE", DestinationKind.Approved)]),
-            Stage("B", ["bob"], [Action("APPROVE", DestinationKind.Approved)])
+            Stage("A", ["alice"], [Action("REFER_UW", DestinationKind.Stage, "B"), Action("APPROVE", DestinationKind.End)]),
+            Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End)])
         ]);
         Assert.Contains("stage_A:REFER_UW -> stage_B", Build(setup).Connections);
     }
 
     [Fact]
-    public void A_parallel_group_becomes_one_node_with_approve_and_reject_ports()
+    public void A_fork_becomes_one_node_holding_its_branches()
     {
-        StageAction[] actions = [Action("APPROVE", DestinationKind.Approved), Action("REJECT", DestinationKind.Rejected)];
-        var setup = new WorkflowSetup("Parallel", "P", [Stage("P", ["pia"], actions, parallelWith: ["Q"]), Stage("Q", ["quinn"], actions)]);
+        var branch = new[] { Action("APPROVE", DestinationKind.Stage, "J"), Action("REJECT", DestinationKind.End, reason: true) };
+        var setup = new WorkflowSetup("Fork", "A",
+        [
+            Stage("A", ["alice"], [Fork("SEND", "Q", "R")]), Stage("Q", ["quinn"], branch), Stage("R", ["bob"], branch),
+            Stage("J", ["pia"], [Action("APPROVE", DestinationKind.End)], join: JoinMode.Any)
+        ]);
         var graph = Build(setup);
-        Assert.Equal("Tickets.ParallelTicketReview", graph.Nodes["stage_P"]);
+        Assert.Equal("Tickets.ParallelReview", graph.Nodes["fork_A_SEND"]);
         Assert.DoesNotContain("stage_Q", graph.Nodes.Keys);
-        Assert.Contains("stage_P:Approve -> approved", graph.Connections);
-        Assert.Contains("stage_P:Reject -> rejected", graph.Connections);
+        Assert.DoesNotContain("stage_R", graph.Nodes.Keys);
+        Assert.Contains("stage_A:SEND -> fork_A_SEND", graph.Connections);
+        Assert.Contains("fork_A_SEND:Continue -> stage_J", graph.Connections);
+        Assert.Contains("fork_A_SEND:End -> end", graph.Connections);
     }
 
     [Fact]

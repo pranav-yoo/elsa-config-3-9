@@ -7,7 +7,14 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 {
     public DbSet<WorkflowConfiguration> WorkflowConfigurations => Set<WorkflowConfiguration>();
 
-    // Picks up every IEntityTypeConfiguration<T> in the Persistence/Configurations folder.
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+        modelBuilder.Entity<WorkflowConfiguration>(row =>
+        {
+            row.ToTable("WorkflowConfigurations", "Application");
+            row.HasKey(x => x.Id);
+            row.Property(x => x.ConfigurationJson).HasColumnType("jsonb");
+            // EF Core adds "WHERE Revision = <old value>" to updates, so two concurrent saves cannot both win.
+            row.Property(x => x.Revision).IsConcurrencyToken();
+            row.HasIndex(x => new { x.TenantId, x.DefinitionVersionId }).IsUnique();
+        });
 }

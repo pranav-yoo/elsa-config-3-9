@@ -7,7 +7,7 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Requests;
 /// <c>definition_id</c> or <c>id</c> returns 400 instead of silently creating an unrelated definition.
 /// <list type="bullet">
 /// <item>No <c>workflow_definition_id</c>: create a new definition with a generated ID and its first version.</item>
-/// <item><c>workflow_definition_id</c> only: create that definition, or its next version when it already exists.</item>
+/// <item><c>workflow_definition_id</c> only: create that definition (409 if it exists).</item>
 /// <item>Both IDs: update that draft version.</item>
 /// </list>
 /// </summary>
@@ -16,3 +16,13 @@ public sealed record SaveConfigurationRequest(
     string? WorkflowDefinitionId,
     int? WorkflowVersion,
     WorkflowSetupRequest Configuration);
+
+/// <summary><c>workflow_version</c> is optional: omit it to read the latest version of the definition.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GetConfigurationRequest(string? WorkflowDefinitionId, int? WorkflowVersion);
+
+/// <summary>The "configuration" object of a save request: name, first stage, stages and optional supervisors.</summary>
+public sealed record WorkflowSetupRequest(string Name, string StartStage, StageDefinition[] Stages, string[]? Supervisors = null)
+{
+    public WorkflowSetup ToSetup() => new(Name, StartStage, Stages, Supervisors);
+}

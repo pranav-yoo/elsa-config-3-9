@@ -27,6 +27,10 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next)
         {
             await ApiResultHelper.WriteErrorAsync(http, exception.Status, "request_rejected", exception.Message);
         }
+        catch (Elsa.UserTasks.Contracts.UserTaskRevisionConflictException)
+        {
+            await ApiResultHelper.WriteErrorAsync(http, 409, "revision_conflict", "The task changed. Read it again and retry with the current revision.");
+        }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Two identical task commands raced; the database unique index caught the second one.

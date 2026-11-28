@@ -56,11 +56,14 @@ for name, role in [("requester", "Requester"), ("configurator", "Configurator"),
 tok = {n: login(f"smoke-{n}-{run}") for n in ids}
 
 
-def action(key, kind, stage=None, reason=False):
-    d = {"kind": kind}
-    if stage:
-        d["stage_key"] = stage
-    a = {"key": key, "label": key.title(), "destination": d}
+def dest(d):
+    """"End" or "Correction:A" / "Stage:B" -> a destination object."""
+    kind, _, key = d.partition(":")
+    return {"kind": kind, **({"stage_key": key} if key else {})}
+
+
+def action(key, *dests, reason=False):
+    a = {"key": key, "label": key.title(), "destinations": [dest(d) for d in dests]}
     if reason:
         a["require_reason"] = True
     return a
@@ -108,14 +111,19 @@ def claim(task_id, user):
                 {"expectedRevision": d["revision"], "operationId": str(uuid.uuid4())}, expect=None)
 
 
-def outcome(instance, tries=40):
+def finished(instance, tries=40):
+    """Waits until the workflow instance is Finished and returns its output (lastDecision is the result)."""
     for _ in range(tries):
         code, body = call("GET", f"/elsa/api/workflow-instances/{instance}", tok["requester"])
-        out = (body.get("workflowState") or {}).get("output", {}) if isinstance(body, dict) else {}
-        if out.get("ticketOutcome") in ("Approved", "Rejected"):
-            return out
+        state = body.get("workflowState") or {} if isinstance(body, dict) else {}
+        if state.get("status") == "Finished":
+            return state.get("output", {})
         time.sleep(0.25)
-    return out
+    return {}
+
+
+def task_status(task_id, user):
+    return detail(task_id, user).get("status")
 
 
 def start(defn, attributes=None, expect=200):
@@ -131,11 +139,11 @@ setup = {
     "start_stage": "A",
     "supervisors": [ids["sam"]],
     "stages": [
-        stage("A", "Bucket", ["alice", "amy"], [action("APPROVE", "Stage", "B"), action("REJECT", "Correction", "A", True)]),
-        stage("B", "Bucket", ["bob"], [action("APPROVE", "Stage", "D"), action("REJECT", "Stage", "A", True),
-                                        action("REFER_UW", "Stage", "C", True)], viewable_by_stages=["D"]),
-        stage("C", "Bucket", ["clara"], [action("APPROVE", "Stage", "D"), action("REJECT", "Rejected", reason=True)]),
-        {**stage("D", "Specific", ["dan"], [action("APPROVE", "Approved"), action("REJECT", "Correction", "D", True)])},
+        stage("A", "Bucket", ["alice", "amy"], [action("APPROVE", "Stage:B"), action("REJECT", "Correction:A", reason=True)]),
+        stage("B", "Bucket", ["bob"], [action("APPROVE", "Stage:D"), action("REJECT", "Stage:A", reason=True),
+                                        action("REFER_UW", "Stage:C", reason=True)]),
+        stage("C", "Bucket", ["clara"], [action("APPROVE", "Stage:D"), action("REJECT", "End", reason=True)]),
+        stage("D", "Specific", ["dan"], [action("APPROVE", "End"), action("REJECT", "Correction:D", reason=True)]),
     ],
 }
 code, body = save(defn, setup)
@@ -156,8 +164,6 @@ claim(t["id"], "alice")
 check("A approve", complete(t["id"], "alice", "APPROVE", {"comment": "ok"})[0] in (200, 202))
 t = wait_task(inst, "bob")
 check("B auto-assigned (single member bucket)", t is not None)
-check("D member observes B task", any(x["id"] == t["id"] for x in call("GET", f"/api/tasks?scope=observed&workflow_instance_id={inst}", tok["dan"])[1]["data"]["items"]))
-check("supervisor sees B task", any(x["id"] == t["id"] for x in call("GET", f"/api/tasks?scope=supervised&workflow_instance_id={inst}", tok["sam"])[1]["data"]["items"]))
 r = complete(t["id"], "bob", "REFER_UW"); check("custom action without reason -> rejected", r[0] in (400, 422))
 r = complete(t["id"], "bob", "NOPE"); check("unknown action -> rejected", r[0] in (400, 422))
 check("B REFER_UW", complete(t["id"], "bob", "REFER_UW", {"reason": "big"})[0] in (200, 202))
@@ -173,8 +179,8 @@ check("resubmit", complete(t["id"], "requester", "RESUBMIT", {"attributes": {}})
 t = wait_task(inst, "dan")
 check("correction returns to D", t is not None)
 complete(t["id"], "dan", "APPROVE")
-out = outcome(inst)
-check("ticket Approved", out.get("ticketOutcome") == "Approved", out)
+out = finished(inst)
+check("ticket finished with APPROVE", out.get("lastDecision") == "APPROVE", out)
 check("attribute revision incremented", str(out.get("attributeRevision")) == "2", out)
 if ATTRS:
     hist = out.get("attributeHistory")
@@ -187,27 +193,54 @@ inst = body["workflowState"]["id"]
 t = wait_task(inst, "alice", "available"); claim(t["id"], "alice"); complete(t["id"], "alice", "APPROVE")
 t = wait_task(inst, "bob"); complete(t["id"], "bob", "REFER_UW", {"reason": "r"})
 t = wait_task(inst, "clara"); complete(t["id"], "clara", "REJECT", {"reason": "no"})
-check("C reject -> Rejected", outcome(inst).get("ticketOutcome") == "Rejected")
+check("C reject -> ticket ends with REJECT", finished(inst).get("lastDecision") == "REJECT")
 
-# ---------- parallel group ----------
-pdef = f"smoke-parallel-{run}"
-psetup = {
-    "name": "Smoke parallel", "start_stage": "P",
-    "stages": [
-        stage("P", "Bucket", ["pia"], [action("APPROVE", "Approved"), action("REJECT", "Rejected", reason=True)], parallel_with=["Q"]),
-        stage("Q", "Bucket", ["quinn"], [action("APPROVE", "Approved"), action("REJECT", "Rejected", reason=True)]),
-    ],
-}
-code, body = save(pdef, psetup); check("parallel config", code == 200, body)
-publish(pdef, body["data"]["workflow_version"])
-code, body = start(pdef); inst = body["workflowState"]["id"]
-tp, tq = wait_task(inst, "pia"), wait_task(inst, "quinn")
-check("parallel opens both tasks", tp is not None and tq is not None)
-complete(tp["id"], "pia", "REJECT", {"reason": "no"})
-time.sleep(0.5)
-check("one reject keeps group open", wait_task(inst, "quinn") is not None)
+# ---------- parallel fork / join ----------
+def fork_setup(name, join, branch_actions):
+    return {"name": name, "start_stage": "P", "stages": [
+        stage("P", "Specific", ["pia"], [action("SEND", "Stage:Q", "Stage:R")]),
+        stage("Q", "Specific", ["quinn"], branch_actions()),
+        stage("R", "Specific", ["clara"], branch_actions()),
+        stage("J", "Specific", ["dan"], [action("APPROVE", "End")], join=join),
+    ]}
+
+
+def deploy(name, setup):
+    code, body = save(name, setup); check(f"{name} config", code == 200, body)
+    publish(name, body["data"]["workflow_version"])
+    code, body = start(name)
+    inst = body["workflowState"]["id"]
+    t = wait_task(inst, "pia"); complete(t["id"], "pia", "SEND")
+    return inst, wait_task(inst, "quinn"), wait_task(inst, "clara")
+
+
+both = lambda: [action("APPROVE", "Stage:J"), action("REJECT", "End", reason=True)]
+approve_only = lambda: [action("APPROVE", "Stage:J")]
+
+# wait ALL: the join opens only after both branches approved
+inst, tq, tr = deploy(f"smoke-all-{run}", fork_setup("Wait all", "All", both))
+check("fork opens both branch tasks", tq is not None and tr is not None)
 complete(tq["id"], "quinn", "APPROVE")
-check("parallel: approval wins", outcome(inst).get("ticketOutcome") == "Approved")
+time.sleep(1)
+check("wait ALL: join stays closed after one approval", wait_task(inst, "dan", tries=4) is None)
+complete(tr["id"], "clara", "APPROVE")
+tj = wait_task(inst, "dan"); check("wait ALL: join opens after the last approval", tj is not None)
+complete(tj["id"], "dan", "APPROVE")
+check("wait ALL: ticket finished", finished(inst).get("lastDecision") == "APPROVE")
+
+# wait ALL, fail fast: one REJECT ends the ticket and the other task is closed right away
+inst, tq, tr = deploy(f"smoke-allrej-{run}", fork_setup("Wait all reject", "All", both))
+complete(tq["id"], "quinn", "REJECT", {"reason": "no"})
+check("fail fast: ticket finished by REJECT", finished(inst).get("lastDecision") == "REJECT")
+check("fail fast: sibling task closed immediately", task_status(tr["id"], "clara") not in ("Assigned", "Available", "Unassigned"), task_status(tr["id"], "clara"))
+
+# wait ANY: the first approval opens the join and the other task is closed right away
+inst, tq, tr = deploy(f"smoke-any-{run}", fork_setup("Wait any", "Any", approve_only))
+complete(tr["id"], "clara", "APPROVE")
+tj = wait_task(inst, "dan"); check("wait ANY: join opens after the first approval", tj is not None)
+check("wait ANY: sibling task closed immediately", task_status(tq["id"], "quinn") not in ("Assigned", "Available", "Unassigned"), task_status(tq["id"], "quinn"))
+complete(tj["id"], "dan", "APPROVE")
+check("wait ANY: ticket finished", finished(inst).get("lastDecision") == "APPROVE")
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

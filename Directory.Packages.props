@@ -5,8 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Elsa" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Expressions.JavaScript" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Http" Version="3.9.0" />
     <PackageVersion Include="Elsa.Identity" Version="3.9.0" />
     <PackageVersion Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.9.0" />
     <PackageVersion Include="Elsa.UserTasks" Version="3.9.0" />

@@ -28,29 +28,28 @@ Approver token
   -> native task permissions, owner and revision checks
   -> configured-ticket form provider -> FluentValidation
   -> Elsa accepts completion and resumes its bookmark
-  -> TicketReview.OnCompletedAsync emits Approve / Reject / Resubmit, or Custom for configured actions (routed by lastAction)
-  -> native flowchart connections / FlowDecision choose the next node
-  -> FinishTicket writes Approved / Rejected to native workflow output
+  -> TicketReview.OnReviewCompletedAsync completes with the pressed action key (or Resubmit) and records lastDecision
+  -> native flowchart connections choose the next node (ParallelReview holds the branches of a fork)
+  -> the End node finishes the workflow; the result is lastDecision in the native workflow output
 ```
 
 ## Files and important methods
 
 | File | Entry points | Why this code exists |
 |---|---|---|
-| ilworkflow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish, NextDraft | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
-| ilworkflow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create, update or next version), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
+| ilworkflow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
+| ilworkflow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
 | ilworkflow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
 | ilworkflow.Core/*/Validators/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
 | ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs, Migrations/ | model mapping and explicit migrations | Store version-linked JSONB configuration, using a separate schema and migration history. |
 | ilworkflow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
-| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelTicketReview, FinishTicket, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
+| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
 | ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict native instance reads to requester, participating workers or supervisors. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
-| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct two verified 3.9 provider edge cases without replacing Elsa task operations. |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
@@ -95,7 +94,7 @@ Correction creates an assigned task for the original requester. Resubmit supplie
 
 Middleware runs after authentication/authorization and before native Elsa handlers. The configuration controller does not own native execute URLs; therefore endpoint validation alone would be bypassable if placed only there.
 
-`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for configuration and business mutations; login remains available for browsing authorized endpoints. `ConfiguredWorkflowTests` with `ILWORKFLOW_VERIFY_PREVIEW=1` checks this against a preview server, which can be started with an unavailable PostgreSQL port to verify no connection is required.
+`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for configuration and business mutations; login remains available for browsing authorized endpoints.
 
 The guard validates before an instance is created, injects the real requester, pins the published version, rejects alternate activity starts/custom variables, and prevents ordinary users from dispatch/import/administrative paths. Native execute is synchronous for this phase; no HTTP identity is read from a later background workflow callback.
 
@@ -111,18 +110,13 @@ Elsa Identity EF persists local users, password hashes, roles and permissions. N
 
 User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users.
 
-## PostgreSQL compatibility fixes
+## PostgreSQL notes
 
-Both were reproduced against installed Elsa 3.9.0 packages:
-
-1. Native migration creates `UserTasks.TagsJson` as text, while Npgsql infers an array for the primitive collection. An Elsa model-creation handler applies a text-JSON conversion and change comparer. Legacy empty-array text `{}` is read as an empty list, preserving tasks written during earlier unpatched experiments. No native table rewrite or replacement task table is introduced.
-2. Native nullable JSON reads return a nullable JsonElement containing Undefined for a database JSON null. A thin repository decorator normalizes only those values before native REST serialization; queries, writes, events, revision checks and mutations delegate to the native repository.
-
-The native keyword-search predicate includes `Tags.Any`, which is not translatable through the text converter. The middleware returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native. Revisit this compatibility file when upgrading Elsa; do not silently retain it against another version.
+Elsa 3.9's native keyword-search predicate is not translatable by its PostgreSQL provider. `WorkflowRequestGuard` returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native. Re-check this when upgrading Elsa.
 
 ## Verification and remaining boundaries
 
-`ilworkflow.Tests/ConfiguredWorkflowTests.cs` creates realistic accounts and exercises configuration versioning, all rejection routes, correction, stale/duplicate commands, concurrent claims, missing assignment repair and access/validation failures. It saves only IDs for a post-restart phase. The test runner never prints or persists issued tokens.
+`ilworkflow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
 `ilworkflow.Tests/HttpFileSequenceTests.cs` executes the actual main HTTP-file requests, resolving their response variables and filters. Optional reject/update branches are deliberately excluded from a happy-path Send All.
 
