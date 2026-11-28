@@ -73,6 +73,9 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
                 else if (action.Key == TaskActionKeys.Resubmit)
                     context.AddFailure($"'{TaskActionKeys.Resubmit}' is reserved for correction tasks.");
 
+                if (action.DeniedMembers is { } denied && (denied.Any(string.IsNullOrWhiteSpace) || denied.Distinct().Count() != denied.Length))
+                    context.AddFailure($"denied_members of action '{action.Key}' in '{stage.Key}' must be distinct, non-empty user IDs.");
+
                 if (action.Destinations is not { Length: > 0 } || action.Destinations.Any(destination => !IsValidDestination(setup, destination)))
                     context.AddFailure($"Action '{action.Key}' in '{stage.Key}' needs at least one valid destination.");
                 else if (action.Destinations.Distinct().Count() != action.Destinations.Length)
@@ -190,6 +193,8 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
 
             if (assignment.Policy == AssignmentPolicy.Specific && assignment.Members.Length != 1)
                 context.AddFailure($"Specific assignment in '{stage.Key}' needs exactly one member.");
+            if (assignment.Policy is AssignmentPolicy.RoundRobin or AssignmentPolicy.LeastLoaded && assignment.Members.Length < 2)
+                context.AddFailure($"{assignment.Policy} assignment in '{stage.Key}' needs at least two members.");
         }
     }
 

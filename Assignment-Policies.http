@@ -1,0 +1,84 @@
+# Who gets a stage's task. Run requests one at a time, top to bottom. Change definitionId to create another demo definition.
+# Members are local Elsa users created in Authentication.http (role Approver). Use their user IDs, not usernames.
+#
+# assignment.policy
+#   Bucket      POOL: all members see the task, one claims it, only the claimer completes it.
+#   Specific    exactly one member owns it.
+#   RoundRobin  automatic: the member assigned the fewest tasks overall (2+ members). Only that member sees it.
+#   LeastLoaded automatic: the member with the fewest open tasks (2+ members). Only that member sees it.
+# actions[].denied_members: user IDs who may not press that button (everywhere: /api/tasks and /elsa/api/user-tasks).
+#   A pool member denied every action can see the task but never complete it.
+@baseUrl = http://localhost:5000
+@definitionId = assignment-policies-v1
+@samplePassword = Password123!
+@aliceId = PASTE_CONFIGURED_ALICE_USER_ID
+@amyId = PASTE_CONFIGURED_AMY_USER_ID
+@bellaId = PASTE_CONFIGURED_BELLA_USER_ID
+@bobId = PASTE_CONFIGURED_BOB_USER_ID
+@claraId = PASTE_CONFIGURED_CLARA_USER_ID
+@danId = PASTE_CONFIGURED_DAN_USER_ID
+
+### 1. Log in as admin
+# @name admin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "password" }
+
+### 1a. Log in dan (a view-only pool member in stage B)
+# @name danLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-dan", "password": "{{samplePassword}}" }
+
+### 2. Create the workflow: A is assigned automatically (round robin), B is a pool
+# @name policyDraft
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "configuration": {
+    "name": "Assignment policies",
+    "start_stage": "A",
+    "stages": [
+      {
+        "key": "A", "title": "A - Round robin",
+        "assignment": { "policy": "RoundRobin", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
+        "actions": [
+          { "key": "SEND", "label": "Send to the pool", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] }
+        ]
+      },
+      {
+        "key": "B", "title": "B - Pool (dan can only watch)",
+        "assignment": { "policy": "Bucket", "members": ["{{bobId}}", "{{claraId}}", "{{danId}}"] },
+        "actions": [
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ], "denied_members": ["{{danId}}"] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true, "denied_members": ["{{danId}}"] }
+        ]
+      }
+    ]
+  }
+}
+
+### 3. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{policyDraft.response.body.$.data.workflow_definition_id}}/versions/{{policyDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### 4. Start a ticket (run it several times: stage A rotates between alice, amy and bella)
+# @name run
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "POLICY-{{$guid}}" }
+
+### 5. Who got A? Look at "assignee" in the result. The first task is created a moment after the ticket starts, so repeat this request if the list is empty.
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{run.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### 6. After A is sent, dan sees B in his available list but any APPROVE or REJECT by dan returns 403
+GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{run.response.body.$.workflowState.id}}
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}

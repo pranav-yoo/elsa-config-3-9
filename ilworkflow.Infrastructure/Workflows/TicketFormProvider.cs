@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
@@ -8,7 +9,7 @@ namespace IlWorkflow.Infrastructure.Workflows;
 /// Elsa calls this provider for EVERY task completion (through /api/tasks or the native /elsa/api/user-tasks),
 /// so the business rules in <see cref="TaskDecisionValidator"/> can never be skipped.
 /// </summary>
-public sealed class TicketFormProvider : IUserTaskFormProvider
+public sealed class TicketFormProvider(IHttpContextAccessor http) : IUserTaskFormProvider
 {
     public const string ProviderName = "configured-ticket";
     public const string CorrectionFormKey = "correction";
@@ -34,6 +35,14 @@ public sealed class TicketFormProvider : IUserTaskFormProvider
         var setup = ConfigurationJson.Read<WorkflowSetup>(form.Requested.Binding!);
         var key = form.Requested.Key;
         var stage = key.StartsWith(ReviewPrefix, StringComparison.Ordinal) ? setup.FindStage(key[ReviewPrefix.Length..]) : null;
+
+        // Every completion, through /api/tasks or Elsa's native endpoint, passes here, so one check covers both.
+        // System completions (timeouts) have no signed-in user and are not checked.
+        var user = http.HttpContext?.User;
+        var userId = user?.FindFirst("sub")?.Value ?? user?.FindFirst(ClaimTypes.NameIdentifier)?.Value; // same lookup as Elsa's identity resolver
+        var action = stage?.Actions?.FirstOrDefault(x => string.Equals(x.Key, actionKey, StringComparison.OrdinalIgnoreCase));
+        if (userId is not null && action?.DeniedMembers?.Contains(userId) == true)
+            throw new ApiException(403, "You are not allowed to use this action.");
 
         var result = await new TaskDecisionValidator(stage).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
         return result.IsValid

@@ -242,6 +242,82 @@ check("wait ANY: sibling task closed immediately", task_status(tq["id"], "quinn"
 complete(tj["id"], "dan", "APPROVE")
 check("wait ANY: ticket finished", finished(inst).get("lastDecision") == "APPROVE")
 
+# ---------- assignment policies and per-action deny ----------
+def new_user(name):
+    code, body = call("POST", "/elsa/api/identity/users", admin, {"name": f"smoke-{name}-{run}", "password": PW, "roles": ["Approver"]}, expect=200)
+    ids[name] = body["id"]; tok[name] = login(f"smoke-{name}-{run}")
+
+
+def assigned_to(instance):
+    """The user (by short name) the instance's open task is assigned to."""
+    for u in ("rr1", "rr2", "rr3", "ll1", "ll2"):
+        code, body = call("GET", f"/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={instance}", tok[u])
+        if isinstance(body, dict) and (body.get("data") or {}).get("items"):
+            return u
+    return None
+
+
+def policy_stage(policy, members):
+    return {"name": f"Policy {policy}", "start_stage": "A",
+            "stages": [stage("A", policy, members, [action("APPROVE", "End"), action("REJECT", "End", reason=True)])]}
+
+
+for n in ("rr1", "rr2", "rr3", "ll1", "ll2", "d1", "d2", "v1", "v2"):
+    new_user(n)
+
+rr = f"smoke-rr-{run}"
+code, body = save(rr, policy_stage("RoundRobin", ["rr1", "rr2", "rr3"])); publish(rr, body["data"]["workflow_version"])
+owners = []
+for _ in range(6):
+    code, body = start(rr); inst = body["workflowState"]["id"]
+    for _ in range(40):
+        who = assigned_to(inst)
+        if who: break
+        time.sleep(0.25)
+    owners.append(who)
+check("round robin rotates evenly (2 each) and in list order", sorted(owners) == ["rr1", "rr1", "rr2", "rr2", "rr3", "rr3"] and owners[:3] == ["rr1", "rr2", "rr3"], owners)
+
+ll = f"smoke-ll-{run}"
+code, body = save(ll, policy_stage("LeastLoaded", ["ll1", "ll2"])); publish(ll, body["data"]["workflow_version"])
+insts = []
+for _ in range(2):
+    code, body = start(ll); insts.append(body["workflowState"]["id"]); time.sleep(0.8)
+first = [assigned_to(i) for i in insts]
+check("least loaded spreads two tickets over two members", sorted(first) == ["ll1", "ll2"], first)
+busy_done = insts[first.index("ll2")]
+t = wait_task(busy_done, "ll2"); complete(t["id"], "ll2", "APPROVE")
+finished(busy_done)
+code, body = start(ll); third = body["workflowState"]["id"]
+for _ in range(40):
+    who = assigned_to(third)
+    if who: break
+    time.sleep(0.25)
+check("least loaded picks the member with fewer open tasks", who == "ll2", who)
+
+# per-action deny: d1 may not APPROVE, v1 and v2 may press nothing (view only), d2 may do everything
+dn = f"smoke-deny-{run}"
+deny = lambda key, *dests, denied=(), reason=False: {**action(key, *dests, reason=reason), "denied_members": [ids[d] for d in denied]}
+dsetup = {"name": "Deny", "start_stage": "A", "stages": [
+    stage("A", "Bucket", ["d1", "d2", "v1"], [deny("APPROVE", "End", denied=("d1", "v1")), deny("REJECT", "End", denied=("v1",), reason=True)])]}
+code, body = save(dn, dsetup); publish(dn, body["data"]["workflow_version"])
+code, body = start(dn); inst = body["workflowState"]["id"]
+t = wait_task(inst, "d1", "available")
+check("pool member sees the task", t is not None)
+tv = wait_task(inst, "v1", "available"); check("view-only member sees the task", tv is not None)
+claim(t["id"], "d1")
+d = detail(t["id"], "d1")
+body_api = {"action_key": "APPROVE", "data": {}, "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())}
+check("denied action refused on /api/tasks", call("POST", f"/api/tasks/{t['id']}/complete", tok["d1"], body_api)[0] == 403)
+check("denied action refused on native endpoint", complete(t["id"], "d1", "APPROVE")[0] == 403)
+check("same member may use an allowed action", complete(t["id"], "d1", "REJECT", {"reason": "no"})[0] in (200, 202))
+code, body = start(dn); inst2 = body["workflowState"]["id"]
+t2 = wait_task(inst2, "d2", "available"); claim(t2["id"], "d2")
+check("a member who is not denied can approve", complete(t2["id"], "d2", "APPROVE")[0] in (200, 202))
+code, body = start(dn); inst3 = body["workflowState"]["id"]
+t3 = wait_task(inst3, "v1", "available"); claim(t3["id"], "v1")
+check("view-only member cannot complete either action",
+      complete(t3["id"], "v1", "APPROVE")[0] == 403 and complete(t3["id"], "v1", "REJECT", {"reason": "x"})[0] == 403)
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 sys.exit(1 if failed else 0)

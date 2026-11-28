@@ -3,7 +3,10 @@ namespace IlWorkflow.UnitTests.Core;
 public class AssignmentResolverTests
 {
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers)).ResolveAsync(assignment, CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, CancellationToken.None);
+
+    private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, (int Open, int Ever)> counts, params string[] approvers) =>
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, CancellationToken.None);
 
     [Fact]
     public async Task A_bucket_with_several_members_waits_for_a_claim()
@@ -58,5 +61,44 @@ public class AssignmentResolverTests
         var result = await ResolveAsync(new(AssignmentPolicy.Bucket, ["a"]));
         Assert.True(result.Blocked);
         Assert.Null(result.Assignee);
+    }
+
+    [Fact]
+    public async Task Round_robin_picks_the_member_assigned_the_fewest_tasks_overall()
+    {
+        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (0, 5), ["b"] = (3, 2), ["c"] = (0, 4) };
+        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), counts, "a", "b", "c");
+        Assert.Equal("b", result.Assignee);
+        Assert.Equal(["b"], result.Candidates); // only the chosen member sees the task
+    }
+
+    [Fact]
+    public async Task Least_loaded_picks_the_member_with_the_fewest_open_tasks()
+    {
+        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (0, 5), ["b"] = (3, 2), ["c"] = (1, 4) };
+        var result = await ResolveAsync(new(AssignmentPolicy.LeastLoaded, ["a", "b", "c"]), counts, "a", "b", "c");
+        Assert.Equal("a", result.Assignee);
+    }
+
+    [Fact]
+    public async Task Ties_go_to_the_first_member_in_the_list()
+    {
+        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["b", "a"]), "a", "b");
+        Assert.Equal("b", result.Assignee);
+    }
+
+    [Fact]
+    public async Task Members_without_the_role_are_never_picked()
+    {
+        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (9, 9), ["b"] = (0, 0) };
+        var result = await ResolveAsync(new(AssignmentPolicy.LeastLoaded, ["a", "b"]), counts, "a");
+        Assert.Equal("a", result.Assignee);
+    }
+
+    [Fact]
+    public async Task Round_robin_with_nobody_eligible_blocks_the_task()
+    {
+        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b"]));
+        Assert.True(result.Blocked);
     }
 }
