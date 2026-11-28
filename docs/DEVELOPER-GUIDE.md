@@ -47,6 +47,7 @@ Approver token
 | ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
+| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct two verified 3.9 provider edge cases without replacing Elsa task operations. |
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict native instance reads to requester, participating workers or supervisors. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
@@ -110,9 +111,14 @@ Elsa Identity EF persists local users, password hashes, roles and permissions. N
 
 User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users.
 
-## PostgreSQL notes
+## PostgreSQL compatibility fixes
 
-Elsa 3.9's native keyword-search predicate is not translatable by its PostgreSQL provider. `WorkflowRequestGuard` returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native. Re-check this when upgrading Elsa.
+Both were reproduced against installed Elsa 3.9.0 packages:
+
+1. Native migration creates `UserTasks.TagsJson` as text, while Npgsql infers an array for the primitive collection. An Elsa model-creation handler applies a text-JSON conversion and change comparer. Legacy empty-array text `{}` is read as an empty list, preserving tasks written during earlier unpatched experiments. No native table rewrite or replacement task table is introduced.
+2. Native nullable JSON reads return a nullable JsonElement containing Undefined for a database JSON null. A thin repository decorator normalizes only those values before native REST serialization; queries, writes, events, revision checks and mutations delegate to the native repository.
+
+The native keyword-search predicate includes `Tags.Any`, which is not translatable through the text converter. The middleware returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native. Revisit this compatibility file when upgrading Elsa; do not silently retain it against another version.
 
 ## Verification and remaining boundaries
 

@@ -13,6 +13,7 @@ using IlWorkflow.Infrastructure.Authentication;
 using IlWorkflow.Infrastructure.Configuration;
 using IlWorkflow.Infrastructure.Identity;
 using IlWorkflow.Infrastructure.Persistence;
+using IlWorkflow.Infrastructure.Persistence.UserTasks;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -72,7 +73,8 @@ public static class DependencyInjection
                 .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
                 .AddActivitiesFrom<UserTask>()
-                .AddActivitiesFrom<TicketReview>();
+                .AddActivitiesFrom<TicketReview>()
+                .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
 
             if (environment.IsDevelopment()) elsa.AddSwagger();
         });
@@ -93,6 +95,11 @@ public static class DependencyInjection
             ? sp.GetRequiredService<DefaultUserTaskWorkflowResumer>()
             : ActivatorUtilities.CreateInstance<SiblingTaskFinalizer>(sp));
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
+        if (swaggerPreview) return;
+
+        // Elsa 3.9 PostgreSQL compatibility fixes for the user-task tables.
+        services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
+        services.AddScoped<IUserTaskRepository, UserTaskNullableJsonRepository>();
     }
 
     private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration, bool useConfigurationIdentity)
