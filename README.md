@@ -29,9 +29,8 @@ ilworkflow.Core/
   Common/                   ApiException, ConfigurationJson
   DependencyInjection.cs    AddCore()
 ilworkflow.Infrastructure/
-  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider
+  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
-  Tasks/                    TaskService
   Persistence/              ApplicationDbContext, Configurations/ (table mapping), Migrations/, UserTasks/
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity

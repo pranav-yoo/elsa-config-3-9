@@ -1,53 +1,70 @@
-using IlWorkflow.Infrastructure.Tasks;
+using System.Text.Json;
+using Elsa.UserTasks.Contracts;
+using Elsa.UserTasks.Models;
+using IlWorkflow.Contracts.Tasks.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace IlWorkflow.API.Controllers;
 
 /// <summary>
-/// Application task API over Elsa's user-task manager. Put company authentication/validation here;
-/// Elsa's native /elsa/api/user-tasks endpoints remain available with the same rules.
-/// Commands return 202 (accepted, the next task may appear shortly) or 409 (conflict, reload and retry).
+/// Task API: a thin wrapper over Elsa's <see cref="IUserTaskManager"/> that adds the <c>Result&lt;T&gt;</c> envelope and snake_case.
+/// Elsa applies the access rules (candidates, owner, revisions, form validation). Commands return 202 (accepted) or 409 (conflict).
 /// </summary>
 [ApiController]
 [Route("api/tasks")]
 [Authorize]
-public sealed class TasksController(TaskService tasks) : ControllerBase
+public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityResolver identities) : ControllerBase
 {
+    private static readonly JsonElement EmptyData = JsonSerializer.SerializeToElement(new { });
+
     /// <summary>scope: assigned | available | history | all.</summary>
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string scope = "assigned", [FromQuery] string? status = null,
-        [FromQuery(Name = "workflow_instance_id")] string? workflowInstanceId = null, [FromQuery] string? cursor = null, [FromQuery] int limit = 50,
-        [FromQuery(Name = "include_total_count")] bool includeTotalCount = false, CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await tasks.ListAsync(User, new ListTasksRequest(scope, status, workflowInstanceId, cursor, limit, includeTotalCount), ct));
+    public async Task<IActionResult> List([FromQuery] UserTaskQueryScopeKind scope = UserTaskQueryScopeKind.Assigned, [FromQuery] UserTaskStatus? status = null,
+        [FromQuery(Name = "workflow_instance_id")] string? workflowInstanceId = null, [FromQuery] string? cursor = null,
+        [FromQuery] int limit = 50, [FromQuery(Name = "include_total_count")] bool includeTotalCount = false, CancellationToken ct = default)
+    {
+        var query = new UserTaskQuery
+        {
+            Limit = Math.Clamp(limit, 1, 100), Cursor = cursor, WorkflowInstanceId = workflowInstanceId, IncludeTotalCount = includeTotalCount,
+            Statuses = status is { } s ? [s] : [], Sort = "created", Descending = true
+        };
+        return ApiResultHelper.Ok(await manager.QueryAsync(query, scope, await ActorAsync(ct), ct));
+    }
 
     /// <summary>Task detail, including its actions (buttons) and allowedActions for the caller.</summary>
     [HttpGet("{taskId}")]
-    public async Task<IActionResult> Get(string taskId, CancellationToken ct) => ApiResultHelper.Ok(await tasks.GetAsync(User, taskId, ct));
+    public async Task<IActionResult> Get(string taskId, CancellationToken ct) =>
+        await manager.GetAsync("", taskId, await ActorAsync(ct), ct) is { } task ? ApiResultHelper.Ok(task) : NotFound();
 
     [HttpGet("{taskId}/events")]
     public async Task<IActionResult> Events(string taskId, [FromQuery] string? cursor = null, [FromQuery] int limit = 50, CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await tasks.EventsAsync(User, taskId, cursor, limit, ct));
+        await manager.GetEventsAsync("", taskId, cursor!, Math.Clamp(limit, 1, 100), await ActorAsync(ct), ct) is { } events ? ApiResultHelper.Ok(events) : NotFound();
 
     [HttpPost("{taskId}/claim")]
-    public async Task<IActionResult> Claim(string taskId, [FromBody] TaskCommandRequest? request, CancellationToken ct) =>
-        Send(await tasks.ClaimAsync(User, taskId, request ?? new(), ct));
+    public async Task<IActionResult> Claim(string taskId, TaskCommandRequest request, CancellationToken ct) =>
+        Send(await manager.ClaimAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
     [HttpPost("{taskId}/release")]
-    public async Task<IActionResult> Release(string taskId, [FromBody] TaskCommandRequest? request, CancellationToken ct) =>
-        Send(await tasks.ReleaseAsync(User, taskId, request ?? new(), ct));
+    public async Task<IActionResult> Release(string taskId, TaskCommandRequest request, CancellationToken ct) =>
+        Send(await manager.ReleaseAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
-    /// <summary>Reassign (owner or supervisor). Body: { "userId": "...", "reason": "..." }.</summary>
+    /// <summary>Reassign (owner or supervisor).</summary>
     [HttpPost("{taskId}/assign")]
-    public async Task<IActionResult> Assign(string taskId, [FromBody] AssignTaskRequest request, CancellationToken ct) =>
-        Send(await tasks.AssignAsync(User, taskId, request, ct));
+    public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct) =>
+        Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, new("", "default", UserTaskParticipantType.User, request.UserId),
+            request.Reason!, request.OperationId), await ActorAsync(ct), ct));
 
-    /// <summary>Press a task button. Body: { "actionKey": "APPROVE" | "REJECT" | custom | "RESUBMIT", "data": { "reason": "..." } }.</summary>
+    /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
     [HttpPost("{taskId}/complete")]
-    public async Task<IActionResult> Complete(string taskId, [FromBody] CompleteTaskRequest request, CancellationToken ct) =>
-        Send(await tasks.CompleteAsync(User, taskId, request, ct));
+    public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct) =>
+        Send(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
+            await ActorAsync(ct), ct));
 
-    private ObjectResult Send(TaskCommandResult result) => result.Accepted
-        ? ApiResultHelper.Accepted(result.Body, "Accepted. The next task may take a moment to appear.")
-        : ApiResultHelper.Conflict(result.Body, "Conflict. Reload the task and retry.");
+    private async Task<UserTaskActor> ActorAsync(CancellationToken ct) =>
+        await identities.ResolveAsync(User, ct) ?? throw new ApiException(403, "Unknown task user.");
+
+    private ObjectResult Send(UserTaskOperationResult result) => result.Accepted
+        ? ApiResultHelper.Accepted(new { task = result.Task, operation = result.Operation }, "Accepted. The next task may take a moment to appear.")
+        : ApiResultHelper.Conflict(new { code = result.ConflictCode ?? "conflict", task = result.Task, operation = result.Operation }, "Conflict. Reload the task and retry.");
 }

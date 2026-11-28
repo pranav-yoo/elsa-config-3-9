@@ -14,7 +14,6 @@ using IlWorkflow.Infrastructure.Configuration;
 using IlWorkflow.Infrastructure.Identity;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Persistence.UserTasks;
-using IlWorkflow.Infrastructure.Tasks;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -95,7 +94,6 @@ public static class DependencyInjection
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
         if (swaggerPreview) services.AddScoped<IUserTaskWorkflowResumer, DefaultUserTaskWorkflowResumer>();
 
-        services.AddScoped<TaskService>();
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
         if (swaggerPreview) return;
 

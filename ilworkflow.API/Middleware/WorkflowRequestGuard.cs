@@ -7,7 +7,6 @@ using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Filters;
 using FluentValidation;
 using IlWorkflow.Infrastructure.Persistence;
-using IlWorkflow.Infrastructure.Tasks;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 
