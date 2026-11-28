@@ -81,6 +81,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 2. [Workflow-Configuration.http](Workflow-Configuration.http): create, update, validate and publish a configuration.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
+5. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
 
