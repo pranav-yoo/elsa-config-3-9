@@ -2,6 +2,7 @@
   <ItemGroup>
     <PackageReference Include="Elsa" />
     <PackageReference Include="Elsa.Persistence.EFCore.PostgreSql" />
+    <PackageReference Include="Elsa.Http" />
     <PackageReference Include="Elsa.Identity" />
     <PackageReference Include="Elsa.Workflows.Api" />
     <PackageReference Include="Elsa.UserTasks" />
