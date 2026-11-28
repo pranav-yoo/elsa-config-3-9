@@ -1,7 +1,7 @@
-# Configurable ticket approvals with Elsa 3.9
+# Configurable ticket approvals with Elsa 3.10
 
 An approval workflow API. A configurator describes the stages of a workflow in JSON; the API turns that JSON
-into a normal **Elsa 3.9** flowchart. Elsa then runs the tickets, stores them in PostgreSQL and creates the
+into a normal **Elsa 3.10** flowchart. Elsa then runs the tickets, stores them in PostgreSQL and creates the
 user tasks (inbox items with buttons such as Approve / Reject).
 
 ## Projects
@@ -40,7 +40,7 @@ ilworkflow.API/
 
 Dependencies: API → Infrastructure → Core → Contracts (API also references Core and Contracts). Contracts has no dependencies and Core only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
 Infrastructure implements Core's interfaces (for example `IApproverDirectory`). Package versions live in `Directory.Packages.props`
-(all Elsa packages on 3.9.0); shared project settings in `Directory.Build.props`.
+(all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
 See [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).
 
 ## Start

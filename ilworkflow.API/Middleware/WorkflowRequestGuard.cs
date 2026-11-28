@@ -168,7 +168,7 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
         if (!await access.CanReadInstanceAsync(parts[1], http.User, http.RequestAborted)) throw new ApiException(404, "Workflow instance not found.");
     }
 
-    /// <summary>Elsa 3.9's keyword task search cannot be translated to SQL by its PostgreSQL provider.</summary>
+    /// <summary>Elsa 3.10's keyword task search (it filters on Tags) cannot be translated to SQL by its PostgreSQL provider.</summary>
     private static void RejectKeywordSearch(HttpContext http)
     {
         if (HttpMethods.IsGet(http.Request.Method) && !string.IsNullOrWhiteSpace(http.Request.Query["search"]))

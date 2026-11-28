@@ -72,7 +72,6 @@ public static class DependencyInjection
                 // Tasks, candidate lists, revisions and audit events survive a restart.
                 .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
-                .AddActivitiesFrom<UserTask>()
                 .AddActivitiesFrom<TicketReview>()
                 .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
 
@@ -88,7 +87,7 @@ public static class DependencyInjection
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
     {
-        // Elsa 3.9's defaults capture the root provider, but these services need scoped runtime services.
+        // Elsa 3.10's defaults are singletons that capture the root provider, but these services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
         services.AddScoped<IUserTaskWorkflowResumer>(sp => swaggerPreview
@@ -97,9 +96,8 @@ public static class DependencyInjection
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
         if (swaggerPreview) return;
 
-        // Elsa 3.9 PostgreSQL compatibility fixes for the user-task tables.
+        // Elsa 3.10 still reads TagsJson (a text column) as a PostgreSQL array, which fails on every task insert and query.
         services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
-        services.AddScoped<IUserTaskRepository, UserTaskNullableJsonRepository>();
     }
 
     private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration, bool useConfigurationIdentity)
