@@ -47,7 +47,7 @@ Approver token
 | ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
-| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct two verified 3.9 provider edge cases without replacing Elsa task operations. |
+| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict native instance reads to requester, participating workers or supervisors. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
@@ -81,7 +81,7 @@ Elsa normalizes serialized drafts. Hash the representation read back from its na
 
 The graph's connections are the executable routes. The review wrapper does not calculate a destination. It completes with an outcome named after the pressed action key (for example `APPROVE` or `REFER_UW`), and Elsa follows the connection with that port name. There are no decision nodes and no JavaScript expressions in the generated graph.
 
-Custom action labels represented as nested `Input<string>` inside literal JSON failed conversion in Elsa 3.9 during the research. `TicketReview` constructs `UserTaskActionDefinition` in typed C# with uppercase keys and readable labels. The completion callback maps the key the client sent (any casing) back to the configured key before using it as the outcome.
+Custom action labels represented as nested `Input<string>` inside literal JSON failed conversion in Elsa 3.9 during the research (3.10 reads plain-string labels, but expression labels are still code-first only). `TicketReview` constructs `UserTaskActionDefinition` in typed C# with uppercase keys and readable labels. The completion callback maps the key the client sent (any casing) back to the configured key before using it as the outcome.
 
 ## Attributes, revisions and correction
 
@@ -113,12 +113,16 @@ User Tasks EF persists tasks and references to participant IDs. It does not crea
 
 ## PostgreSQL compatibility fixes
 
-Both were reproduced against installed Elsa 3.9.0 packages:
+Checked against Elsa 3.10.3 (upgraded from 3.9.0):
 
-1. Native migration creates `UserTasks.TagsJson` as text, while Npgsql infers an array for the primitive collection. An Elsa model-creation handler applies a text-JSON conversion and change comparer. Legacy empty-array text `{}` is read as an empty list, preserving tasks written during earlier unpatched experiments. No native table rewrite or replacement task table is introduced.
-2. Native nullable JSON reads return a nullable JsonElement containing Undefined for a database JSON null. A thin repository decorator normalizes only those values before native REST serialization; queries, writes, events, revision checks and mutations delegate to the native repository.
+1. **Tags column (still needed).** The native migration creates `UserTasks.TagsJson` as text, while Npgsql infers an array for the primitive collection, so starting a ticket fails with "Reading as List<string> is not supported for fields having DataTypeName 'text'". An Elsa model-creation handler (`UserTaskPostgreSqlModel`) applies a text-JSON conversion and change comparer. Legacy empty-array text `{}` is read as an empty list. No native table rewrite or replacement task table is introduced.
+2. **Nullable JSON reads (fixed in 3.10, workaround removed).** 3.9 returned a nullable `JsonElement` containing Undefined for a database JSON null, which broke REST serialization. 3.10 reads `JsonElement?`, so the `UserTaskNullableJsonRepository` decorator was deleted.
 
-The native keyword-search predicate includes `Tags.Any`, which is not translatable through the text converter. The middleware returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native. Revisit this compatibility file when upgrading Elsa; do not silently retain it against another version.
+The native keyword-search predicate includes `Tags.Any`, which is not translatable through the text converter. The middleware returns explanatory HTTP 400 for keyword `search` rather than a provider HTTP 500. Scope, status, instance, reference and other supported filters remain native.
+
+Other 3.10 checks: `UserTasksFeature` now registers its own activities (our extra `AddActivitiesFrom<UserTask>()` was removed). The default notification sink and workflow resumer are still singletons, so they stay re-registered as scoped. `SiblingTaskFinalizer` is still needed: without it, tasks cancelled by a fork/join stay `Assigned` until the reconciliation worker runs.
+
+Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDefinitionRegistryGeneration` and `TenantScopedDefinitionIds`), so keep a database backup before upgrading; going back to 3.9 afterwards is not supported. A ticket created on 3.9.0 was resumed and completed on 3.10.3 during the upgrade check. Re-test these three items on every Elsa upgrade.
 
 ## Verification and remaining boundaries
 

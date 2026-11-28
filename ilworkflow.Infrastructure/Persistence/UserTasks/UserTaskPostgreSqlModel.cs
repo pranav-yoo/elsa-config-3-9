@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace IlWorkflow.Infrastructure.Persistence.UserTasks;
 
-/// <summary>Elsa 3.9 migration uses text TagsJson; Npgsql otherwise infers a PostgreSQL array.</summary>
+/// <summary>Elsa 3.9 and 3.10 migrations create a text TagsJson column; Npgsql otherwise infers a PostgreSQL array and every task insert fails.</summary>
 public sealed class UserTaskPostgreSqlModel : IEntityModelCreatingHandler
 {
     private static List<string> ReadTags(string value)

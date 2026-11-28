@@ -9,7 +9,8 @@ namespace IlWorkflow.Infrastructure.Workflows;
 
 /// <summary>
 /// Resumes the workflow with Elsa's own resumer, then closes the tasks that resume cancelled (the other branches of a parallel
-/// fork, or the task just completed). Without this a cancelled task stays open until Elsa's reconciliation worker runs.
+/// fork, or the task just completed). Verified against Elsa 3.10.3: without this a cancelled task stays Assigned until Elsa's
+/// reconciliation worker runs.
 /// </summary>
 public sealed class SiblingTaskFinalizer(DefaultUserTaskWorkflowResumer native, IUserTaskRepository tasks, IBookmarkStore bookmarks,
     IServiceProvider services, ISystemClock clock) : IUserTaskWorkflowResumer

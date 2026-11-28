@@ -1,6 +1,6 @@
 # Handoff: ilworkflow task UI (Angular 19)
 
-Goal: a small Angular app for the ilworkflow API (Elsa 3.9, `http://localhost:5000`, Development mode).
+Goal: a small Angular app for the ilworkflow API (Elsa 3.10, `http://localhost:5000`, Development mode).
 A header dropdown lists Elsa users. Picking one creates that user's token and loads their tasks.
 Each task opens in a side panel where the user claims, approves, rejects, reassigns or releases it.
 
