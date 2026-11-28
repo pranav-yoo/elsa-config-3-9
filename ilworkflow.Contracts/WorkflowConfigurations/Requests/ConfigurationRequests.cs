@@ -16,3 +16,13 @@ public sealed record SaveConfigurationRequest(
     string? WorkflowDefinitionId,
     int? WorkflowVersion,
     WorkflowSetupRequest Configuration);
+
+/// <summary><c>workflow_version</c> is optional: omit it to read the latest version of the definition.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GetConfigurationRequest(string? WorkflowDefinitionId, int? WorkflowVersion);
+
+/// <summary>The "configuration" object of a save request: name, first stage, stages and optional supervisors.</summary>
+public sealed record WorkflowSetupRequest(string Name, string StartStage, StageDefinition[] Stages, string[]? Supervisors = null)
+{
+    public WorkflowSetup ToSetup() => new(Name, StartStage, Stages, Supervisors);
+}

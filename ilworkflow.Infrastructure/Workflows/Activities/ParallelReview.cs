@@ -14,9 +14,13 @@ namespace IlWorkflow.Infrastructure.Workflows;
 /// The branches are children of this activity (not flowchart nodes), so cancelling them is clean for Elsa.
 /// </summary>
 [Activity("Tickets", "Tickets", "Runs parallel reviews and continues when All or Any branch is done.")]
-[FlowNode(StagePorts.Continue, StagePorts.End)]
+[FlowNode(Continue, End)]
 public sealed class ParallelReview : Activity
 {
+    /// <summary>Outcome ports: the fork is done and the ticket goes to the join stage, or a branch ended the ticket.</summary>
+    public const string Continue = "Continue";
+    public const string End = "End";
+
     private const string ArrivedKey = "arrived";
 
     /// <summary>The setup snapshot, used to find where each pressed action leads.</summary>
@@ -40,13 +44,13 @@ public sealed class ParallelReview : Activity
 
         if (action.Destinations.Any(destination => destination.Kind == DestinationKind.End))
         {
-            await context.CompleteActivityWithOutcomesAsync(StagePorts.End);
+            await context.CompleteActivityWithOutcomesAsync(End);
             return;
         }
 
         var arrived = context.GetProperty<int>(ArrivedKey) + 1;
         context.SetProperty(ArrivedKey, arrived);
         if (Join.Get(context) == nameof(JoinMode.Any) || arrived == Branches.Count)
-            await context.CompleteActivityWithOutcomesAsync(StagePorts.Continue);
+            await context.CompleteActivityWithOutcomesAsync(Continue);
     }
 }

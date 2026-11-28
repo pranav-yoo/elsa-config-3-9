@@ -1,10 +1,11 @@
-using System.Security.Claims;
+using Elsa.Authorization;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
-using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Filters;
+using Elsa.Workflows.Management;
 using IlWorkflow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace IlWorkflow.Infrastructure.Authorization;
 
@@ -39,4 +40,13 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         }
         return false;
     }
+}
+
+public static class PermissionChecks
+{
+    public static bool HasPermission(ClaimsPrincipal user, string resource, string verb) =>
+        user.FindAll("permissions").Any(claim => Permission.TryParse(claim.Value, out var grant) && PermissionMatcher.Satisfies(grant, new Permission(resource, verb)));
+    public static bool IsConfigurator(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true && HasPermission(user, "workflows/definitions", "write");
+    public static bool IsSupervisor(ClaimsPrincipal user) => user.Identity?.IsAuthenticated == true &&
+        (user.IsInRole("admin") || user.IsInRole("Administrator") || HasPermission(user, "user-tasks", "supervise"));
 }

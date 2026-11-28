@@ -24,3 +24,12 @@ public sealed class WorkflowConfiguration
     /// <summary>The <see cref="Configuration.WorkflowSetup"/> as JSON.</summary>
     public string ConfigurationJson { get; set; } = "{}";
 }
+
+public interface IWorkflowConfigurationService
+{
+    /// <summary>A null version returns the latest version of the definition.</summary>
+    Task<WorkflowConfiguration> GetAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct);
+    Task<WorkflowConfiguration> SaveAsync(SaveConfigurationRequest request, CancellationToken ct);
+    Task ValidateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
+    Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
+}

@@ -15,3 +15,24 @@ public sealed record StageAction(
 {
     [JsonIgnore] public string DisplayLabel => string.IsNullOrWhiteSpace(Label) ? Key : Label;
 }
+
+/// <summary>
+/// Where a ticket goes after a button is pressed.
+/// <list type="bullet">
+/// <item><c>Stage</c> + StageKey: open that stage's task.</item>
+/// <item><c>Correction</c> + StageKey: send the ticket back to the requester; after RESUBMIT it goes to StageKey.</item>
+/// <item><c>End</c>: finish the ticket. Other open parallel tasks are cancelled.</item>
+/// </list>
+/// </summary>
+public sealed record Destination(DestinationKind Kind, string? StageKey = null);
+
+public enum DestinationKind { Stage, Correction, End }
+
+/// <summary>
+/// RESUBMIT is the only button on a correction task and is reserved.
+/// Every other stage is free to define its own action keys (for example APPROVE, REJECT or REFER_UW).
+/// </summary>
+public static class TaskActionKeys
+{
+    public const string Resubmit = "RESUBMIT";
+}

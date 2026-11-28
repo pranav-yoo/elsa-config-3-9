@@ -12,3 +12,5 @@ public sealed record AssignmentDefinition(AssignmentPolicy Policy, string[] Memb
     [JsonIgnore]
     public string? SpecificOwner => UserId ?? (Members is { Length: 1 } ? Members[0] : null);
 }
+
+public enum AssignmentPolicy { Bucket, Specific }

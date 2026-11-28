@@ -25,10 +25,13 @@ namespace IlWorkflow.Infrastructure.Workflows;
 /// The same activity is used for correction tasks (Correction = true): the requester gets a RESUBMIT button.
 /// </summary>
 [Activity("Tickets", "Tickets", "Creates one approval or correction task and waits for the decision.")]
-[FlowNode(StagePorts.Resubmit)]
+[FlowNode(ResubmitPort)]
 public sealed class TicketReview : Activity
 {
     public const string TaskType = "configured-ticket";
+
+    /// <summary>Outcome port of a correction task: the requester resubmitted. Other tasks leave through a port named after the pressed action key.</summary>
+    public const string ResubmitPort = "Resubmit";
 
     // Values saved on this activity's context in ExecuteAsync and read back by the user task (keys of the property bag).
     private const string SetupKey = "schema";
@@ -104,7 +107,7 @@ public sealed class TicketReview : Activity
             // TicketFormProvider has already checked the data shape.
             var attributes = stimulus.CompletionData!.Value.GetProperty(TicketState.Attributes).Clone();
             TicketState.AddAttributeRevision(workflow, attributes);
-            await context.CompleteActivityWithOutcomesAsync(StagePorts.Resubmit);
+            await context.CompleteActivityWithOutcomesAsync(ResubmitPort);
             return;
         }
 

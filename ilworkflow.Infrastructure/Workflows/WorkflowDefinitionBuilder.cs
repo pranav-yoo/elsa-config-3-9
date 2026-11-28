@@ -73,8 +73,8 @@ public sealed class WorkflowDefinitionBuilder
                 branches = branches.Select(branch => Review($"{fork}_{branch.Key}", branch.Key)).ToArray()
             });
             Connect(StageNode(stage.Key), action.Key, fork);
-            Connect(fork, StagePorts.Continue, StageNode(join));
-            Connect(fork, StagePorts.End, EndNode);
+            Connect(fork, ParallelReview.Continue, StageNode(join));
+            Connect(fork, ParallelReview.End, EndNode);
         }
 
         /// <summary>The node a destination points to. Correction nodes are created on first use.</summary>
@@ -93,7 +93,7 @@ public sealed class WorkflowDefinitionBuilder
             var id = $"correction_{fromStage}_{resumeAt}";
             _corrections[(fromStage, resumeAt)] = id;
             _activities.Add(Review(id, fromStage, correction: true));
-            Connect(id, StagePorts.Resubmit, StageNode(resumeAt));
+            Connect(id, TicketReview.ResubmitPort, StageNode(resumeAt));
             return id;
         }
 

@@ -13,7 +13,6 @@ using IlWorkflow.Infrastructure.Authentication;
 using IlWorkflow.Infrastructure.Configuration;
 using IlWorkflow.Infrastructure.Identity;
 using IlWorkflow.Infrastructure.Persistence;
-using IlWorkflow.Infrastructure.Persistence.UserTasks;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
@@ -72,10 +71,8 @@ public static class DependencyInjection
                 // Tasks, candidate lists, revisions and audit events survive a restart.
                 .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
-                .UseJavaScript()
                 .AddActivitiesFrom<UserTask>()
-                .AddActivitiesFrom<TicketReview>()
-                .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
+                .AddActivitiesFrom<TicketReview>();
 
             if (environment.IsDevelopment()) elsa.AddSwagger();
         });
@@ -86,21 +83,16 @@ public static class DependencyInjection
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
             provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", "Application")));
 
-    /// <summary>Everything around Elsa user tasks: validation of completions, .</summary>
+    /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
     {
-        // Elsa 3.9's defaults capture the root provider, but both services need scoped runtime services.
+        // Elsa 3.9's defaults capture the root provider, but these services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
-        if (swaggerPreview) services.AddScoped<IUserTaskWorkflowResumer, DefaultUserTaskWorkflowResumer>();
-
+        services.AddScoped<IUserTaskWorkflowResumer>(sp => swaggerPreview
+            ? sp.GetRequiredService<DefaultUserTaskWorkflowResumer>()
+            : ActivatorUtilities.CreateInstance<SiblingTaskFinalizer>(sp));
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
-        if (swaggerPreview) return;
-
-        services.AddScoped<IUserTaskWorkflowResumer, SiblingTaskFinalizer>();
-        // Elsa 3.9 PostgreSQL compatibility fixes for the user-task tables.
-        services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
-        services.AddScoped<IUserTaskRepository, UserTaskNullableJsonRepository>();
     }
 
     private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration, bool useConfigurationIdentity)

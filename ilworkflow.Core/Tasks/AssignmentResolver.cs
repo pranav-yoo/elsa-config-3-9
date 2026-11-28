@@ -1,5 +1,11 @@
 namespace IlWorkflow.Core.Tasks;
 
+/// <summary>Answers whether a user has a role (Infrastructure reads Elsa Identity).</summary>
+public interface IApproverDirectory
+{
+    Task<bool> HasRoleAsync(string id, string role, CancellationToken ct);
+}
+
 /// <param name="Candidates">Users who may see and claim the task.</param>
 /// <param name="Assignee">The owner, when one is known up front.</param>
 /// <param name="Blocked">No eligible user: the task waits for a supervisor to assign it.</param>
