@@ -9,7 +9,7 @@ API -> Core, Contracts
 - **Core:** the business rules, with no Elsa, EF Core or ASP.NET dependency (Contracts, FluentValidation and DI abstractions only):
   - `WorkflowConfigurations/`: `Validators/`, the `WorkflowConfiguration` database row and `IWorkflowConfigurationService`.
   - `Tasks/`: `TaskDecisionValidator`, `AssignmentResolver`, `IApproverDirectory`.
-  - `Tickets/`: `TicketOutcome`, `ExecuteRequestValidator`.
+  - `Tickets/`: `ExecuteRequestValidator`.
   - `Common/`: `ApiException`, `ConfigurationJson`.
   - `DependencyInjection.cs`: `AddCore()`.
 - **Infrastructure:** WorkflowConfigurationService implements the Core interface using EF and native Elsa publishing. `DependencyInjection.cs` (`AddInfrastructure()`) registers Elsa, the database and the task services. Folders: Authentication (user-token scheme), Authorization (permission checks, instance read access), Configuration (the service), Identity (ApproverDirectory resolves approver roles from Elsa Identity), Persistence (DbContext, Configurations/ table mappings, Migrations/, UserTasks/ provider fixes), Tasks (TaskService) and Workflows (graph builder, form adapter, Activities/).

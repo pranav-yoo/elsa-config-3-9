@@ -158,7 +158,6 @@ public sealed class WorkflowConfigurationService(
     /// <summary>Workflow outputs a client can read from the instance (see <see cref="TicketState"/>).</summary>
     private static List<OutputDefinition> TicketOutputs() =>
     [
-        new() { Name = TicketState.Outcome, Type = typeof(string) },
         new() { Name = TicketState.Requester, Type = typeof(string) },
         new() { Name = TicketState.CurrentStage, Type = typeof(string) },
         new() { Name = TicketState.Attributes, Type = typeof(object) },

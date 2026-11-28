@@ -26,7 +26,7 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
         {
             RuleFor(x => x).Custom(CheckStageKeys);
             RuleFor(x => x).Custom(CheckActions);
-            RuleFor(x => x).Custom(CheckParallelGroups);
+            RuleFor(x => x).Custom(CheckForks);
             RuleFor(x => x).CustomAsync(CheckAssignmentsAsync);
             RuleFor(x => x).CustomAsync(CheckSupervisorsAsync);
         });
@@ -73,69 +73,102 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
                 else if (action.Key == TaskActionKeys.Resubmit)
                     context.AddFailure($"'{TaskActionKeys.Resubmit}' is reserved for correction tasks.");
 
-                if (!IsValidDestination(setup, action.Destination))
-                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' has an invalid destination.");
+                if (action.Destinations is not { Length: > 0 } || action.Destinations.Any(destination => !IsValidDestination(setup, destination)))
+                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' needs at least one valid destination.");
+                else if (action.Destinations.Distinct().Count() != action.Destinations.Length)
+                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' lists a destination twice.");
+                else if (action.Destinations.Length > 1 && action.Destinations.Any(destination => destination.Kind != DestinationKind.Stage))
+                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' opens stages in parallel, so every destination must be a Stage.");
             }
         }
     }
 
-    /// <summary>Stage and Correction need an existing stage that is not inside a parallel group; Approved/Rejected need none.</summary>
+    /// <summary>Stage and Correction need an existing stage; End needs none.</summary>
     private static bool IsValidDestination(WorkflowSetup setup, Destination? destination)
     {
         if (destination is null || !Enum.IsDefined(destination.Kind)) return false;
-
-        if (destination.Kind is DestinationKind.Approved or DestinationKind.Rejected)
-            return string.IsNullOrEmpty(destination.StageKey);
-
-        var target = destination.StageKey is null ? null : setup.FindStage(destination.StageKey);
-        return target is not null && !ParallelMemberKeys(setup).Contains(target.Key);
+        return destination.Kind == DestinationKind.End
+            ? string.IsNullOrEmpty(destination.StageKey)
+            : destination.StageKey is not null && setup.FindStage(destination.StageKey) is not null;
     }
 
     /// <summary>
-    /// A parallel group is one "entry" stage (with ParallelWith) plus its member stages. All of them open together,
-    /// the first APPROVE continues and the group is rejected only when every task rejects.
+    /// An action with two or more destinations is a fork. Its target stages (branches) are single stages that lead to one
+    /// common join stage (or End); the join stage says whether to wait for All branches or Any one. Branches and the join
+    /// can only be reached through their fork.
     /// </summary>
-    private static void CheckParallelGroups(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
+    private static void CheckForks(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
-        var seenMembers = new HashSet<string>();
-        foreach (var entry in setup.Stages.Where(stage => stage.IsParallelGroup))
-        {
-            if (entry.ParallelWith!.Length == 0)
-                context.AddFailure($"Parallel stage '{entry.Key}' must name at least one other stage.");
-            if (!OffersOnlyApproveAndReject(entry))
-                context.AddFailure($"Parallel stage '{entry.Key}' must offer exactly the APPROVE and REJECT actions.");
+        var forks = setup.Stages.SelectMany(stage => ActionsOf(stage).Select(action => (Stage: stage, Action: action)))
+            .Where(x => x.Action.Destinations is { Length: > 1 } && x.Action.Destinations.All(destination => IsValidDestination(setup, destination) && IsStage(destination))).ToList();
+        var branches = new Dictionary<string, string>();   // branch key -> fork stage key
+        var joins = new HashSet<string>();
 
-            foreach (var memberKey in entry.ParallelWith)
+        foreach (var (stage, action) in forks)
+        {
+            var join = SharedJoin(setup, action, out var error);
+            foreach (var target in action.Destinations)
+                if (!branches.TryAdd(target.StageKey!, stage.Key))
+                    context.AddFailure($"Stage '{target.StageKey}' is a branch of more than one fork.");
+            if (error is not null) context.AddFailure($"Fork '{action.Key}' in '{stage.Key}': {error}");
+            else if (join is not null)
             {
-                var member = setup.FindStage(memberKey);
-                if (member is null || member == entry)
-                {
-                    context.AddFailure($"Parallel stage '{memberKey}' in '{entry.Key}' does not exist.");
-                    continue;
-                }
-                if (!seenMembers.Add(memberKey))
-                    context.AddFailure($"Stage '{memberKey}' is in more than one parallel group.");
-                if (member.IsParallelGroup)
-                    context.AddFailure($"Stage '{memberKey}' is a member and cannot start its own group.");
-                if (!OffersOnlyApproveAndReject(member))
-                    context.AddFailure($"Parallel stage '{memberKey}' must offer exactly the APPROVE and REJECT actions.");
-                else if (!SameDestinations(entry, member))
-                    context.AddFailure($"Parallel stage '{memberKey}' must use the same destinations as '{entry.Key}'.");
+                joins.Add(join);
+                if (setup.FindStage(join)!.Join is null) context.AddFailure($"Stage '{join}' is where branches meet and needs \"join\": \"All\" or \"Any\".");
             }
         }
 
-        if (seenMembers.Contains(setup.StartStage))
-            context.AddFailure("Start at the entry stage of a parallel group, not at a member.");
+        foreach (var stage in setup.Stages.Where(stage => stage.Join is not null && !joins.Contains(stage.Key)))
+            context.AddFailure($"Stage '{stage.Key}' sets \"join\" but no fork leads to it.");
+
+        // Branch and join stages are entered only by their fork; a branch is never a fork itself.
+        foreach (var stage in setup.Stages)
+            foreach (var action in ActionsOf(stage))
+                foreach (var destination in DestinationsOf(action).Where(destination => destination?.StageKey is not null))
+                {
+                    var target = destination.StageKey!;
+                    var fromFork = forks.Any(f => f.Action == action) && branches.GetValueOrDefault(target) == stage.Key;
+                    var branchToJoin = branches.ContainsKey(stage.Key) && joins.Contains(target) && destination.Kind == DestinationKind.Stage;
+                    if ((branches.ContainsKey(target) || joins.Contains(target)) && !fromFork && !branchToJoin)
+                        context.AddFailure($"Stage '{target}' can only be reached through its parallel fork (see '{stage.Key}').");
+                }
+
+        if (branches.ContainsKey(setup.StartStage) || joins.Contains(setup.StartStage))
+            context.AddFailure("The start stage cannot be a parallel branch or join.");
     }
 
-    private static bool OffersOnlyApproveAndReject(StageDefinition stage) =>
-        (stage.Actions ?? []).Select(action => action.Key).Order().SequenceEqual([TaskActionKeys.Approve, TaskActionKeys.Reject]);
+    private static bool IsStage(Destination destination) => destination.Kind == DestinationKind.Stage;
 
-    private static bool SameDestinations(StageDefinition a, StageDefinition b) =>
-        a.Actions!.All(action => b.Actions!.Single(other => other.Key == action.Key).Destination == action.Destination);
+    // Other rules already report missing actions or destinations; these keep the fork rules from failing on them.
+    private static IEnumerable<StageAction> ActionsOf(StageDefinition stage) => (stage.Actions ?? []).Where(action => action is not null);
+    private static IEnumerable<Destination> DestinationsOf(StageAction action) => (action.Destinations ?? []).Where(destination => destination is not null);
 
-    private static HashSet<string> ParallelMemberKeys(WorkflowSetup setup) =>
-        setup.Stages.SelectMany(stage => stage.ParallelWith ?? []).ToHashSet();
+    /// <summary>The one stage every branch of a fork leads to. Returns null and sets <paramref name="error"/> when there is none.</summary>
+    private static string? SharedJoin(WorkflowSetup setup, StageAction fork, out string? error)
+    {
+        error = null;
+        var joins = new HashSet<string>();
+        foreach (var branch in fork.Destinations.Select(destination => setup.FindStage(destination.StageKey!)!))
+        {
+            var toStages = ActionsOf(branch).SelectMany(DestinationsOf).ToList();
+            if (ActionsOf(branch).Any(action => DestinationsOf(action).Count() > 1) || toStages.Any(destination => destination.Kind == DestinationKind.Correction || !IsValidDestination(setup, destination)))
+            {
+                error = $"branch '{branch.Key}' can only go to the join stage or End.";
+                return null;
+            }
+            var targets = toStages.Where(IsStage).Select(destination => destination.StageKey!).Distinct().ToList();
+            if (targets.Count != 1)
+            {
+                error = $"branch '{branch.Key}' must lead to exactly one join stage.";
+                return null;
+            }
+            joins.Add(targets[0]);
+        }
+
+        if (joins.Count == 1) return joins.Single();
+        error = "all branches must lead to the same join stage.";
+        return null;
+    }
 
     private async Task CheckAssignmentsAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {

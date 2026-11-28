@@ -28,9 +28,9 @@ Approver token
   -> native task permissions, owner and revision checks
   -> configured-ticket form provider -> FluentValidation
   -> Elsa accepts completion and resumes its bookmark
-  -> TicketReview.OnCompletedAsync emits Approve / Reject / Resubmit, or Custom for configured actions (routed by lastAction)
-  -> native flowchart connections / FlowDecision choose the next node
-  -> FinishTicket writes Approved / Rejected to native workflow output
+  -> TicketReview.OnReviewCompletedAsync completes with the pressed action key (or Resubmit) and records lastDecision
+  -> native flowchart connections choose the next node (ParallelReview holds the branches of a fork)
+  -> the End node finishes the workflow; the result is lastDecision in the native workflow output
 ```
 
 ## Files and important methods
@@ -43,7 +43,7 @@ Approver token
 | ilworkflow.Core/*/Validators/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
 | ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs, Migrations/ | model mapping and explicit migrations | Store version-linked JSONB configuration, using a separate schema and migration history. |
 | ilworkflow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
-| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelTicketReview, FinishTicket, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
+| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
 | ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |

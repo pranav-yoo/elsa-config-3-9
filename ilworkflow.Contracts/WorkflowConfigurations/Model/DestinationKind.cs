@@ -1,3 +1,3 @@
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
-public enum DestinationKind { Stage, Correction, Approved, Rejected }
+public enum DestinationKind { Stage, Correction, End }

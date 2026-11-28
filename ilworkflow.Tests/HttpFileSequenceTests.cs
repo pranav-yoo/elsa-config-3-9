@@ -99,7 +99,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 responses[name] = result;
                 count++;
 
-                if (FinishedNames.Contains(name)) Assert.Equal("Approved", (string)result!["workflowState"]!["output"]!["ticketOutcome"]!);
+                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["workflowState"]!["output"]!["lastDecision"]!);
                 output.WriteLine($"PASS {filename}: {name} HTTP {status}");
             }
         }

@@ -7,13 +7,10 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// <param name="Title">Shown as the task title.</param>
 /// <param name="Assignment">Who receives the task.</param>
 /// <param name="Actions">The buttons on the task. Each button says where the ticket goes next.</param>
-/// <param name="ParallelWith">Other stages that open at the same time as this one (a parallel group).</param>
+/// <param name="Join">Only for the stage that parallel branches lead to: All waits for every branch, Any continues on the first.</param>
 public sealed record StageDefinition(
     string Key,
     string Title,
     AssignmentDefinition Assignment,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ParallelWith = null,
-    StageAction[]? Actions = null)
-{
-    [JsonIgnore] public bool IsParallelGroup => ParallelWith is not null;
-}
+    StageAction[]? Actions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JoinMode? Join = null);

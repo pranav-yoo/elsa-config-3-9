@@ -35,7 +35,6 @@ public sealed class TicketReview : Activity
     private const string StageKeyKey = "stageKey";
     private const string AssignmentKey = "assignment";
     private const string CorrectionKey = "correction";
-    private const string ParallelBranchKey = "parallelBranch";
     private const string TitleKey = "title";
 
     /// <summary>The setup snapshot this workflow version was built from (never the latest editable draft).</summary>
@@ -43,8 +42,6 @@ public sealed class TicketReview : Activity
     [Input] public Input<string> StageKey { get; set; } = null!;
     /// <summary>True for a "correct and resubmit" task for the requester.</summary>
     [Input] public Input<bool> Correction { get; set; } = new(false);
-    /// <summary>True when this task is one branch of a <see cref="ParallelTicketReview"/>.</summary>
-    [Input] public Input<bool> ParallelBranch { get; set; } = new(false);
 
     [JsonIgnore, Port("Review")] public UserTask Review { get; set; }
 
@@ -55,7 +52,7 @@ public sealed class TicketReview : Activity
         Review = new UserTask
         {
             Id = "review",
-            TaskType = new(ctx => Owner(ctx).GetProperty<bool>(ParallelBranchKey) ? ParallelTicketReview.TaskType : TaskType),
+            TaskType = new(TaskType),
             Title = new(ctx => Owner(ctx).GetProperty<string>(TitleKey)!),
             Summary = new(ctx => GetAssignment(Owner(ctx)).Blocked ? "Assignment blocked. Supervisor reassignment required." : "Review this request."),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
@@ -77,7 +74,6 @@ public sealed class TicketReview : Activity
         var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(setupJson);
         var stage = setup.FindStage(StageKey.Get(context)) ?? throw new InvalidOperationException($"Unknown stage '{StageKey.Get(context)}'.");
         var correction = Correction.Get(context);
-        var parallelBranch = ParallelBranch.Get(context);
         var workflow = context.WorkflowExecutionContext;
 
         // A correction always goes back to the requester. A review goes to the stage's members.
@@ -90,15 +86,9 @@ public sealed class TicketReview : Activity
         context.SetProperty(StageKeyKey, stage.Key);
         context.SetProperty(AssignmentKey, Core.Common.ConfigurationJson.Write(assignment));
         context.SetProperty(CorrectionKey, correction);
-        context.SetProperty(ParallelBranchKey, parallelBranch);
         context.SetProperty(TitleKey, correction ? "Correct and resubmit: " + stage.Title : stage.Title);
 
-        // Parallel branches share one stage entry; ParallelTicketReview updates the stage for the whole group.
-        if (!parallelBranch)
-        {
-            workflow.Output[TicketState.CurrentStage] = stage.Key;
-            TicketState.SetOutcome(workflow, correction ? TicketOutcome.Returned : TicketOutcome.InReview);
-        }
+        workflow.Output[TicketState.CurrentStage] = stage.Key;
 
         await context.ScheduleActivityAsync(Review, OnReviewCompletedAsync);
     }
@@ -120,8 +110,7 @@ public sealed class TicketReview : Activity
 
         // Use the key exactly as configured, whatever casing the client sent.
         var action = GetStage(context).Actions!.First(x => string.Equals(x.Key, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
-        if (!context.GetProperty<bool>(ParallelBranchKey))
-            workflow.Output[TicketState.LastDecision] = action.Key;
+        workflow.Output[TicketState.LastDecision] = action.Key;
         await context.CompleteActivityWithOutcomesAsync(action.Key);
     }
 

@@ -50,8 +50,8 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "B" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Correction", "stage_key": "A" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "A" } ], "require_reason": true }
         ]
       },
       {
@@ -67,10 +67,10 @@ Content-Type: application/json
           {
             "key": "APPROVE",
             "label": "Approve",
-            "destination": { "kind": "Stage", "stage_key": "D" }
+            "destinations": [ { "kind": "Stage", "stage_key": "D" } ]
           },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Stage", "stage_key": "A" }, "require_reason": true },
-          { "key": "REFER_UW", "label": "Refer to UW", "destination": { "kind": "Stage", "stage_key": "C" }, "require_reason": true }
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Stage", "stage_key": "A" } ], "require_reason": true },
+          { "key": "REFER_UW", "label": "Refer to UW", "destinations": [ { "kind": "Stage", "stage_key": "C" } ], "require_reason": true }
         ]
       },
       {
@@ -83,8 +83,8 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "D" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "D" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       },
       {
@@ -97,8 +97,8 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Approved" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Correction", "stage_key": "D" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "D" } ], "require_reason": true }
         ]
       }
     ]

@@ -34,8 +34,8 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
                     assignment = new { policy = "Bucket", members = new[] { aliceId } },
                     actions = new[]
                     {
-                        new { key = "APPROVE", label = "Approve", destination = new { kind = "Approved" } },
-                        new { key = "REJECT", label = "Reject", destination = new { kind = "Rejected" } },
+                        new { key = "APPROVE", label = "Approve", destinations = new[] { new { kind = "End" } } },
+                        new { key = "REJECT", label = "Reject", destinations = new[] { new { kind = "End" } } },
                     },
                 },
             },

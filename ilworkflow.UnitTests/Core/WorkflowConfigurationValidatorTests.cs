@@ -35,7 +35,7 @@ public class WorkflowConfigurationValidatorTests
     [Fact]
     public async Task Resubmit_is_reserved_for_correction_tasks()
     {
-        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("RESUBMIT", DestinationKind.Approved)])] };
+        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("RESUBMIT", DestinationKind.End)])] };
         Assert.Contains(await ErrorsAsync(setup), e => e.Contains("reserved"));
     }
 
@@ -44,7 +44,7 @@ public class WorkflowConfigurationValidatorTests
     [InlineData("2FAST")]
     public async Task Action_keys_must_be_upper_case(string key)
     {
-        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action(key, DestinationKind.Approved)])] };
+        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action(key, DestinationKind.End)])] };
         Assert.Contains(await ErrorsAsync(setup), e => e.Contains("UPPER_CASE"));
     }
 
@@ -52,7 +52,7 @@ public class WorkflowConfigurationValidatorTests
     public async Task A_destination_must_point_to_an_existing_stage()
     {
         var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "NOPE")])] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("invalid destination"));
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("valid destination"));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class WorkflowConfigurationValidatorTests
     [Fact]
     public async Task A_specific_stage_with_several_members_needs_a_user_id()
     {
-        var setup = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.Approved)], AssignmentPolicy.Specific)] };
+        var setup = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific)] };
         Assert.Contains(await ErrorsAsync(setup), e => e.Contains("needs user_id"));
     }
 
@@ -74,39 +74,70 @@ public class WorkflowConfigurationValidatorTests
         Assert.Empty(await ErrorsAsync(TwoStages() with { Supervisors = ["sam"] }));
     }
 
-    private static StageAction[] ApproveReject(DestinationKind approve = DestinationKind.Approved) =>
-        [Action("APPROVE", approve), Action("REJECT", DestinationKind.Rejected, reason: true)];
-
-    [Fact]
-    public async Task A_parallel_group_of_approve_and_reject_stages_is_valid()
+    /// <summary>A forks to Q and R; both lead to J, which waits for All or Any of them.</summary>
+    private static WorkflowSetup ForkSetup(JoinMode? join = JoinMode.All, StageAction[]? branchActions = null)
     {
-        var setup = new WorkflowSetup("Parallel", "P", [Stage("P", ["pia"], ApproveReject(), parallelWith: ["Q"]), Stage("Q", ["quinn"], ApproveReject())]);
-        Assert.Empty(await ErrorsAsync(setup));
-    }
-
-    [Fact]
-    public async Task Parallel_stages_must_offer_exactly_approve_and_reject()
-    {
-        var custom = new[] { Action("APPROVE", DestinationKind.Approved), Action("REFER", DestinationKind.Rejected) };
-        var setup = new WorkflowSetup("Parallel", "P", [Stage("P", ["pia"], ApproveReject(), parallelWith: ["Q"]), Stage("Q", ["quinn"], custom)]);
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("exactly the APPROVE and REJECT"));
-    }
-
-    [Fact]
-    public async Task Parallel_stages_must_share_destinations()
-    {
-        var setup = new WorkflowSetup("Parallel", "P",
+        StageAction[] toJoin = branchActions ?? [Action("APPROVE", DestinationKind.Stage, "J"), Action("REJECT", DestinationKind.End, reason: true)];
+        return new("Fork", "A",
         [
-            Stage("P", ["pia"], ApproveReject(), parallelWith: ["Q"]),
-            Stage("Q", ["quinn"], [Action("APPROVE", DestinationKind.Rejected), Action("REJECT", DestinationKind.Rejected)])
+            Stage("A", ["alice"], [Fork("SEND", "Q", "R")]),
+            Stage("Q", ["quinn"], toJoin), Stage("R", ["bob"], toJoin),
+            Stage("J", ["pia"], [Action("APPROVE", DestinationKind.End)], join: join)
         ]);
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("same destinations"));
+    }
+
+    [Theory]
+    [InlineData(JoinMode.All)]
+    [InlineData(JoinMode.Any)]
+    public async Task A_fork_with_a_join_stage_is_valid(JoinMode join) => Assert.Empty(await ErrorsAsync(ForkSetup(join)));
+
+    [Fact]
+    public async Task The_join_stage_must_say_all_or_any() =>
+        Assert.Contains(await ErrorsAsync(ForkSetup(join: null)), e => e.Contains("\"join\""));
+
+    [Fact]
+    public async Task Join_is_only_for_the_stage_branches_meet_at()
+    {
+        var setup = TwoStages();
+        var withJoin = setup with { Stages = [setup.Stages[0], setup.Stages[1] with { Join = JoinMode.All }] };
+        Assert.Contains(await ErrorsAsync(withJoin), e => e.Contains("no fork leads to it"));
     }
 
     [Fact]
-    public async Task The_start_stage_cannot_be_a_group_member()
+    public async Task Fork_destinations_must_all_be_stages()
     {
-        var setup = new WorkflowSetup("Parallel", "Q", [Stage("P", ["pia"], ApproveReject(), parallelWith: ["Q"]), Stage("Q", ["quinn"], ApproveReject())]);
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("entry stage"));
+        var setup = ForkSetup();
+        var bad = setup with { Stages = [Stage("A", ["alice"], [new StageAction("SEND", null, [new(DestinationKind.Stage, "Q"), new(DestinationKind.End)])]), .. setup.Stages.Skip(1)] };
+        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("every destination must be a Stage"));
+    }
+
+    [Fact]
+    public async Task Branches_must_lead_to_the_same_join_stage()
+    {
+        var setup = ForkSetup();
+        var other = Stage("X", ["pia"], [Action("APPROVE", DestinationKind.End)], join: JoinMode.All);
+        var split = setup with { Stages = [setup.Stages[0], setup.Stages[1], Stage("R", ["bob"], [Action("APPROVE", DestinationKind.Stage, "X")]), setup.Stages[3], other] };
+        Assert.Contains(await ErrorsAsync(split), e => e.Contains("same join stage"));
+    }
+
+    [Fact]
+    public async Task Branches_cannot_send_the_ticket_back_for_correction()
+    {
+        var setup = ForkSetup(branchActions: [Action("APPROVE", DestinationKind.Stage, "J"), Action("REJECT", DestinationKind.Correction, "A")]);
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("can only go to the join stage or End"));
+    }
+
+    [Fact]
+    public async Task Branches_and_the_join_are_only_reachable_through_their_fork()
+    {
+        var setup = ForkSetup();
+        var sneaky = setup with { Stages = [Stage("A", ["alice"], [Fork("SEND", "Q", "R"), Action("SKIP", DestinationKind.Stage, "J")]), .. setup.Stages.Skip(1)] };
+        Assert.Contains(await ErrorsAsync(sneaky), e => e.Contains("can only be reached through its parallel fork"));
+    }
+
+    [Fact]
+    public async Task The_start_stage_cannot_be_a_branch()
+    {
+        Assert.Contains(await ErrorsAsync(ForkSetup() with { StartStage = "Q" }), e => e.Contains("start stage cannot be a parallel branch"));
     }
 }

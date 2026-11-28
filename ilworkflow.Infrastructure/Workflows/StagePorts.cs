@@ -9,7 +9,9 @@ public static class StagePorts
     /// <summary>A correction task was resubmitted by the requester.</summary>
     public const string Resubmit = "Resubmit";
 
-    // Parallel groups only: the first approval continues, all rejections reject.
-    public const string Approve = "Approve";
-    public const string Reject = "Reject";
+    /// <summary>A parallel fork is done and the ticket continues at the join stage.</summary>
+    public const string Continue = "Continue";
+
+    /// <summary>A branch of a parallel fork ended the ticket.</summary>
+    public const string End = "End";
 }

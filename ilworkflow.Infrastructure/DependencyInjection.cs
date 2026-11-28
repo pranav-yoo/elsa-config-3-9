@@ -92,12 +92,14 @@ public static class DependencyInjection
     {
         // Elsa 3.9's defaults capture the root provider, but both services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
-        services.AddScoped<IUserTaskWorkflowResumer, DefaultUserTaskWorkflowResumer>();
+        services.AddScoped<DefaultUserTaskWorkflowResumer>();
+        if (swaggerPreview) services.AddScoped<IUserTaskWorkflowResumer, DefaultUserTaskWorkflowResumer>();
 
         services.AddScoped<TaskService>();
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
         if (swaggerPreview) return;
 
+        services.AddScoped<IUserTaskWorkflowResumer, SiblingTaskFinalizer>();
         // Elsa 3.9 PostgreSQL compatibility fixes for the user-task tables.
         services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
         services.AddScoped<IUserTaskRepository, UserTaskNullableJsonRepository>();

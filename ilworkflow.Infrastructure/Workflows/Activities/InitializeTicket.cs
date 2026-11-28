@@ -21,7 +21,6 @@ public sealed class InitializeTicket : Activity
 
         var workflow = context.WorkflowExecutionContext;
         workflow.Output[TicketState.Requester] = requester;
-        TicketState.SetOutcome(workflow, TicketOutcome.InReview);
         TicketState.AddAttributeRevision(workflow, attributes);
 
         await context.CompleteActivityAsync();

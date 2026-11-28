@@ -1,0 +1,52 @@
+using Elsa.Extensions;
+using Elsa.UserTasks.Models;
+using Elsa.Workflows;
+using Elsa.Workflows.Activities.Flowchart.Attributes;
+using Elsa.Workflows.Attributes;
+using Elsa.Workflows.Models;
+
+namespace IlWorkflow.Infrastructure.Workflows;
+
+/// <summary>
+/// A parallel fork: opens one <see cref="TicketReview"/> task per branch stage at the same time.
+/// Join All continues after every branch reached the join stage; Join Any continues after the first one.
+/// A branch action that ends the ticket stops the fork at once. Finishing the fork cancels the other open tasks.
+/// The branches are children of this activity (not flowchart nodes), so cancelling them is clean for Elsa.
+/// </summary>
+[Activity("Tickets", "Tickets", "Runs parallel reviews and continues when All or Any branch is done.")]
+[FlowNode(StagePorts.Continue, StagePorts.End)]
+public sealed class ParallelReview : Activity
+{
+    private const string ArrivedKey = "arrived";
+
+    /// <summary>The setup snapshot, used to find where each pressed action leads.</summary>
+    [Input] public Input<string> ConfigurationJson { get; set; } = null!;
+    /// <summary>"All" or "Any".</summary>
+    [Input] public Input<string> Join { get; set; } = null!;
+    public ICollection<IActivity> Branches { get; set; } = [];
+
+    protected override async ValueTask ExecuteAsync(ActivityExecutionContext context) =>
+        await context.ScheduleActivities(Branches, OnBranchCompletedAsync);
+
+    private async ValueTask OnBranchCompletedAsync(ActivityCompletedContext completed)
+    {
+        var context = completed.TargetContext;
+        var branch = (TicketReview)completed.ChildContext.Activity;
+        var stimulus = completed.ChildContext.GetWorkflowInput<UserTaskStimulus>(Elsa.UserTasks.Activities.UserTask.InputKey);
+
+        var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
+        var action = setup.FindStage(branch.StageKey.Get(completed.ChildContext))!.Actions!
+            .First(x => string.Equals(x.Key, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
+
+        if (action.Destinations.Any(destination => destination.Kind == DestinationKind.End))
+        {
+            await context.CompleteActivityWithOutcomesAsync(StagePorts.End);
+            return;
+        }
+
+        var arrived = context.GetProperty<int>(ArrivedKey) + 1;
+        context.SetProperty(ArrivedKey, arrived);
+        if (Join.Get(context) == nameof(JoinMode.Any) || arrived == Branches.Count)
+            await context.CompleteActivityWithOutcomesAsync(StagePorts.Continue);
+    }
+}

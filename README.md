@@ -25,7 +25,7 @@ ilworkflow.Contracts/
 ilworkflow.Core/
   WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
   Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
-  Tickets/                  TicketOutcome, Validators/ (ExecuteRequestValidator)
+  Tickets/                  Validators/ (ExecuteRequestValidator)
   Common/                   ApiException, ConfigurationJson
   DependencyInjection.cs    AddCore()
 ilworkflow.Infrastructure/
@@ -66,12 +66,12 @@ Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --l
 3. Requester     POST /elsa/api/workflow-definitions/{id}/execute    { "input": { "attributes": { ... } } }
 4. Approver      GET  /api/tasks?scope=assigned                       the task shows the stage's buttons
 5. Approver      POST /api/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Anyone        GET  /elsa/api/workflow-instances/{instanceId}       workflowState.output.ticketOutcome = Approved | Rejected
+6. Anyone        GET  /elsa/api/workflow-instances/{instanceId}       status Finished; workflowState.output.lastDecision = the last action pressed
 ```
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` only means the workflow ended; read
-`ticketOutcome` for the business result.
+shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` means the ticket ended; `lastDecision`
+is the action key that ended it (for example `APPROVE` or `REJECT`).
 
 ## Requests to try, in order
 
@@ -105,8 +105,8 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
         "title": "Initial review",
         "assignment": { "policy": "Bucket", "members": ["<userId>", "<userId>"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destination": { "kind": "Stage", "stage_key": "B" } },
-          { "key": "REJECT", "label": "Reject", "destination": { "kind": "Correction", "stage_key": "A" }, "require_reason": true }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "A" } ], "require_reason": true }
         ]
       },
       {
@@ -114,9 +114,9 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
         "title": "Final approval",
         "assignment": { "policy": "Specific", "members": ["<userId>"] },
         "actions": [
-          { "key": "APPROVE", "destination": { "kind": "Approved" } },
-          { "key": "REFER_UW", "label": "Refer to UW", "destination": { "kind": "Stage", "stage_key": "A" }, "require_reason": true },
-          { "key": "REJECT", "destination": { "kind": "Rejected" }, "require_reason": true }
+          { "key": "APPROVE", "destinations": [ { "kind": "End" } ] },
+          { "key": "REFER_UW", "label": "Refer to UW", "destinations": [ { "kind": "Stage", "stage_key": "A" } ], "require_reason": true },
+          { "key": "REJECT", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
       }
     ]
@@ -132,16 +132,24 @@ Published versions never change; running tickets keep the version they started w
 
 - **`actions`**: the buttons of a stage. `key` is UPPER_CASE (`RESUBMIT` is reserved), `label` defaults to the key,
   `require_reason: true` makes `data.reason` mandatory.
-- **`destination.kind`**:
+- **`destinations`**: where the ticket goes when the button is pressed. Each entry has a `kind`:
   - `Stage` + `stage_key`: open that stage.
   - `Correction` + `stage_key`: send the ticket back to the requester; after RESUBMIT it continues at `stage_key`.
-  - `Approved` / `Rejected`: finish the ticket.
+  - `End`: finish the ticket (the other open parallel tasks are cancelled).
+  - Two or more `Stage` entries open those stages **in parallel** (see below).
 - **`assignment.policy`**:
   - `Bucket`: all members see the task and one claims it. A single member gets it directly.
   - `Specific`: one owner. Set `user_id` when there is more than one member.
-- **`parallel_with`**: `["C"]` on stage B opens B and C together. The first APPROVE continues, the group is rejected only when every
-  task rejects. Every stage of a group offers exactly APPROVE and REJECT with the same destinations.
+- **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
+  (the other branch tasks are cancelled).
 - **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.
+
+### Parallel stages
+
+A button with several destinations is a fork: `{ "key": "SEND", "destinations": [ {"kind":"Stage","stage_key":"L"}, {"kind":"Stage","stage_key":"F"} ] }`.
+The target stages (branches) open together. Each branch is a single stage whose buttons go either to the one shared join stage
+or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
+Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.
 
 Members, owners and supervisors are Elsa user IDs (returned when the user is created), not usernames. Members need the `Approver` role.
 
@@ -154,7 +162,7 @@ or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 42
 ## Verify
 
 `Tests/smoke_workflow.py` runs the full flow against a live API (configuration, publish, custom action, correction, rejection,
-parallel group):
+parallel fork with wait all / wait any):
 
 ```powershell
 python Tests/smoke_workflow.py --attributes
