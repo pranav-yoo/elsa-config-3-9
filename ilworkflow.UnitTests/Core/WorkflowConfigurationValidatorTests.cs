@@ -60,10 +60,10 @@ public class WorkflowConfigurationValidatorTests
         Assert.Contains(await ErrorsAsync(TwoStages(), "alice"), e => e.Contains("'bob'") && e.Contains("Approver"));
 
     [Fact]
-    public async Task A_specific_stage_with_several_members_needs_a_user_id()
+    public async Task A_specific_stage_needs_exactly_one_member()
     {
         var setup = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific)] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("needs user_id"));
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("exactly one member"));
     }
 
     [Fact]

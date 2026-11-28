@@ -32,13 +32,13 @@ public class AssignmentResolverTests
     [Fact]
     public async Task A_specific_assignment_goes_to_its_owner()
     {
-        var result = await ResolveAsync(new(AssignmentPolicy.Specific, ["a", "b"], "b"), "a", "b");
+        var result = await ResolveAsync(new(AssignmentPolicy.Specific, ["b"]), "a", "b");
         Assert.Equal("b", result.Assignee);
         Assert.False(result.Blocked);
     }
 
     [Fact]
-    public async Task A_specific_owner_defaults_to_the_only_member()
+    public async Task A_specific_assignment_goes_to_its_only_member()
     {
         var result = await ResolveAsync(new(AssignmentPolicy.Specific, ["a"]), "a");
         Assert.Equal("a", result.Assignee);
@@ -47,7 +47,7 @@ public class AssignmentResolverTests
     [Fact]
     public async Task A_specific_owner_without_the_role_blocks_the_task()
     {
-        var result = await ResolveAsync(new(AssignmentPolicy.Specific, ["a", "b"], "b"), "a");
+        var result = await ResolveAsync(new(AssignmentPolicy.Specific, ["b"]), "a");
         Assert.True(result.Blocked);
         Assert.Empty(result.Candidates);
     }

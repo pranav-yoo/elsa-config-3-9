@@ -11,8 +11,8 @@ public static class SetupFactory
         new(key, null, stages.Select(stage => new Destination(DestinationKind.Stage, stage)).ToArray());
 
     public static StageDefinition Stage(string key, string[] members, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
-        JoinMode? join = null, string? userId = null) =>
-        new(key, key + " review", new AssignmentDefinition(policy, members, userId), actions, join);
+        JoinMode? join = null) =>
+        new(key, key + " review", new AssignmentDefinition(policy, members), actions, join);
 
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
     public static WorkflowSetup TwoStages() => new("Expense", "A",

@@ -188,13 +188,8 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
                 if (string.IsNullOrWhiteSpace(member) || !await _users.HasRoleAsync(member, ApproverRole, ct))
                     context.AddFailure($"Member '{member}' of '{stage.Key}' is unknown or lacks the {ApproverRole} role.");
 
-            if (assignment.Policy == AssignmentPolicy.Specific)
-            {
-                if (assignment.SpecificOwner is null)
-                    context.AddFailure($"Specific assignment in '{stage.Key}' needs user_id when it has more than one member.");
-                else if (!assignment.Members.Contains(assignment.SpecificOwner))
-                    context.AddFailure($"user_id of '{stage.Key}' must be one of its members.");
-            }
+            if (assignment.Policy == AssignmentPolicy.Specific && assignment.Members.Length != 1)
+                context.AddFailure($"Specific assignment in '{stage.Key}' needs exactly one member.");
         }
     }
 

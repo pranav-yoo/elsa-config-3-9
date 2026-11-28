@@ -139,7 +139,7 @@ Published versions never change; running tickets keep the version they started w
   - Two or more `Stage` entries open those stages **in parallel** (see below).
 - **`assignment.policy`**:
   - `Bucket`: all members see the task and one claims it. A single member gets it directly.
-  - `Specific`: one owner. Set `user_id` when there is more than one member.
+  - `Specific`: exactly one member owns the task.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
 - **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.

@@ -30,8 +30,8 @@ public sealed class AssignmentResolver(IApproverDirectory users)
 
         if (assignment.Policy == AssignmentPolicy.Specific)
         {
-            var owner = assignment.SpecificOwner;
-            return owner is not null && eligible.Contains(owner) ? new([.. eligible], owner, false) : Blocked();
+            var owner = assignment.Members[0];
+            return eligible.Contains(owner) ? new([.. eligible], owner, false) : Blocked();
         }
 
         // Bucket: everyone eligible may claim it. With a single member there is nothing to claim, so assign directly.
