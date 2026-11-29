@@ -107,7 +107,9 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
     private static void RejectWritesInPreview(HttpContext http, string path, bool isAppApi, bool isElsaApi)
     {
         var isLogin = path.TrimEnd('/').Equals("/elsa/api/identity/login", StringComparison.OrdinalIgnoreCase);
-        if (isAppApi && path.StartsWith("/api/workflow-configurations", StringComparison.OrdinalIgnoreCase) || isElsaApi && !IsRead(http) && !isLogin)
+        var isConfigurationApi = isAppApi && path.StartsWith("/api/workflow-configurations", StringComparison.OrdinalIgnoreCase);
+        var isElsaWrite = isElsaApi && !IsRead(http) && !isLogin;
+        if (isConfigurationApi || isElsaWrite)
             throw new ApiException(503, "Swagger preview is documentation-only. Set SwaggerPreview=false and configure PostgreSQL.");
     }
 

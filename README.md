@@ -41,7 +41,8 @@ ilworkflow.API/
 Dependencies: API → Infrastructure → Core → Contracts (API also references Core and Contracts). Contracts has no dependencies and Core only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
 Infrastructure implements Core's interfaces (for example `IApproverDirectory`). Package versions live in `Directory.Packages.props`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
-See [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).
+New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
+the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).
 
 ## Start
 

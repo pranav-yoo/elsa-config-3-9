@@ -77,7 +77,7 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
                     context.AddFailure($"Action '{action.Key}' in '{stage.Key}' needs at least one valid destination.");
                 else if (action.Destinations.Distinct().Count() != action.Destinations.Length)
                     context.AddFailure($"Action '{action.Key}' in '{stage.Key}' lists a destination twice.");
-                else if (action.Destinations.Length > 1 && action.Destinations.Any(destination => destination.Kind != DestinationKind.Stage))
+                else if (action.IsFork && action.Destinations.Any(destination => destination.Kind != DestinationKind.Stage))
                     context.AddFailure($"Action '{action.Key}' in '{stage.Key}' opens stages in parallel, so every destination must be a Stage.");
             }
         }
@@ -95,46 +95,76 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
     /// <summary>
     /// An action with two or more destinations is a fork. Its target stages (branches) are single stages that lead to one
     /// common join stage (or End); the join stage says whether to wait for All branches or Any one. Branches and the join
-    /// can only be reached through their fork.
+    /// can only be reached through their fork. Example: A --SEND--> (Q, R) --APPROVE--> J (join: All).
     /// </summary>
     private static void CheckForks(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
+        // Forks whose destinations are all valid stages; the other rules already report broken destinations.
         var forks = setup.Stages.SelectMany(stage => ActionsOf(stage).Select(action => (Stage: stage, Action: action)))
-            .Where(x => x.Action.Destinations is { Length: > 1 } && x.Action.Destinations.All(destination => IsValidDestination(setup, destination) && IsStage(destination))).ToList();
-        var branches = new Dictionary<string, string>();   // branch key -> fork stage key
-        var joins = new HashSet<string>();
+            .Where(x => x.Action.IsFork && x.Action.Destinations.All(destination => IsValidDestination(setup, destination) && IsStage(destination))).ToList();
 
+        var (branches, joins) = CheckForkShapes(setup, forks, context);
+        CheckJoinSettings(setup, joins, context);
+        CheckOnlyReachableThroughFork(setup, forks, branches, joins, context);
+
+        if (branches.ContainsKey(setup.StartStage) || joins.Contains(setup.StartStage))
+            context.AddFailure("The start stage cannot be a parallel branch or join.");
+    }
+
+    /// <summary>
+    /// Each branch belongs to one fork, and all branches of a fork lead to one join stage that sets "join".
+    /// Returns every branch (branch key -> fork stage key) and every join stage.
+    /// </summary>
+    private static (Dictionary<string, string> Branches, HashSet<string> Joins) CheckForkShapes(
+        WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action)> forks, ValidationContext<WorkflowSetup> context)
+    {
+        var branches = new Dictionary<string, string>();
+        var joins = new HashSet<string>();
         foreach (var (stage, action) in forks)
         {
             var join = SharedJoin(setup, action, out var error);
             foreach (var target in action.Destinations)
                 if (!branches.TryAdd(target.StageKey!, stage.Key))
                     context.AddFailure($"Stage '{target.StageKey}' is a branch of more than one fork.");
-            if (error is not null) context.AddFailure($"Fork '{action.Key}' in '{stage.Key}': {error}");
+
+            if (error is not null)
+                context.AddFailure($"Fork '{action.Key}' in '{stage.Key}': {error}");
             else if (join is not null)
             {
                 joins.Add(join);
-                if (setup.FindStage(join)!.Join is null) context.AddFailure($"Stage '{join}' is where branches meet and needs \"join\": \"All\" or \"Any\".");
+                if (setup.FindStage(join)!.Join is null)
+                    context.AddFailure($"Stage '{join}' is where branches meet and needs \"join\": \"All\" or \"Any\".");
             }
         }
+        return (branches, joins);
+    }
 
+    /// <summary>"join" only makes sense on a stage that a fork's branches lead to.</summary>
+    private static void CheckJoinSettings(WorkflowSetup setup, HashSet<string> joins, ValidationContext<WorkflowSetup> context)
+    {
         foreach (var stage in setup.Stages.Where(stage => stage.Join is not null && !joins.Contains(stage.Key)))
             context.AddFailure($"Stage '{stage.Key}' sets \"join\" but no fork leads to it.");
+    }
 
-        // Branch and join stages are entered only by their fork; a branch is never a fork itself.
+    /// <summary>
+    /// A branch may only be entered by its own fork, and a join only from one of the branches. Any other action that
+    /// points at a branch or join is an error (it would open that stage outside the parallel group).
+    /// </summary>
+    private static void CheckOnlyReachableThroughFork(WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action)> forks,
+        Dictionary<string, string> branches, HashSet<string> joins, ValidationContext<WorkflowSetup> context)
+    {
         foreach (var stage in setup.Stages)
             foreach (var action in ActionsOf(stage))
                 foreach (var destination in DestinationsOf(action).Where(destination => destination?.StageKey is not null))
                 {
                     var target = destination.StageKey!;
-                    var fromFork = forks.Any(f => f.Action == action) && branches.GetValueOrDefault(target) == stage.Key;
-                    var branchToJoin = branches.ContainsKey(stage.Key) && joins.Contains(target) && destination.Kind == DestinationKind.Stage;
-                    if ((branches.ContainsKey(target) || joins.Contains(target)) && !fromFork && !branchToJoin)
+                    if (!branches.ContainsKey(target) && !joins.Contains(target)) continue;
+
+                    var forkOpensItsBranch = forks.Any(fork => fork.Action == action) && branches.GetValueOrDefault(target) == stage.Key;
+                    var branchMovesToJoin = branches.ContainsKey(stage.Key) && joins.Contains(target) && destination.Kind == DestinationKind.Stage;
+                    if (!forkOpensItsBranch && !branchMovesToJoin)
                         context.AddFailure($"Stage '{target}' can only be reached through its parallel fork (see '{stage.Key}').");
                 }
-
-        if (branches.ContainsKey(setup.StartStage) || joins.Contains(setup.StartStage))
-            context.AddFailure("The start stage cannot be a parallel branch or join.");
     }
 
     private static bool IsStage(Destination destination) => destination.Kind == DestinationKind.Stage;
@@ -151,7 +181,9 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
         foreach (var branch in fork.Destinations.Select(destination => setup.FindStage(destination.StageKey!)!))
         {
             var toStages = ActionsOf(branch).SelectMany(DestinationsOf).ToList();
-            if (ActionsOf(branch).Any(action => DestinationsOf(action).Count() > 1) || toStages.Any(destination => destination.Kind == DestinationKind.Correction || !IsValidDestination(setup, destination)))
+            var leavesOnlyToStageOrEnd = !ActionsOf(branch).Any(action => DestinationsOf(action).Count() > 1)
+                && toStages.All(destination => destination.Kind != DestinationKind.Correction && IsValidDestination(setup, destination));
+            if (!leavesOnlyToStageOrEnd)
             {
                 error = $"branch '{branch.Key}' can only go to the join stage or End.";
                 return null;

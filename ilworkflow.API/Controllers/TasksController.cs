@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
-using IlWorkflow.Contracts.Tasks.Requests;
+using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -52,8 +52,8 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     /// <summary>Reassign (owner or supervisor).</summary>
     [HttpPost("{taskId}/assign")]
     public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct) =>
-        Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, new("", "default", UserTaskParticipantType.User, request.UserId),
-            request.Reason!, request.OperationId), await ActorAsync(ct), ct));
+        Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, TicketState.User(request.UserId), request.Reason!, request.OperationId),
+            await ActorAsync(ct), ct));
 
     /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
     [HttpPost("{taskId}/complete")]

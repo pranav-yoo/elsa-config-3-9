@@ -14,6 +14,9 @@ public sealed record StageAction(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RequireReason = false)
 {
     [JsonIgnore] public string DisplayLabel => string.IsNullOrWhiteSpace(Label) ? Key : Label;
+
+    /// <summary>Two or more destinations: the button opens those stages in parallel (a fork).</summary>
+    [JsonIgnore] public bool IsFork => Destinations is { Length: > 1 };
 }
 
 /// <summary>

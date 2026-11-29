@@ -33,7 +33,8 @@ public sealed class WorkflowDefinitionBuilder
             _activities.Add(new { id = EndNode, type = "Elsa.End", version = 1 });
             Connect(StartNode, "Done", StageNode(setup.StartStage));
 
-            var branchStages = setup.Stages.SelectMany(stage => stage.Actions!).Where(action => action.Destinations.Length > 1)
+            // Branch stages of a fork live inside its ParallelReview node, so they get no flowchart node of their own.
+            var branchStages = setup.Stages.SelectMany(stage => stage.Actions!).Where(action => action.IsFork)
                 .SelectMany(action => action.Destinations).Select(destination => destination.StageKey).ToHashSet();
             foreach (var stage in setup.Stages.Where(stage => !branchStages.Contains(stage.Key))) AddStage(stage);
 
@@ -53,10 +54,8 @@ public sealed class WorkflowDefinitionBuilder
             _activities.Add(Review(StageNode(stage.Key), stage.Key));
             foreach (var action in stage.Actions!)
             {
-                if (action.Destinations.Length == 1)
-                    Connect(StageNode(stage.Key), action.Key, Target(action.Destinations[0], stage.Key));
-                else
-                    AddFork(stage, action);
+                if (action.IsFork) AddFork(stage, action);
+                else Connect(StageNode(stage.Key), action.Key, Target(action.Destinations[0], stage.Key));
             }
         }
 
