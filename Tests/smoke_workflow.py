@@ -250,7 +250,7 @@ def new_user(name):
 
 def assigned_to(instance):
     """The user (by short name) the instance's open task is assigned to."""
-    for u in ("rr1", "rr2", "rr3", "ll1", "ll2"):
+    for u in ("rr1", "rr2", "rr3", "rr4", "ll1", "ll2"):
         code, body = call("GET", f"/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={instance}", tok[u])
         if isinstance(body, dict) and (body.get("data") or {}).get("items"):
             return u
@@ -262,7 +262,7 @@ def policy_stage(policy, members):
             "stages": [stage("A", policy, members, [action("APPROVE", "End"), action("REJECT", "End", reason=True)])]}
 
 
-for n in ("rr1", "rr2", "rr3", "ll1", "ll2", "d1", "d2", "v1", "v2"):
+for n in ("rr1", "rr2", "rr3", "rr4", "ll1", "ll2", "d1", "d2", "v1", "v2"):
     new_user(n)
 
 rr = f"smoke-rr-{run}"
@@ -275,7 +275,35 @@ for _ in range(6):
         if who: break
         time.sleep(0.25)
     owners.append(who)
-check("round robin rotates evenly (2 each) and in list order", sorted(owners) == ["rr1", "rr1", "rr2", "rr2", "rr3", "rr3"] and owners[:3] == ["rr1", "rr2", "rr3"], owners)
+check("round robin assigns serially and loops", owners == ["rr1", "rr2", "rr3", "rr1", "rr2", "rr3"], owners)
+
+# Six tickets at the same moment: the atomic cursor still gives every member exactly two.
+import concurrent.futures
+rrc = f"smoke-rrc-{run}"
+code, body = save(rrc, policy_stage("RoundRobin", ["rr1", "rr2", "rr3"])); publish(rrc, body["data"]["workflow_version"])
+with concurrent.futures.ThreadPoolExecutor(6) as pool:
+    burst = [b["workflowState"]["id"] for _, b in pool.map(lambda _: start(rrc), range(6))]
+burst_owners = []
+for inst in burst:
+    for _ in range(40):
+        who = assigned_to(inst)
+        if who: break
+        time.sleep(0.25)
+    burst_owners.append(who)
+check("round robin under concurrency still gives 2 each", sorted(burst_owners) == ["rr1", "rr1", "rr2", "rr2", "rr3", "rr3"], burst_owners)
+
+# BestAvailable (the former count-based round robin): rr4 is new, rr1 already has tasks, so rr4 is picked until it catches up.
+ba = f"smoke-ba-{run}"
+code, body = save(ba, policy_stage("BestAvailable", ["rr1", "rr4"])); publish(ba, body["data"]["workflow_version"])
+ba_owners = []
+for _ in range(2):
+    code, body = start(ba); inst = body["workflowState"]["id"]
+    for _ in range(40):
+        who = assigned_to(inst)
+        if who: break
+        time.sleep(0.25)
+    ba_owners.append(who)
+check("best available picks the member with the fewest tasks overall", ba_owners == ["rr4", "rr4"], ba_owners)
 
 ll = f"smoke-ll-{run}"
 code, body = save(ll, policy_stage("LeastLoaded", ["ll1", "ll2"])); publish(ll, body["data"]["workflow_version"])

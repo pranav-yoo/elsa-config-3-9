@@ -4,8 +4,10 @@
 # assignment.policy
 #   Bucket      POOL: all members see the task, one claims it, only the claimer completes it.
 #   Specific    exactly one member owns it.
-#   RoundRobin  automatic: the member assigned the fewest tasks overall (2+ members). Only that member sees it.
-#   LeastLoaded automatic: the member with the fewest open tasks (2+ members). Only that member sees it.
+#   RoundRobin    automatic: members in list order, one after another, then the first again (2+ members).
+#   BestAvailable automatic: the member assigned the fewest tasks overall (2+ members).
+#   LeastLoaded   automatic: the member with the fewest open tasks (2+ members).
+#   With the automatic policies only the chosen member sees the task.
 # actions[].denied_members: user IDs who may not press that button (everywhere: /api/tasks and /elsa/api/user-tasks).
 #   A pool member denied every action can see the task but never complete it.
 @baseUrl = http://localhost:5000

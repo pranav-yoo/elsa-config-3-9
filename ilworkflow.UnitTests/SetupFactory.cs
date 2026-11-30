@@ -35,3 +35,15 @@ public sealed class FakeLoad(Dictionary<string, (int Open, int Ever)>? counts = 
     public Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct) =>
         Task.FromResult(counts is not null && counts.TryGetValue(userId, out var c) ? (openOnly ? c.Open : c.Ever) : 0);
 }
+
+/// <summary>Stands in for the round-robin cursor table: hands out 0, 1, 2, ... per key.</summary>
+public sealed class FakeCursor : IRoundRobinCursor
+{
+    private readonly Dictionary<string, long> _next = [];
+    public Task<long> NextTurnAsync(string rotationKey, CancellationToken ct)
+    {
+        var turn = _next.GetValueOrDefault(rotationKey);
+        _next[rotationKey] = turn + 1;
+        return Task.FromResult(turn);
+    }
+}

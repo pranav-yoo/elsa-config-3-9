@@ -31,7 +31,7 @@ ilworkflow.Core/
 ilworkflow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
-  Persistence/              ApplicationDbContext (incl. table mapping), Migrations/, UserTasks/ (PostgreSQL fixes)
+  Persistence/              ApplicationDbContext (incl. table mapping), RoundRobinCursor, Migrations/, UserTasks/ (PostgreSQL fixes)
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
 ilworkflow.API/
@@ -143,9 +143,12 @@ Published versions never change; running tickets keep the version they started w
   - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
   - **Individual** (the task is assigned automatically and only that member sees it):
     - `Specific`: exactly one member owns the task.
-    - `RoundRobin`: the member who has been assigned the fewest tasks overall (2+ members).
-    - `LeastLoaded`: the member with the fewest open tasks (2+ members).
-    - Ties go to the first member in the list. Two tickets created at the same instant can pick the same member; fairness is eventual.
+    - `RoundRobin`: members in list order, one after another, then from the start again, whatever their workload (2+ members).
+      The turn is kept per workflow and stage in `Application.RoundRobinCursors`, so simultaneous tickets still rotate correctly.
+      A member who lost the Approver role is skipped and the next member takes that turn.
+    - `BestAvailable`: the member who has been assigned the fewest tasks overall, across all workflows (2+ members).
+    - `LeastLoaded`: the member with the fewest open tasks right now (2+ members).
+    - For `BestAvailable` and `LeastLoaded`, ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
 - **`actions[].denied_members`**: user IDs who may not press that button, on every route. A pool member denied every action can see the task but never complete it.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).

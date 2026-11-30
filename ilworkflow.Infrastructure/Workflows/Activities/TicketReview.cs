@@ -83,7 +83,8 @@ public sealed class TicketReview : Activity
         var requester = TicketState.GetRequester(workflow);
         var assignment = correction
             ? new ResolvedAssignment([requester], requester, false)
-            : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment, context.CancellationToken);
+            : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment,
+                $"{workflow.Workflow.Identity.DefinitionId}:{stage.Key}", context.CancellationToken);
 
         context.SetProperty(SetupKey, setupJson);
         context.SetProperty(StageKeyKey, stage.Key);

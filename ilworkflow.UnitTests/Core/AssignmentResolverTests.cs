@@ -3,10 +3,10 @@ namespace IlWorkflow.UnitTests.Core;
 public class AssignmentResolverTests
 {
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(), new FakeCursor()).ResolveAsync(assignment, "wf:A", CancellationToken.None);
 
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, (int Open, int Ever)> counts, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts), new FakeCursor()).ResolveAsync(assignment, "wf:A", CancellationToken.None);
 
     [Fact]
     public async Task A_bucket_with_several_members_waits_for_a_claim()
@@ -64,10 +64,10 @@ public class AssignmentResolverTests
     }
 
     [Fact]
-    public async Task Round_robin_picks_the_member_assigned_the_fewest_tasks_overall()
+    public async Task Best_available_picks_the_member_assigned_the_fewest_tasks_overall()
     {
         var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (0, 5), ["b"] = (3, 2), ["c"] = (0, 4) };
-        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), counts, "a", "b", "c");
+        var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["a", "b", "c"]), counts, "a", "b", "c");
         Assert.Equal("b", result.Assignee);
         Assert.Equal(["b"], result.Candidates); // only the chosen member sees the task
     }
@@ -83,7 +83,7 @@ public class AssignmentResolverTests
     [Fact]
     public async Task Ties_go_to_the_first_member_in_the_list()
     {
-        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["b", "a"]), "a", "b");
+        var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["b", "a"]), "a", "b");
         Assert.Equal("b", result.Assignee);
     }
 
@@ -100,5 +100,35 @@ public class AssignmentResolverTests
     {
         var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b"]));
         Assert.True(result.Blocked);
+    }
+
+    private static async Task<string?[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, (int Open, int Ever)>? counts, params string[] approvers)
+    {
+        var resolver = new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts), new FakeCursor());
+        var owners = new string?[tickets];
+        for (var i = 0; i < tickets; i++) owners[i] = (await resolver.ResolveAsync(assignment, "wf:A", CancellationToken.None)).Assignee;
+        return owners;
+    }
+
+    [Fact]
+    public async Task Round_robin_assigns_members_one_after_another_and_loops()
+    {
+        var owners = await RotateAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), 7, null, "a", "b", "c");
+        Assert.Equal(["a", "b", "c", "a", "b", "c", "a"], owners);
+    }
+
+    [Fact]
+    public async Task Round_robin_ignores_task_counts()
+    {
+        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (50, 99), ["b"] = (0, 0) };
+        var owners = await RotateAsync(new(AssignmentPolicy.RoundRobin, ["a", "b"]), 4, counts, "a", "b");
+        Assert.Equal(["a", "b", "a", "b"], owners);
+    }
+
+    [Fact]
+    public async Task Round_robin_skips_a_member_without_the_role()
+    {
+        var owners = await RotateAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), 3, null, "a", "c");
+        Assert.Equal(["a", "c", "c"], owners); // b's turn passes to the next member, c
     }
 }
