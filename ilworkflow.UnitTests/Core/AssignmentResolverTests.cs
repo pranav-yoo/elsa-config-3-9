@@ -69,7 +69,7 @@ public class AssignmentResolverTests
         var open = new Dictionary<string, int> { ["a"] = 4, ["b"] = 1, ["c"] = 2 };
         var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["a", "b", "c"]), open, "a", "b", "c");
         Assert.Equal("b", result.Assignee);
-        Assert.Equal(["b"], result.Candidates); // only the chosen member sees the task
+        Assert.Equal(["a", "b", "c"], result.Candidates); // all eligible members, so a release returns it to them
     }
 
     [Fact]
@@ -127,5 +127,13 @@ public class AssignmentResolverTests
     {
         var owners = await RotateAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), 3, null, "a", "c");
         Assert.Equal(["a", "c", "c"], owners); // b's turn passes to the next member, c
+    }
+
+    [Fact]
+    public async Task Round_robin_owner_is_assigned_and_all_eligible_members_are_candidates()
+    {
+        var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), "a", "b");
+        Assert.Equal("a", result.Assignee);
+        Assert.Equal(["a", "b"], result.Candidates); // c lost the role; a and b can claim it after a release
     }
 }

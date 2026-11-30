@@ -38,8 +38,11 @@ public sealed record ResolvedAssignment(string[] Candidates, string? Assignee, b
 /// ties go to the earlier member in the list.</item>
 /// </list>
 /// <para>
-/// With RoundRobin, BestAvailable and Specific the chosen member is the only candidate, so a released task goes back to
-/// them alone. Counts change only once Elsa saves the new task: two tickets reaching a stage at the same instant can
+/// With RoundRobin and BestAvailable the chosen member is the assignee and every eligible member is a candidate. While the
+/// task is assigned only the owner has it in their lists (Elsa's "available" list leaves out assigned tasks); once it
+/// is released, Elsa offers it to all candidates and any of them can claim it, like a pool. A release does not change a
+/// turn: RoundRobin counts created tasks, BestAvailable counts the claimer's open tasks.
+/// Counts change only once Elsa saves the new task: two tickets reaching a stage at the same instant can
 /// pick the same member (accepted trade-off). Validation (2+ members, Specific = 1) is in WorkflowConfigurationValidator.
 /// </para>
 /// </summary>
@@ -60,7 +63,7 @@ public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad
         if (assignment.Policy == AssignmentPolicy.Specific)
         {
             var owner = assignment.Members[0];
-            return eligible.Contains(owner) ? new([.. eligible], owner, false) : Blocked();
+            return eligible.Contains(owner) ? Individual(eligible, owner) : Blocked();
         }
 
         if (assignment.Policy == AssignmentPolicy.RoundRobin)
@@ -71,7 +74,7 @@ public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad
             var members = assignment.Members;
             var start = await load.CountStageTasksAsync(workflowDefinitionId, stageKey, ct) % members.Length;
             var chosen = Enumerable.Range(0, members.Length).Select(i => members[(start + i) % members.Length]).First(eligible.Contains);
-            return new([chosen], chosen, false);
+            return Individual(eligible, chosen);
         }
 
         if (assignment.Policy == AssignmentPolicy.BestAvailable)
@@ -84,13 +87,16 @@ public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad
                 var count = await load.CountOpenTasksAsync(member, ct);
                 if (count < fewest) (chosen, fewest) = (member, count);
             }
-            return new([chosen!], chosen, false);
+            return Individual(eligible, chosen!);
         }
 
         // Bucket: everyone eligible may claim it. With a single member there is nothing to claim, so assign directly.
         var assignee = eligible.Count == 1 ? eligible[0] : null;
         return new([.. eligible], assignee, false);
     }
+
+    // The chosen member owns the task; the other eligible members are candidates so a released task returns to all of them.
+    private static ResolvedAssignment Individual(List<string> eligible, string chosen) => new([.. eligible], chosen, false);
 
     // Never treat "nobody can approve" as an approval: the task stays open until a supervisor assigns it.
     private static ResolvedAssignment Blocked() => new([], null, true);

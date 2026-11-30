@@ -141,7 +141,8 @@ Published versions never change; running tickets keep the version they started w
   - Two or more `Stage` entries open those stages **in parallel** (see below).
 - **`assignment.policy`**, two groups:
   - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
-  - **Individual** (the task is assigned automatically and only that member sees it):
+  - **Individual** (the task is assigned automatically to one member; while assigned only they see it. If they release it,
+    every eligible member of the stage sees it as available and any of them can claim it, as in a pool):
     - `Specific`: exactly one member owns the task.
     - `RoundRobin`: members in list order, one after another, then from the start again, whatever their workload (2+ members).
       The turn is the number of review tasks Elsa has already created for that workflow and stage (no storage of our own),

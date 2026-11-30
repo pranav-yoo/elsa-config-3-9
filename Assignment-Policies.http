@@ -7,7 +7,7 @@
 #   Specific      exactly one member owns it.
 #   RoundRobin    automatic: members in list order, one after another, then the first again (2+ members).
 #   BestAvailable automatic: the member with the fewest open tasks right now, across all workflows (2+ members).
-#   With the automatic policies only the chosen member sees the task.
+#   With the automatic policies only the chosen member sees the task; if they release it, all members can claim it.
 # actions[].denied_members: user IDs who may not press that button (on /api/tasks and /elsa/api/user-tasks).
 #   A pool member denied every action can see the task but never complete it.
 #
