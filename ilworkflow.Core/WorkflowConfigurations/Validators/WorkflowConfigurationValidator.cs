@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using FluentValidation;
 
 namespace IlWorkflow.Core.WorkflowConfigurations.Validators;
@@ -8,7 +7,7 @@ namespace IlWorkflow.Core.WorkflowConfigurations.Validators;
 /// Checks that a workflow setup is complete and consistent before it is saved or published.
 /// Each rule below is a small method with a clear name; read them top to bottom.
 /// </summary>
-public sealed partial class WorkflowConfigurationValidator : AbstractValidator<WorkflowSetup>
+public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowSetup>
 {
     public const string ApproverRole = "Approver";
     private const int MaxRuleConditions = 20;
@@ -43,8 +42,8 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
     {
         foreach (var stage in setup.Stages)
         {
-            if (stage.StageKey is null || !StageKeyPattern().IsMatch(stage.StageKey))
-                context.AddFailure($"Stage key '{stage.StageKey}' must start with a letter and use letters, digits or '_' (max 64).");
+            if (!ValidationPatterns.StageKey.IsMatch(stage.StageKey))
+                context.AddFailure(ValidationPatterns.StageKey.Error($"Stage key '{stage.StageKey}'"));
             if (string.IsNullOrWhiteSpace(stage.StageTitle) || stage.StageTitle.Length > 200)
                 context.AddFailure($"Stage '{stage.StageKey}' needs a stage_title (max 200 characters).");
             if (stage.StageDescription is { Length: > 2000 })
@@ -77,8 +76,8 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
             foreach (var action in stage.Actions)
             {
                 var where = $"Action '{action.ActionKey}' in '{stage.StageKey}'";
-                if (action.ActionKey is null || !ActionKeyPattern().IsMatch(action.ActionKey))
-                    context.AddFailure($"Action key '{action.ActionKey}' in '{stage.StageKey}' must be UPPER_CASE letters, digits or '_' (max 40).");
+                if (!ValidationPatterns.ActionKey.IsMatch(action.ActionKey))
+                    context.AddFailure(ValidationPatterns.ActionKey.Error($"Action key '{action.ActionKey}' in '{stage.StageKey}'"));
                 else if (action.ActionKey == TaskActionKeys.Resubmit)
                     context.AddFailure($"'{TaskActionKeys.Resubmit}' is reserved for correction tasks.");
 
@@ -315,10 +314,4 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
             if (string.IsNullOrWhiteSpace(supervisor) || !await _users.HasRoleAsync(supervisor, WorkflowSetup.SupervisorRole, ct))
                 context.AddFailure($"Supervisor '{supervisor}' is unknown or lacks the {WorkflowSetup.SupervisorRole} role.");
     }
-
-    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,63}$")]
-    private static partial Regex StageKeyPattern();
-
-    [GeneratedRegex("^[A-Z][A-Z0-9_]{0,39}$")]
-    private static partial Regex ActionKeyPattern();
 }
