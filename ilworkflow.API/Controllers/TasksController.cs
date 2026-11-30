@@ -14,7 +14,7 @@ namespace IlWorkflow.API.Controllers;
 [ApiController]
 [Route("api/tasks")]
 [Authorize]
-public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityResolver identities) : ControllerBase
+public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityResolver identities, IUserTaskParticipantDirectory people) : ControllerBase
 {
     private static readonly JsonElement EmptyData = JsonSerializer.SerializeToElement(new { });
 
@@ -49,11 +49,14 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     public async Task<IActionResult> Release(string taskId, TaskCommandRequest request, CancellationToken ct) =>
         Send(await manager.ReleaseAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
-    /// <summary>Reassign (owner or supervisor).</summary>
+    /// <summary>Reassign (owner or supervisor). Elsa stores the new owner as given, so the display name is looked up first.</summary>
     [HttpPost("{taskId}/assign")]
-    public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct) =>
-        Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, TicketState.User(request.UserId), request.Reason!, request.OperationId),
+    public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct)
+    {
+        var assignee = (await people.ResolveDisplayNamesAsync([TicketState.User(request.UserId)], ct)).Single();
+        return Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, assignee, request.Reason!, request.OperationId),
             await ActorAsync(ct), ct));
+    }
 
     /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
     [HttpPost("{taskId}/complete")]

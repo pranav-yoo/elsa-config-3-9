@@ -281,11 +281,15 @@ check("round robin assigns serially and loops", owners == ["rr1", "rr2", "rr3", 
 t = wait_task(inst, "rr3")
 check("assigned round-robin task is not offered to other members", wait_task(inst, "rr2", "available", tries=4) is None)
 d = detail(t["id"], "rr3")
+check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("displayName") == f"smoke-rr3-{run}", d.get("assignee"))
 code, _ = call("POST", f"/elsa/api/user-tasks/{t['id']}/release", tok["rr3"], {"expectedRevision": d["revision"], "operationId": str(uuid.uuid4())})
 check("owner can release an auto-assigned task", code in (200, 202), code)
 check("released task is offered to the other members", wait_task(inst, "rr2", "available") is not None)
 claim(t["id"], "rr2")
 check("another member can claim the released task", assigned_to(inst) == "rr2", assigned_to(inst))
+d = detail(t["id"], "rr2")
+call("POST", f"/api/tasks/{t['id']}/assign", admin, {"user_id": ids["rr1"], "reason": "rebalance", "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
+check("reassigned owner has a display name", (detail(t["id"], "rr1").get("assignee") or {}).get("displayName") == f"smoke-rr1-{run}", detail(t["id"], "rr1").get("assignee"))
 
 # Six tickets at the same moment: each is assigned to a member (same-instant tickets may share a member; accepted trade-off).
 import concurrent.futures

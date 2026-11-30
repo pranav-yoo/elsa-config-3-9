@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Elsa.Expressions.Models;
 using Elsa.Extensions;
 using Elsa.UserTasks.Activities;
+using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
 using Elsa.Workflows;
 using Elsa.Workflows.Activities.Flowchart.Attributes;
@@ -43,6 +44,7 @@ public sealed class TicketReview : Activity
     private const string AssignmentKey = "assignment";
     private const string CorrectionKey = "correction";
     private const string TitleKey = "title";
+    private const string NamesKey = "displayNames";
 
     /// <summary>The setup snapshot this workflow version was built from (never the latest editable draft).</summary>
     [Input] public Input<string> ConfigurationJson { get; set; } = null!;
@@ -63,9 +65,9 @@ public sealed class TicketReview : Activity
             Title = new(ctx => Owner(ctx).GetProperty<string>(TitleKey)!),
             Summary = new(ctx => GetAssignment(Owner(ctx)).Blocked ? "Assignment blocked. Supervisor reassignment required." : "Review this request."),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
-            Requester = new(ctx => TicketState.User(TicketState.GetRequester(Owner(ctx).WorkflowExecutionContext))),
-            CandidateUsers = new(ctx => GetAssignment(Owner(ctx)).Candidates.Select(TicketState.User).ToArray()),
-            Assignee = new(ctx => GetAssignment(Owner(ctx)).Assignee is { } id ? TicketState.User(id) : null),
+            Requester = new(ctx => Person(Owner(ctx), TicketState.GetRequester(Owner(ctx).WorkflowExecutionContext))),
+            CandidateUsers = new(ctx => GetAssignment(Owner(ctx)).Candidates.Select(id => Person(Owner(ctx), id)).ToArray()),
+            Assignee = new(ctx => GetAssignment(Owner(ctx)).Assignee is { } id ? Person(Owner(ctx), id) : null),
             // Snapshot: keep the candidate list as it was when the task was created.
             MembershipResolutionMode = new(UserTaskMembershipResolutionMode.Snapshot),
             TaskData = new(ctx => TicketState.GetAttributes(Owner(ctx).WorkflowExecutionContext)),
@@ -95,6 +97,7 @@ public sealed class TicketReview : Activity
         context.SetProperty(AssignmentKey, Core.Common.ConfigurationJson.Write(assignment));
         context.SetProperty(CorrectionKey, correction);
         context.SetProperty(TitleKey, correction ? "Correct and resubmit: " + stage.Title : stage.Title);
+        context.SetProperty(NamesKey, Core.Common.ConfigurationJson.Write(await ResolveNamesAsync(context, [requester, .. assignment.Candidates])));
 
         workflow.Output[TicketState.CurrentStage] = stage.Key;
 
@@ -124,6 +127,18 @@ public sealed class TicketReview : Activity
 
     private static ActivityExecutionContext Owner(ExpressionExecutionContext context) =>
         context.GetActivityExecutionContext().ParentActivityExecutionContext!;
+
+    // Elsa stores whatever name each participant carries when the task is created; without one the task shows only IDs.
+    // The names come from the participant directory (Elsa Identity), looked up once per task.
+    private static async Task<Dictionary<string, string?>> ResolveNamesAsync(ActivityExecutionContext context, IEnumerable<string> ids)
+    {
+        var people = ids.Distinct().Select(id => TicketState.User(id)).ToArray();
+        var named = await context.GetRequiredService<IUserTaskParticipantDirectory>().ResolveDisplayNamesAsync(people, context.CancellationToken);
+        return named.ToDictionary(p => p.Id, p => p.DisplayName);
+    }
+
+    private static ParticipantReference Person(ActivityExecutionContext owner, string id) =>
+        TicketState.User(id, Core.Common.ConfigurationJson.Read<Dictionary<string, string?>>(owner.GetProperty<string>(NamesKey)!).GetValueOrDefault(id));
 
     private static ResolvedAssignment GetAssignment(ActivityExecutionContext owner) =>
         Core.Common.ConfigurationJson.Read<ResolvedAssignment>(owner.GetProperty<string>(AssignmentKey)!);

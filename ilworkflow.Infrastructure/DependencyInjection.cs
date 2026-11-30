@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
         services.AddScoped<IApproverDirectory, ApproverDirectory>();
+        services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();
         services.AddScoped<IAssignmentLoad, AssignmentLoad>();
     }
 }

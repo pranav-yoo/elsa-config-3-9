@@ -35,8 +35,8 @@ public static class TicketState
         workflow.Output[AttributeHistory] = JsonSerializer.SerializeToElement(history);
     }
 
-    /// <summary>A task participant in Elsa's format, from one of our user IDs.</summary>
-    public static ParticipantReference User(string id) => new("", "default", UserTaskParticipantType.User, id);
+    /// <summary>A task participant in Elsa's format, from one of our user IDs. The display name is what task lists show.</summary>
+    public static ParticipantReference User(string id, string? displayName = null) => new("", "default", UserTaskParticipantType.User, id, displayName);
 
     private static List<JsonElement> ReadHistory(WorkflowExecutionContext workflow)
     {
