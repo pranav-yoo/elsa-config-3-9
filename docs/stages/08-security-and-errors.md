@@ -5,11 +5,11 @@
 | Token | Where it comes from | Handled by |
 |---|---|---|
 | Elsa login token | `POST /elsa/api/identity/login` (Development only; the guard returns 404 elsewhere) | Elsa's default JWT handler |
-| User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid` or `name` | `UserTokenAuthentication` |
+| User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
 
 `UserTokenAuthentication` has three parts:
 - `AddUserTokenAuthentication`: registers the `UserToken` scheme (only when a signing key is configured).
-- `IsUserToken`: routes a token with `uid` (or `name` from another issuer) to this scheme; everything else stays with Elsa.
+- `IsUserToken`: routes a token with `uid` (or `name`/`email` from another issuer) to this scheme; everything else stays with Elsa.
 - `UseElsaUserClaimsAsync`: finds the Elsa user and **replaces** the token's claims with that user's ID, roles and permissions.
   Roles or "admin" claims inside the token are ignored.
 
@@ -28,16 +28,18 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 
 ## The guard: `WorkflowRequestGuard` (in front of `/elsa/api/*`)
 
-| Route | Rule |
-|---|---|
-| `identity/*` | Development only (otherwise 404) |
-| `workflow-definitions/{id}/execute` | Stage 3 checks, then the body is rewritten |
-| `workflow-instances/*` | Supervisors: anything. Others: read one instance or its journal, if `WorkflowAccessService` allows (stage 7) |
-| `user-tasks/*` | Signed in; keyword `search` returns 400 (stage 9). Elsa applies the task rules |
-| anything else | Supervisors only, except `GET workflow-definitions/*` |
+An **allow-list**: only these Elsa endpoints are reachable; every other one returns 404, including any endpoint a future Elsa
+version adds. Tasks go through `/api/tasks`.
 
-Also: any `tenant` claim returns 403 (this version supports the default organization only), and in Swagger preview every
-write returns 503. Route names are compared lower-case, because ASP.NET routing ignores case: `/USER-TASKS` cannot skip a rule.
+| Endpoint | Rule |
+|---|---|
+| `POST workflow-definitions/{definitionId}/execute` | Signed in; stage 3 checks, then the body is rewritten |
+| `GET workflow-instances/{id}`, `GET/POST workflow-instances/{id}/journal` | Supervisors: any instance. Others: only if `WorkflowAccessService` allows (stage 7) |
+| `identity/*` | Development only |
+
+The check uses the matched endpoint's **route template** (`elsa/api/workflow-instances/{id}`), not the raw URL, so casing such
+as `/ELSA/API/USER-TASKS` or odd IDs cannot skip it. Also: any `tenant` claim returns 403 (this version supports the default
+organization only), and in Swagger preview every write returns 503.
 
 ## Errors: `ExceptionHandlingMiddleware`
 

@@ -9,7 +9,7 @@ namespace IlWorkflow.API.Controllers;
 
 /// <summary>
 /// Task API: a thin wrapper over Elsa's <see cref="IUserTaskManager"/> that adds the <c>Result&lt;T&gt;</c> envelope and snake_case.
-/// Elsa applies the access rules (candidates, owner, revisions, form validation). Commands return 202 (accepted) or 409 (conflict).
+/// Elsa applies the access rules (candidates, owner, revisions, form validation). Commands return 202 (accepted), 400 (bad action or data), 404 or 409 (the task changed: reload and retry).
 /// </summary>
 [ApiController]
 [Route("api/tasks")]
@@ -67,7 +67,23 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     private async Task<UserTaskActor> ActorAsync(CancellationToken ct) =>
         await identities.ResolveAsync(User, ct) ?? throw new ApiException(403, "Unknown task user.");
 
-    private ObjectResult Send(UserTaskOperationResult result) => result.Accepted
-        ? ApiResultHelper.Accepted(new { task = result.Task, operation = result.Operation }, "Accepted. The next task may take a moment to appear.")
-        : ApiResultHelper.Conflict(new { code = result.ConflictCode ?? "conflict", task = result.Task, operation = result.Operation }, "Conflict. Reload the task and retry.");
+    // Elsa refusals caused by the request itself (wrong button, missing reason, invalid data), not by the task's state.
+    private static readonly HashSet<string> RequestErrors =
+        ["form-invalid", "form-required", "invalid-action", "reason-required", "reserved-action", "invalid-priority", "excluded-assignee", "cross-tenant-assignee"];
+
+    private static ObjectResult Send(UserTaskOperationResult result)
+    {
+        if (result.Accepted)
+            return ApiResultHelper.Accepted(new { task = result.Task, operation = result.Operation }, "Accepted. The next task may take a moment to appear.");
+
+        var code = result.ConflictCode ?? "conflict";
+        var (status, message) = code switch
+        {
+            "not-found" => (StatusCodes.Status404NotFound, "Task not found."),
+            "payload-too-large" => (StatusCodes.Status413PayloadTooLarge, "Request is too large."),
+            _ when RequestErrors.Contains(code) => (StatusCodes.Status400BadRequest, $"The task refused this request ({code}). Check the action key and data."),
+            _ => (StatusCodes.Status409Conflict, "Conflict. Reload the task and retry.")
+        };
+        return ApiResultHelper.Create(status, new { code, task = result.Task, operation = result.Operation }, message);
+    }
 }

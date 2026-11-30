@@ -10,7 +10,7 @@ namespace IlWorkflow.Infrastructure.Authentication;
 
 /// <summary>
 /// Accepts an HS256 token signed with UserToken:SigningKey that identifies an Elsa Identity user by
-/// "uid" (user ID) or, when uid is absent, by "name" (user name). uid wins when both are present.
+/// "uid" (user ID), else "name", else "email" (both matched against the Elsa user name). The first one present wins.
 /// The token only says WHO the caller is. Roles and permissions always come from that Elsa user;
 /// claims such as "admin" or "roles" inside the token are ignored.
 ///
@@ -22,6 +22,7 @@ public static class UserTokenAuthentication
     public const string Scheme = "UserToken";
     private const string UserIdClaim = "uid";
     private const string UserNameClaim = "name";
+    private const string EmailClaim = "email"; // Elsa users have no email field: the user name must be the email
 
     public static void AddUserTokenAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
@@ -64,13 +65,13 @@ public static class UserTokenAuthentication
         var ct = context.HttpContext.RequestAborted;
         var users = services.GetRequiredService<IUserProvider>();
         var uid = context.Principal!.FindFirst(UserIdClaim)?.Value;
-        var name = context.Principal!.FindFirst(UserNameClaim)?.Value?.Trim();
+        var name = (context.Principal!.FindFirst(UserNameClaim) ?? context.Principal.FindFirst(EmailClaim))?.Value?.Trim();
         var user = !string.IsNullOrWhiteSpace(uid) ? await users.FindAsync(new UserFilter { Id = uid }, ct)
             : !string.IsNullOrWhiteSpace(name) ? await users.FindAsync(new UserFilter { Name = name }, ct)
             : null;
         if (user is null)
         {
-            context.Fail("Token uid/name does not match an Elsa user.");
+            context.Fail("Token uid/name/email does not match an Elsa user.");
             return;
         }
 
@@ -85,7 +86,7 @@ public static class UserTokenAuthentication
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme, ClaimTypes.Name, ClaimTypes.Role));
     }
 
-    /// <summary>A token with "uid", or with "name" but not issued by Elsa's local login, belongs to this scheme.</summary>
+    /// <summary>A token with "uid", or with "name"/"email" but not issued by Elsa's local login, belongs to this scheme.</summary>
     private static bool IsUserToken(string authorizationHeader, string localIssuer)
     {
         if (!authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return false;
@@ -96,7 +97,7 @@ public static class UserTokenAuthentication
             if (!handler.CanReadToken(raw)) return false;
             var token = handler.ReadJwtToken(raw);
             return token.Claims.Any(x => x.Type == UserIdClaim)
-                || token.Issuer != localIssuer && token.Claims.Any(x => x.Type == UserNameClaim);
+                || token.Issuer != localIssuer && token.Claims.Any(x => x.Type is UserNameClaim or EmailClaim);
         }
         catch (ArgumentException)
         {

@@ -155,112 +155,112 @@ Content-Type: application/json
 
 ### 5. Alice finds A
 # @name aTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 ### 6. Alice sends A (opens B, C and D together)
-POST {{baseUrl}}/elsa/api/user-tasks/{{aTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{aTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{aTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "SEND", "data": {} }
+{ "expected_revision": {{aTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
 
 ### 7. Bob finds B
 # @name bTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### 8. Bob approves B (E stays closed: it waits for C and D too)
-POST {{baseUrl}}/elsa/api/user-tasks/{{bTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{bTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{bTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{bTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 9. Clara finds C
 # @name cTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 ### 10. Clara approves C
-POST {{baseUrl}}/elsa/api/user-tasks/{{cTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{cTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{cTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{cTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 11. Dan finds D
 # @name dTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 ### 11R. OPTIONAL fail fast: Dan rejects D instead of approving
 # The ticket ends immediately (REJECT goes to End) and nobody gets E. Start a new ticket (request 4) to continue.
-# POST {{baseUrl}}/elsa/api/user-tasks/{{dTask.response.body.$.items[0].id}}/complete
+# POST {{baseUrl}}/api/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
 # Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expectedRevision": {{dTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "REJECT", "data": { "reason": "Too risky" } }
+# { "expected_revision": {{dTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Too risky" } }
 
 ### 12. Dan approves D (the last of B, C and D: E opens now)
-POST {{baseUrl}}/elsa/api/user-tasks/{{dTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{dTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{dTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 13. Amy finds E
 # @name eTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 
 ### 14. Amy sends E (opens F and G together)
-POST {{baseUrl}}/elsa/api/user-tasks/{{eTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{eTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{eTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "SEND", "data": {} }
+{ "expected_revision": {{eTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
 
 ### 15. Bella finds F
 # @name fTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 
 ### 16. Bob finds G
 # @name gTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### 17A. Bella approves F first (S opens now and G is cancelled)
 # To let G win instead, run 17B on a fresh ticket and skip this request.
-POST {{baseUrl}}/elsa/api/user-tasks/{{fTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{fTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{fTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{fTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 17B. OPTIONAL: Bob approves G first instead of F
-# POST {{baseUrl}}/elsa/api/user-tasks/{{gTask.response.body.$.items[0].id}}/complete
+# POST {{baseUrl}}/api/tasks/{{gTask.response.body.$.data.items[0].id}}/complete
 # Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expectedRevision": {{gTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+# { "expected_revision": {{gTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 18. Inspect all task statuses (G shows as closed, not Assigned)
-GET {{baseUrl}}/elsa/api/user-tasks?scope=all&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### 19. Alice finds S
 # @name sTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{run.response.body.$.workflowState.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 ### 20. Alice approves S (ends the ticket)
-POST {{baseUrl}}/elsa/api/user-tasks/{{sTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/tasks/{{sTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{sTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{sTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 21. Read the result
 # status Finished; workflowState.output.lastDecision is the last action pressed (APPROVE).

@@ -95,8 +95,8 @@ def publish(defn, version):
 
 def wait_task(instance, user, scope="assigned", tries=40):
     for _ in range(tries):
-        code, body = call("GET", f"/elsa/api/user-tasks?scope={scope}&workflowInstanceId={instance}", tok[user])
-        items = [t for t in (body.get("items", []) if isinstance(body, dict) else []) if t["status"] in ("Assigned", "Available", "Unassigned")]
+        code, body = call("GET", f"/api/tasks?scope={scope}&workflow_instance_id={instance}", tok[user])
+        items = [t for t in ((body.get("data") or {}).get("items", []) if isinstance(body, dict) else []) if t["status"] in ("Assigned", "Available", "Unassigned")]
         if items:
             return items[0]
         time.sleep(0.25)
@@ -104,19 +104,20 @@ def wait_task(instance, user, scope="assigned", tries=40):
 
 
 def detail(task_id, user):
-    return call("GET", f"/elsa/api/user-tasks/{task_id}", tok[user])[1]
+    body = call("GET", f"/api/tasks/{task_id}", tok[user])[1]
+    return (body.get("data") or {}) if isinstance(body, dict) else {}
 
 
 def complete(task_id, user, key, data=None, expect=None):
     d = detail(task_id, user)
-    return call("POST", f"/elsa/api/user-tasks/{task_id}/complete", tok[user],
-                {"expectedRevision": d["revision"], "operationId": str(uuid.uuid4()), "actionKey": key, "data": data or {}}, expect=expect)
+    return call("POST", f"/api/tasks/{task_id}/complete", tok[user],
+                {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4()), "action_key": key, "data": data or {}}, expect=expect)
 
 
 def claim(task_id, user):
     d = detail(task_id, user)
-    return call("POST", f"/elsa/api/user-tasks/{task_id}/claim", tok[user],
-                {"expectedRevision": d["revision"], "operationId": str(uuid.uuid4())}, expect=None)
+    return call("POST", f"/api/tasks/{task_id}/claim", tok[user],
+                {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())}, expect=None)
 
 
 def finished(instance, tries=40):
@@ -171,8 +172,8 @@ claim(t["id"], "alice")
 check("A approve", complete(t["id"], "alice", "APPROVE", {"comment": "ok"})[0] in (200, 202))
 t = wait_task(inst, "bob")
 check("B auto-assigned (single member bucket)", t is not None)
-r = complete(t["id"], "bob", "REFER_UW"); check("custom action without reason -> rejected", r[0] in (400, 422))
-r = complete(t["id"], "bob", "NOPE"); check("unknown action -> rejected", r[0] in (400, 422))
+r = complete(t["id"], "bob", "REFER_UW"); check("custom action without reason -> rejected", r[0] in (400, 422), r)
+r = complete(t["id"], "bob", "NOPE"); check("unknown action -> rejected", r[0] in (400, 422), r)
 check("B REFER_UW", complete(t["id"], "bob", "REFER_UW", {"reason": "big"})[0] in (200, 202))
 t = wait_task(inst, "clara")
 check("C reached via custom action", t is not None)
@@ -288,15 +289,15 @@ check("round robin assigns serially and loops", owners == ["rr1", "rr2", "rr3", 
 t = wait_task(inst, "rr3")
 check("assigned round-robin task is not offered to other members", wait_task(inst, "rr2", "available", tries=4) is None)
 d = detail(t["id"], "rr3")
-check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("displayName") == f"smoke-rr3-{run}", d.get("assignee"))
-code, _ = call("POST", f"/elsa/api/user-tasks/{t['id']}/release", tok["rr3"], {"expectedRevision": d["revision"], "operationId": str(uuid.uuid4())})
+check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("display_name") == f"smoke-rr3-{run}", d.get("assignee"))
+code, _ = call("POST", f"/api/tasks/{t['id']}/release", tok["rr3"], {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
 check("owner can release an auto-assigned task", code in (200, 202), code)
 check("released task is offered to the other members", wait_task(inst, "rr2", "available") is not None)
 claim(t["id"], "rr2")
 check("another member can claim the released task", assigned_to(inst) == "rr2", assigned_to(inst))
 d = detail(t["id"], "rr2")
 call("POST", f"/api/tasks/{t['id']}/assign", admin, {"user_id": ids["rr1"], "reason": "rebalance", "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
-check("reassigned owner has a display name", (detail(t["id"], "rr1").get("assignee") or {}).get("displayName") == f"smoke-rr1-{run}", detail(t["id"], "rr1").get("assignee"))
+check("reassigned owner has a display name", (detail(t["id"], "rr1").get("assignee") or {}).get("display_name") == f"smoke-rr1-{run}", detail(t["id"], "rr1").get("assignee"))
 
 # Six tickets at the same moment: each is assigned to a member (same-instant tickets may share a member; accepted trade-off).
 import concurrent.futures
@@ -381,6 +382,13 @@ code, body = save(f"smoke-enum-{run}", {"start_stage": "A", "stages": [stage("A"
 check("unknown policy name is refused", code == 400 and "assignment.policy" in json.dumps(body), body)
 code, body = save(f"smoke-enum2-{run}", {"start_stage": "A", "stages": [stage("A", "Bucket", ["d1"], [{"action_key": "APPROVE", "kind": 2}])]}, expect=400)
 check("numeric kind is refused", code == 400 and "actions[0].kind" in json.dumps(body), body)
+
+# Elsa API allow-list: only execute, instance read/journal and (Development) identity are reachable.
+check("native user-tasks is closed", call("GET", "/elsa/api/user-tasks", admin)[0] == 404)
+check("unlisted Elsa endpoint is closed", call("GET", "/elsa/api/workflow-definitions", admin)[0] == 404)
+check("casing does not bypass the list", call("GET", "/ELSA/API/USER-TASKS", admin)[0] == 404)
+check("instance delete is closed", call("DELETE", f"/elsa/api/workflow-instances/{inst}", admin)[0] == 404)
+check("instance read stays open", call("GET", f"/elsa/api/workflow-instances/{inst}", admin)[0] == 200)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

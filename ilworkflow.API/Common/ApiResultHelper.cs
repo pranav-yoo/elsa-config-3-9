@@ -31,7 +31,7 @@ public static class ApiResultHelper
         return Create(status, data, message).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
     }
 
-    private static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)
+    public static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)
     {
         var list = messages.Where(message => !string.IsNullOrWhiteSpace(message)).ToList();
         if (list.Count == 0 && statusCode is >= 200 and <= 299) list.Add(DefaultSuccessMessage);

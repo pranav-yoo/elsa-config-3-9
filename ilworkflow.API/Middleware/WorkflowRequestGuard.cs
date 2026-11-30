@@ -13,21 +13,30 @@ using Microsoft.EntityFrameworkCore;
 namespace IlWorkflow.API.Middleware;
 
 /// <summary>
-/// Runs before Elsa's built-in endpoints (/elsa/api/*) and adds this application's rules to them.
-/// It adds no endpoints of its own. In short:
+/// Runs before Elsa's built-in endpoints (/elsa/api/*). Only the endpoints in <see cref="Allowed"/> are reachable; every other
+/// Elsa endpoint answers 404, so an Elsa upgrade cannot expose a new one by accident. On the allowed ones it adds our rules:
 /// <list type="bullet">
-/// <item>identity: local login/users, Development only.</item>
 /// <item>workflow-definitions/{id}/execute: validate the ticket and set the requester from the token.</item>
-/// <item>workflow-instances: ordinary users may read only instances they take part in.</item>
-/// <item>user-tasks: the native task API.</item>
-/// <item>everything else (definitions admin, etc.): supervisors only.</item>
+/// <item>workflow-instances/{id} (+ journal): ordinary users may read only instances they take part in.</item>
+/// <item>identity/*: local login and user admin, Development only.</item>
 /// </list>
-/// Errors are thrown as exceptions and turned into responses by <see cref="ExceptionHandlingMiddleware"/>.
+/// Tasks use /api/tasks. Errors are thrown as exceptions and turned into responses by <see cref="ExceptionHandlingMiddleware"/>.
 /// </summary>
 public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration configuration, IHostEnvironment environment)
 {
-    private const string ElsaApiPath = "/elsa/api/";
+    private const string ElsaApi = "elsa/api/";
+    private const string Execute = "POST elsa/api/workflow-definitions/{definitionId}/execute";
     private const int MaxBodyBytes = 1024 * 1024;
+
+    /// <summary>"METHOD route-template" of every Elsa endpoint callers may use. Templates are matched, never raw paths.</summary>
+    private static readonly HashSet<string> Allowed =
+    [
+        Execute,
+        "GET elsa/api/workflow-instances/{id}",
+        "GET elsa/api/workflow-instances/{id}/journal",
+        "POST elsa/api/workflow-instances/{id}/journal",
+    ];
+
     private readonly bool _development = environment.IsDevelopment();
     private readonly bool _preview = environment.IsDevelopment() && configuration.GetValue<bool>("SwaggerPreview");
 
@@ -36,7 +45,9 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
     {
         var path = http.Request.Path.Value ?? "";
         var isAppApi = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase);
-        var isElsaApi = path.StartsWith(ElsaApiPath, StringComparison.OrdinalIgnoreCase);
+        // UseRouting has already picked the endpoint; its template is the same whatever casing or IDs the caller used.
+        var template = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText?.Trim('/') ?? "";
+        var isElsaApi = template.StartsWith(ElsaApi, StringComparison.Ordinal);
 
         if (_preview) RejectWritesInPreview(http, path, isAppApi, isElsaApi);
         if (isAppApi) RejectTenant(http);
@@ -46,38 +57,18 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
             return;
         }
 
-        // ASP.NET routing ignores case, so compare lower-case names; otherwise "/USER-TASKS" could skip a check.
-        // Only the resource (parts[0]) and action (parts[2]) are lower-cased: IDs in parts[1] keep their case.
-        var parts = path[ElsaApiPath.Length..].Trim('/').Split('/');
-        parts[0] = parts[0].ToLowerInvariant();
-        if (parts.Length > 2) parts[2] = parts[2].ToLowerInvariant();
-        var resource = parts[0];
+        var route = $"{http.Request.Method} {template}";
+        var isIdentity = template.StartsWith(ElsaApi + "identity/", StringComparison.Ordinal);
+        if (isIdentity ? !_development : !Allowed.Contains(route)) throw new ApiException(404, "Not found.");
+
         var originalBody = http.Request.Body;
         try
         {
-            switch (resource)
-            {
-                case "identity":
-                    if (!_development) throw new ApiException(404, "Not found.");
-                    break;
-                case "workflow-definitions" when parts is [_, _, "execute"]:
-                    var supervisor = RequireUser(http);
-                    await PrepareExecuteAsync(http, parts[1], db, definitions, supervisor);
-                    break;
-                case "workflow-instances":
-                    if (!RequireUser(http)) await EnsureCanReadInstanceAsync(http, parts, access);
-                    break;
-                case "user-tasks":
-                    RequireUser(http);
-                    RejectKeywordSearch(http);
-                    break;
-                default:
-                    var canAdminister = RequireUser(http);
-                    var isDefinitionRead = resource == "workflow-definitions" && HttpMethods.IsGet(http.Request.Method);
-                    if (!canAdminister && !isDefinitionRead)
-                        throw new ApiException(403, "This engine operation is restricted. Use the task endpoints or POST execute.");
-                    break;
-            }
+            if (route == Execute)
+                await PrepareExecuteAsync(http, (string)http.GetRouteValue("definitionId")!, db, definitions, RequireUser(http));
+            else if (!isIdentity && !RequireUser(http)
+                     && !await access.CanReadInstanceAsync((string)http.GetRouteValue("id")!, http.User, http.RequestAborted))
+                throw new ApiException(404, "Workflow instance not found.");
 
             await next(http);
         }
@@ -158,23 +149,6 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
         http.Request.Body = new MemoryStream(bytes);
         http.Request.ContentLength = bytes.Length;
         http.Request.ContentType = "application/json";
-    }
-
-    /// <summary>Ordinary users may read one instance (and its journal) only when they take part in it.</summary>
-    private static async Task EnsureCanReadInstanceAsync(HttpContext http, string[] parts, WorkflowAccessService access)
-    {
-        var method = http.Request.Method;
-        var isSingleRead = parts.Length == 2 && HttpMethods.IsGet(method);
-        var isJournalRead = parts is [_, _, "journal"] && (HttpMethods.IsGet(method) || HttpMethods.IsPost(method));
-        if (!isSingleRead && !isJournalRead) throw new ApiException(403, "Instance queries and administration are restricted to supervisors.");
-        if (!await access.CanReadInstanceAsync(parts[1], http.User, http.RequestAborted)) throw new ApiException(404, "Workflow instance not found.");
-    }
-
-    /// <summary>Elsa 3.10's keyword task search (it filters on Tags) cannot be translated to SQL by its PostgreSQL provider.</summary>
-    private static void RejectKeywordSearch(HttpContext http)
-    {
-        if (HttpMethods.IsGet(http.Request.Method) && !string.IsNullOrWhiteSpace(http.Request.Query["search"]))
-            throw new ApiException(400, "Keyword task search is unavailable with PostgreSQL. Use scope, status or workflow filters.");
     }
 
     private static async Task<JsonObject> ReadJsonObjectAsync(HttpContext http)
