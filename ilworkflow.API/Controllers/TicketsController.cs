@@ -44,7 +44,10 @@ public sealed class TicketsController(IWorkflowDefinitionStore definitions, IWor
         if (!row.Ready || !row.Frozen || WorkflowConfigurationService.Hash(definition.StringData) != row.DefinitionHash)
             throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
 
-        var attributes = request.Attributes is { ValueKind: JsonValueKind.Object } a ? a.Deserialize<Dictionary<string, JsonElement>>()! : [];
+        // Only the attributes this version declares, each of its type.
+        var sent = request.Attributes is { ValueKind: JsonValueKind.Object } a ? a : JsonSerializer.SerializeToElement(new { });
+        await new TicketAttributesValidator(ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson).Attributes).ValidateAndThrowAsync(sent, ct);
+        var attributes = sent.Deserialize<Dictionary<string, JsonElement>>()!;
         var started = await starter.StartWorkflowAsync(new StartWorkflowRequest
         {
             // The exact version this configuration row belongs to: never a draft or a version published meanwhile.

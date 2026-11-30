@@ -22,12 +22,19 @@ public static class SetupFactory
     /// <summary>Ticket attributes as Elsa stores them, from an anonymous object.</summary>
     public static JsonElement Attributes(object values) => JsonSerializer.SerializeToElement(values);
 
+    /// <summary>The attributes the test workflows declare.</summary>
+    public static readonly AttributeDefinition[] TestAttributes =
+    [
+        new("amount", AttributeType.Number, Required: true), new("urgent", AttributeType.Boolean),
+        new("region", AttributeType.Choice, Choices: ["EU", "US"]), new("due", AttributeType.Date)
+    ];
+
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
     public static WorkflowSetup TwoStages() => new("A",
     [
         Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
         Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])
-    ]);
+    ], Attributes: TestAttributes);
 }
 
 /// <summary>Stands in for Elsa Identity: only the listed users have the Approver role.</summary>

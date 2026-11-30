@@ -24,6 +24,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         // The rules below compare stages with each other, so they only run on a basic valid list.
         When(HasUsableStages, () =>
         {
+            RuleFor(x => x).Custom(CheckAttributes);
             RuleFor(x => x).Custom(CheckStages);
             RuleFor(x => x).Custom(CheckActions);
             RuleFor(x => x).Custom(CheckForks);
@@ -90,7 +91,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 }
                 for (var i = 0; i < action.Rules.Length; i++)
                 {
-                    CheckConditions(action.Rules[i].Conditions, $"{where}, rule {i + 1}", context);
+                    CheckConditions(action.Rules[i].Conditions, Declared(setup), $"{where}, rule {i + 1}", context);
                     CheckRoute(setup, action.Rules[i], $"{where}, rule {i + 1}", context);
                 }
             }
@@ -126,7 +127,37 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         : route.StageKeys is { Length: > 0 } keys && (route.Kind == DestinationKind.Stage || keys.Length == 1)
           && keys.All(key => key is not null && setup.FindStage(key) is not null) && keys.Distinct().Count() == keys.Length);
 
-    private static void CheckConditions(Condition[]? conditions, string where, ValidationContext<WorkflowSetup> context)
+    /// <summary>Unique keys (same format as stage keys), a known type, and choices only (and always) for Choice.</summary>
+    private static void CheckAttributes(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
+    {
+        var attributes = setup.Attributes ?? [];
+        if (attributes.Any(attribute => attribute is null))
+        {
+            context.AddFailure("attributes cannot contain null.");
+            return;
+        }
+        foreach (var key in attributes.GroupBy(attribute => attribute.Key).Where(group => group.Count() > 1).Select(group => group.Key))
+            context.AddFailure($"Attribute '{key}' is declared more than once.");
+        foreach (var attribute in attributes)
+        {
+            if (!ValidationPatterns.StageKey.IsMatch(attribute.Key))
+                context.AddFailure(ValidationPatterns.StageKey.Error($"Attribute key '{attribute.Key}'"));
+            if (!Enum.IsDefined(attribute.Type))
+                context.AddFailure($"Attribute '{attribute.Key}': {MustBeOneOf<AttributeType>("type")}");
+            var choices = attribute.Choices ?? [];
+            if (attribute.Type == AttributeType.Choice && (choices.Length == 0 || choices.Any(string.IsNullOrWhiteSpace) || choices.Distinct().Count() != choices.Length))
+                context.AddFailure($"Choice attribute '{attribute.Key}' needs distinct, non-empty choices.");
+            else if (attribute.Type != AttributeType.Choice && attribute.Choices is not null)
+                context.AddFailure($"Attribute '{attribute.Key}': choices are only for type Choice.");
+        }
+    }
+
+    private static Dictionary<string, AttributeDefinition> Declared(WorkflowSetup setup) =>
+        (setup.Attributes ?? []).Where(attribute => attribute?.Key is not null).DistinctBy(attribute => attribute.Key).ToDictionary(attribute => attribute.Key);
+
+    /// <summary>Each condition tests a declared attribute with a value of its type; ordered operators need a Number or Date.</summary>
+    private static void CheckConditions(Condition[]? conditions, Dictionary<string, AttributeDefinition> declared, string where,
+        ValidationContext<WorkflowSetup> context)
     {
         if (conditions is not { Length: > 0 } || conditions.Any(condition => condition is null))
         {
@@ -138,15 +169,14 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
 
         foreach (var condition in conditions)
         {
-            if (string.IsNullOrWhiteSpace(condition.Attribute))
-                context.AddFailure($"{where}: every condition needs an attribute.");
             if (!Enum.IsDefined(condition.Operator))
                 context.AddFailure($"{where}: {MustBeOneOf<ConditionOperator>("operator")}");
-            if (condition.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False))
-                context.AddFailure($"{where}: the value of '{condition.Attribute}' must be a string, number or boolean.");
-            else if (condition.Operator is not (ConditionOperator.Equals or ConditionOperator.NotEquals)
-                     && condition.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                context.AddFailure($"{where}: {condition.Operator} needs a number or string value, not a boolean.");
+            if (condition.Attribute is null || !declared.TryGetValue(condition.Attribute, out var field))
+                context.AddFailure($"{where}: attribute '{condition.Attribute}' is not declared in \"attributes\".");
+            else if (!TicketAttributesValidator.HasType(field, condition.Value))
+                context.AddFailure($"{where}: the value for '{field.Key}' must be {TicketAttributesValidator.Describe(field)}.");
+            else if (condition.Operator is not (ConditionOperator.Equals or ConditionOperator.NotEquals) && field.Type is not (AttributeType.Number or AttributeType.Date))
+                context.AddFailure($"{where}: {condition.Operator} needs a Number or Date attribute; '{field.Key}' is {field.Type}.");
             if (condition.OrGroup < 0)
                 context.AddFailure($"{where}: or_group must be 0 (none) or a positive number.");
         }
@@ -298,7 +328,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 var rule = assignment.Rules![i];
                 var where = $"Assignment rule {i + 1} in '{stage.StageKey}'";
                 if (rule is null) { context.AddFailure($"{where} is empty."); continue; }
-                CheckConditions(rule.Conditions, where, context);
+                CheckConditions(rule.Conditions, Declared(setup), where, context);
                 if (string.IsNullOrWhiteSpace(rule.AssignTo) || !await _users.HasRoleAsync(rule.AssignTo, ApproverRole, ct))
                     context.AddFailure($"{where}: assign_to '{rule.AssignTo}' is unknown or lacks the {ApproverRole} role.");
             }

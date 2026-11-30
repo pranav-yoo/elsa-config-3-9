@@ -10,6 +10,8 @@
 #   BestAvailable automatic: the member with the fewest open tasks right now, across all workflows (2+ members).
 #   With the automatic policies only the chosen member sees the task; if they release it, all members can claim it.
 # actions[].rules: the first rule matching the ticket attributes decides where the ticket goes instead of the action's own route.
+# configuration.attributes: the ticket attributes the workflow accepts ({ "key", "type", "required", "choices" }); tickets may
+#   carry only these, and rule conditions may only test them. type: String, Number, Boolean, Date (yyyy-MM-dd), Choice.
 # Conditions: { "attribute", "operator", "value", "or_group" }. Without or_group (or 0) all must match; conditions sharing
 #   an or_group of 1 or more match when any one does. operator: Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan,
 #   LessThanOrEqual. Enum fields take names (numbers are refused); a wrong value returns 400 naming the field.
@@ -216,6 +218,7 @@ Content-Type: application/json
   "workflow_definition_id": "{{rulesDefinitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Claim review", "stage_description": "Check the claim amount and receipts.",
@@ -294,6 +297,7 @@ Content-Type: application/json
   "workflow_definition_id": "{{routingDefinitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Manager review",

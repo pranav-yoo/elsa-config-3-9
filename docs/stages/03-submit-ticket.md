@@ -7,7 +7,7 @@ POST /api/tickets
 { "workflow_definition_id": "claims-v1", "correlation_id": "CLAIM-123", "attributes": { "claimAmount": 6000 } }
 ```
 
-`attributes` is the ticket's business data. It is stored with every revision and shown on tasks, but the workflow does not interpret it.
+`attributes` is the ticket's business data. It is stored with every revision and shown on tasks; rules can route and assign on it.
 
 ## Checks before Elsa starts it
 
@@ -19,6 +19,7 @@ POST /api/tickets
 | A **published** Elsa definition with this ID exists | 404 |
 | It was created through `/api/workflow-configurations` | 403 |
 | Our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 409 |
+| `TicketAttributesValidator`: only the version's declared attributes, each of its type, required ones present | 400 |
 
 Then Elsa's `IWorkflowStarter` starts **exactly that definition version** (never a draft or a version published a moment
 later) with input `requesterId` = the caller's user ID from the token (the body cannot set it) and `attributes`.

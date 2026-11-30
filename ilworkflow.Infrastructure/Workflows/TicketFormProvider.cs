@@ -35,7 +35,7 @@ public sealed class TicketFormProvider : IUserTaskFormProvider
         var key = form.Requested.Key;
         var stage = key.StartsWith(ReviewPrefix, StringComparison.Ordinal) ? setup.FindStage(key[ReviewPrefix.Length..]) : null;
 
-        var result = await new TaskDecisionValidator(stage).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
+        var result = await new TaskDecisionValidator(stage, setup.Attributes).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
         return result.IsValid
             ? new(true, data.Clone())
             : new(false, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());

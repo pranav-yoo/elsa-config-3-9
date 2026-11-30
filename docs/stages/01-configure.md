@@ -68,8 +68,9 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 | Method | Checks |
 |---|---|
 | (constructor) | At least one stage; no null stages |
+| `CheckAttributes` | Unique attribute keys (stage-key format); a known `type`; `choices` only, and always, for `Choice` |
 | `CheckStageKeys` | Key pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, a title, no duplicates, start stage exists |
-| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions valid; enum values listed by name when wrong |
+| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name declared attributes with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
 | `CheckForks` | See stage 6 |
 | `CheckAssignmentsAsync` | Policy and members present; no duplicate members; every member has the `Approver` role; `Specific` has an owner who is a member |
 | `CheckSupervisorsAsync` | No duplicates; each has the `workflow_supervisor` role |

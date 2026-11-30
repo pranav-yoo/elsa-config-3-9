@@ -3,17 +3,19 @@ using System.Text.Json.Serialization;
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
 /// <summary>
-/// A complete approval workflow: the first stage and every stage.
+/// A complete approval workflow: the first stage, every stage and the ticket attributes it accepts.
 /// This object is stored as JSON and also embedded in the generated Elsa definition,
 /// so a running ticket always uses the version it was started with.
 /// </summary>
 /// <param name="Supervisors">
 /// User IDs (role <see cref="SupervisorRole"/>) that can see and reassign every task of this workflow.
 /// </param>
+/// <param name="Attributes">The ticket attributes this workflow accepts. None declared: tickets carry no attributes.</param>
 public sealed record WorkflowSetup(
     string StartStage,
     StageDefinition[] Stages,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Supervisors = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Supervisors = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttributeDefinition[]? Attributes = null)
 {
     public const string SupervisorRole = "workflow_supervisor";
     public StageDefinition? FindStage(string key) => Stages.FirstOrDefault(stage => stage.StageKey == key);

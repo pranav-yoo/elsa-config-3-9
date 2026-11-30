@@ -37,6 +37,9 @@ Content-Type: application/json
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attributes": [
+      { "key": "claimAmount", "type": "Number", "required": true }
+    ],
     "stages": [
       {
         "stage_key": "A",
@@ -130,6 +133,7 @@ Content-Type: application/json
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
+    "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }
 }

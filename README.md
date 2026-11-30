@@ -70,7 +70,7 @@ Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --l
 ```
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` means the ticket ended; `last_decision`
+shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
 Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
@@ -146,10 +146,15 @@ Published versions never change; running tickets keep the version they started w
   - `End`, no stage keys: finish the ticket (the other open parallel tasks are cancelled).
 - **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
   rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
+- **`attributes`**: the ticket attributes the workflow accepts, `[{ "key": "claimAmount", "type": "Number", "required": true }]`.
+  `type`: `String`, `Number`, `Boolean`, `Date` (`"yyyy-MM-dd"`) or `Choice` (with `"choices": ["EU", "US"]`). A ticket, and a
+  resubmitted correction, may carry only declared keys, each of its type, with every required one present (otherwise 400).
+  Declared with the version, so a running ticket keeps the rules it started with.
 - **Conditions**: `{ "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000, "or_group": 1 }`. Conditions without an
   `or_group` (or 0) must all match; conditions sharing an `or_group` of 1 or more match when any one of them does.
-  Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. Numbers compare as numbers,
-  strings in order (ISO dates work), booleans only with Equals/NotEquals. A missing attribute or another type never matches.
+  Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. A condition must name a
+  declared attribute and use a value of its type; the ordered operators need a `Number` or `Date` attribute (checked on save).
+  A ticket without that attribute never matches.
 - **`assignment.policy`**, two groups:
   - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
   - **Individual** (the task is assigned automatically to one member; while assigned only they see it. If they release it,

@@ -189,7 +189,11 @@ public class WorkflowConfigurationValidatorTests
         var badOperator = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("amount", (ConditionOperator)(-1), 1))])]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(badOperator), e => e.Contains("operator must be one of: Equals, NotEquals"));
         var orderedBoolean = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("urgent", ConditionOperator.GreaterThan, true))])]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(orderedBoolean), e => e.Contains("not a boolean"));
+        Assert.Contains(await ErrorsAsync(orderedBoolean), e => e.Contains("needs a Number or Date attribute"));
+        var undeclared = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("colour", ConditionOperator.Equals, "red"))])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(undeclared), e => e.Contains("'colour' is not declared"));
+        var wrongType = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("region", ConditionOperator.Equals, "ASIA"))])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(wrongType), e => e.Contains("must be one of: EU, US"));
     }
 
     [Fact]
@@ -199,5 +203,15 @@ public class WorkflowConfigurationValidatorTests
         var rule = new RouteRule([When("amount", ConditionOperator.GreaterThan, 5000)], DestinationKind.Stage, ["Z"]);
         var bad = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B", rules: [rule])]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(bad), e => e.Contains("rule 1: stage_keys must name existing stages"));
+    }
+
+    [Fact]
+    public async Task Attributes_need_unique_keys_and_choices_only_for_choice()
+    {
+        var setup = TwoStages();
+        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("amount", AttributeType.Number), new("amount", AttributeType.String)] }), e => e.Contains("declared more than once"));
+        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("kind", AttributeType.Choice)] }), e => e.Contains("needs distinct, non-empty choices"));
+        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("note", AttributeType.String, Choices: ["a"])] }), e => e.Contains("only for type Choice"));
+        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("bad key", AttributeType.String)] }), e => e.Contains("Attribute key 'bad key'"));
     }
 }

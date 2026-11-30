@@ -145,6 +145,7 @@ def start(defn, attributes=None, expect=200):
 defn = f"smoke-expense-{run}"
 setup = {
     "start_stage": "A",
+    "attributes": [{"key": "claimAmount", "type": "Number"}],
     "supervisors": [ids["sam"]],
     "stages": [
         stage("A", "Bucket", ["alice", "amy"], [action("APPROVE", "Stage:B"), action("REJECT", "Correction:A", reason=True)]),
@@ -346,7 +347,7 @@ check("best available picks the member whose work was finished", who == "ll2", w
 
 # Specific with rules: amount > 5000 goes straight to d2; anything else goes to the d1 + v1 pool.
 ar = f"smoke-assign-rules-{run}"
-code, body = save(ar, {"start_stage": "A", "stages": [
+code, body = save(ar, {"start_stage": "A", "attributes": [{"key": "amount", "type": "Number", "required": True}], "stages": [
     stage("A", "Specific", ["d1", "v1"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": ids["d2"]}],
           stage_description="Check the receipts.")]})
 check("specific with rules saves", code == 200, body)
@@ -362,7 +363,7 @@ check("no matching rule puts the task in the members pool",
 # Action rules: APPROVE normally ends; amount >= 10000 (or a "vip" ticket) goes to stage B first.
 rt = f"smoke-route-rules-{run}"
 big = {"conditions": [when("amount", "GreaterThanOrEqual", 10000, 1), when("vip", "Equals", True, 1)], **route("Stage:B")}
-code, body = save(rt, {"start_stage": "A", "stages": [
+code, body = save(rt, {"start_stage": "A", "attributes": [{"key": "amount", "type": "Number"}, {"key": "vip", "type": "Boolean"}], "stages": [
     stage("A", "Specific", ["d1"], [action("APPROVE", "End", rules=[big])]),
     stage("B", "Specific", ["d2"], [action("APPROVE", "End")])]})
 check("action rules save", code == 200, body)
@@ -376,6 +377,14 @@ check("or_group: one matching condition is enough", wait_task(inst, "d2") is not
 code, body = start(rt, {"amount": 50}); inst = body["data"]["id"]
 complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
 check("no matching action rule takes the action's own route", finished(inst).get("last_decision") == "APPROVE")
+
+# Declared attributes: only declared keys, each of its type, required ones present.
+check("undeclared attribute -> 400", start(rt, {"amount": 5, "amout": 6}, expect=400)[0] == 400)
+check("wrong attribute type -> 400", start(rt, {"amount": "12000"}, expect=400)[0] == 400)
+check("missing required attribute -> 400", start(ar, {}, expect=400)[0] == 400)
+code, body = save(f"smoke-undeclared-{run}", {"start_stage": "A", "stages": [
+    stage("A", "Bucket", ["d1"], [action("APPROVE", "End", rules=[{"conditions": [when("colour", "Equals", "red")], **route("End")}])])]}, expect=400)
+check("rule on an undeclared attribute is refused at save", "'colour' is not declared" in json.dumps(body), body)
 
 # Enums take names only; a wrong name or a number is refused with the path of the field.
 code, body = save(f"smoke-enum-{run}", {"start_stage": "A", "stages": [stage("A", "Pool", ["d1"], [action("APPROVE", "End")])]}, expect=400)
