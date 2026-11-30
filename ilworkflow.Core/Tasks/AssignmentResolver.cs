@@ -24,6 +24,24 @@ public sealed record ResolvedAssignment(string[] Candidates, string? Assignee, b
 /// <summary>
 /// Decides who receives a stage's task. Elsa then owns everything after that:
 /// claiming, ownership, reassignment and completion.
+/// <para>
+/// Every policy first keeps only members who still have the Approver role; nobody left = Blocked
+/// (no candidates, no owner, a supervisor assigns it). Then:
+/// </para>
+/// <list type="bullet">
+/// <item><b>Bucket</b> (pool): all eligible members are candidates and one claims the task. A single eligible member is assigned directly.</item>
+/// <item><b>Specific</b>: the one configured member is the owner, or Blocked if they lost the role.</item>
+/// <item><b>RoundRobin</b>: members in list order, then from the start again. The turn is the number of tasks Elsa has
+/// already created for this stage (<see cref="IAssignmentLoad.CountStageTasksAsync"/>), so nothing is stored by us.
+/// A member without the role is skipped and the next member takes that turn.</item>
+/// <item><b>BestAvailable</b>: the member with the fewest open tasks (<see cref="IAssignmentLoad.CountOpenTasksAsync"/>);
+/// ties go to the earlier member in the list.</item>
+/// </list>
+/// <para>
+/// With RoundRobin, BestAvailable and Specific the chosen member is the only candidate, so a released task goes back to
+/// them alone. Counts change only once Elsa saves the new task: two tickets reaching a stage at the same instant can
+/// pick the same member (accepted trade-off). Validation (2+ members, Specific = 1) is in WorkflowConfigurationValidator.
+/// </para>
 /// </summary>
 public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad load)
 {

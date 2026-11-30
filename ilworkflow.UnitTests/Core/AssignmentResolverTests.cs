@@ -94,14 +94,14 @@ public class AssignmentResolverTests
         Assert.True(result.Blocked);
     }
 
-    private static async Task<string?[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, int>? counts, params string[] approvers)
+    private static async Task<string[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, int>? counts, params string[] approvers)
     {
         var load = new FakeLoad(counts);
         var resolver = new AssignmentResolver(new FakeDirectory(approvers), load);
-        var owners = new string?[tickets];
+        var owners = new string[tickets];
         for (var i = 0; i < tickets; i++)
         {
-            owners[i] = (await resolver.ResolveAsync(assignment, "wf", "A", CancellationToken.None)).Assignee;
+            owners[i] = (await resolver.ResolveAsync(assignment, "wf", "A", CancellationToken.None)).Assignee!;
             load.StageTasks++; // Elsa has now created this ticket's task
         }
         return owners;
