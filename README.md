@@ -76,6 +76,7 @@ is the action key that ended it (for example `APPROVE` or `REJECT`).
 Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
 `appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
 from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
+Pickers (stage members, supervisors, reassignment) read `GET /api/users?role=Approver` (configurators and supervisors only).
 
 ## Requests to try, in order
 

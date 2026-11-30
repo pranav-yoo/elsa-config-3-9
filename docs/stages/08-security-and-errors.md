@@ -30,7 +30,7 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 
 `Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
 login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
-`/api/workflow-configurations`, `/api/tickets` and `/api/tasks`.
+`/api/workflow-configurations`, `/api/tickets`, `/api/tasks` and `/api/users` (configurators and supervisors).
 
 `WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
 default organization only), and in Swagger preview every write except login returns 503.

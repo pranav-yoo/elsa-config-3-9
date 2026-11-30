@@ -396,6 +396,12 @@ check("unknown workflow -> 404", code == 404, body)
 code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})
 check("attributes must be an object", code == 400, body)
 
+# User list for pickers: configurators and supervisors only.
+code, body = call("GET", "/api/users?role=Approver", tok["configurator"])
+names = [u["name"] for u in (body.get("data") or [])] if isinstance(body, dict) else []
+check("configurator lists approvers", code == 200 and f"smoke-alice-{run}" in names and all("Approver" in u["roles"] for u in body["data"]), body)
+check("an approver cannot list users", call("GET", "/api/users", tok["alice"])[0] == 403)
+
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
 sys.exit(1 if failed else 0)

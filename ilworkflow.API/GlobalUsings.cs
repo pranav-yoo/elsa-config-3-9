@@ -9,6 +9,7 @@ global using IlWorkflow.Core.Tasks.Validators;
 global using IlWorkflow.Core.Tickets;
 global using IlWorkflow.Core.Tickets.Validators;
 global using IlWorkflow.Contracts.Tickets;
+global using IlWorkflow.Contracts.Users;
 global using IlWorkflow.Core.WorkflowConfigurations;
 global using IlWorkflow.Core.WorkflowConfigurations.Validators;
 global using IlWorkflow.Contracts.Common;

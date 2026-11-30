@@ -2,11 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-// DEV ONLY: mirrors ilworkflow.API appsettings.Development.json. Signing tokens in the browser
-// exposes the key — in production a backend must issue the user token.
+// DEV ONLY: mirrors UserToken:SigningKey in ilworkflow.API appsettings.Development.json. Signing tokens in the browser
+// exposes the key — in production your sign-in backend issues the user token and this file must not ship.
 export const DEV_CONFIG = {
   adminUser: 'admin',
-  adminPassword: 'password',
   signingKey: 'dev-only-user-token-signing-key-change-me-0123456789',
 };
 
@@ -16,28 +15,18 @@ export type Scope = 'assigned' | 'available' | 'history' | 'all';
 @Injectable({ providedIn: 'root' })
 export class ElsaService {
   private http = inject(HttpClient);
-  private adminToken?: string;
-
-  private async admin(): Promise<string> {
-    if (!this.adminToken) {
-      const res = await firstValueFrom(this.http.post<{ accessToken: string }>('/elsa/api/identity/login',
-        { username: DEV_CONFIG.adminUser, password: DEV_CONFIG.adminPassword }));
-      this.adminToken = res.accessToken;
-    }
-    return this.adminToken;
-  }
-
+  /** GET /api/users, as the admin (identified by name: the admin's ID is not known before the list). */
   async getUsers(): Promise<ElsaUser[]> {
-    const headers = new HttpHeaders({ Authorization: `Bearer ${await this.admin()}` });
-    const res = await firstValueFrom(this.http.get<{ users: ElsaUser[] }>('/elsa/api/identity/users', { headers }));
-    return res.users ?? [];
+    const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser });
+    return camel(unwrap(await firstValueFrom(this.http.get<any>('/api/users', { headers: this.auth(token) })))) ?? [];
   }
 
-  /** Builds the HS256 "uid" token that UserTokenAuthentication accepts. */
+  /** Builds the HS256 token that UserTokenAuthentication accepts: "uid" when known, else "name". */
   async createUserToken(user: ElsaUser): Promise<string> {
     const now = Math.floor(Date.now() / 1000);
     const enc = (o: object) => b64url(new TextEncoder().encode(JSON.stringify(o)));
-    const unsigned = `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc({ uid: user.id, name: user.name, iat: now, exp: now + 3600 })}`;
+    const who = user.id ? { uid: user.id, name: user.name } : { name: user.name };
+    const unsigned = `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc({ ...who, iat: now, exp: now + 3600 })}`;
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(DEV_CONFIG.signingKey),
       { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
     const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(unsigned));
@@ -77,7 +66,7 @@ export class ElsaService {
     return this.command(token, task, 'complete', { action_key: actionKey, data });
   }
 
-  /** Commands answer 202 (accepted) or 409 (conflict: reload and retry). */
+  /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */
   private command(token: string, task: any, name: string, body: object = {}): Promise<any> {
     return firstValueFrom(this.http.post(`/api/tasks/${task.id}/${name}`,
       { expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));

@@ -23,10 +23,11 @@ This repo folder (`ilworkflow.UI/`) already contains a working implementation. R
 | `ElsaService` | All HTTP calls and the token creation |
 
 ## Authentication (dev only)
-1. Admin login: `POST /elsa/api/identity/login` `{username:"admin", password:"password"}` returns `accessToken`.
-2. Users: `GET /elsa/api/identity/users` (admin bearer) returns `{users:[{id,name,roles}]}`.
-3. Selecting a user: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid: user.id, name: user.name, iat, exp: now+3600}`, key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
-4. Production must issue the token on a backend. Never ship the signing key in a browser.
+The UI uses only `/api/*`; it never calls Elsa's own API.
+1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
+2. Users: `GET /api/users` with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only; `?role=Approver` filters).
+3. Selecting a user: sign a token with that user's `uid`.
+4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
 
 ## Task API (`/api/tasks`, all properties and query names are snake_case)
 | Call | Notes |
