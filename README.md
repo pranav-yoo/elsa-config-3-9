@@ -87,6 +87,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
 5. [Assignment-Policies.http](Assignment-Policies.http): every assignment policy, assignment rules and action rules.
+6. [Attribute-Rules.http](Attribute-Rules.http): declared attributes of every type, rules on them, and the 400s for bad tickets and bad rules.
 6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
