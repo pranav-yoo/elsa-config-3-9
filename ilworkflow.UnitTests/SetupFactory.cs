@@ -32,18 +32,11 @@ public sealed class FakeDirectory(params string[] approvers) : IApproverDirector
 /// <summary>Stands in for Elsa's task query: fixed open and all-time counts per user (users not listed have none).</summary>
 public sealed class FakeLoad(Dictionary<string, (int Open, int Ever)>? counts = null) : IAssignmentLoad
 {
+    /// <summary>Review tasks Elsa has created for the stage so far; a test raises it after each assignment, as Elsa would.</summary>
+    public int StageTasks { get; set; }
+
     public Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct) =>
         Task.FromResult(counts is not null && counts.TryGetValue(userId, out var c) ? (openOnly ? c.Open : c.Ever) : 0);
-}
 
-/// <summary>Stands in for the round-robin cursor table: hands out 0, 1, 2, ... per key.</summary>
-public sealed class FakeCursor : IRoundRobinCursor
-{
-    private readonly Dictionary<string, long> _next = [];
-    public Task<long> NextTurnAsync(string rotationKey, CancellationToken ct)
-    {
-        var turn = _next.GetValueOrDefault(rotationKey);
-        _next[rotationKey] = turn + 1;
-        return Task.FromResult(turn);
-    }
+    public Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct) => Task.FromResult(StageTasks);
 }

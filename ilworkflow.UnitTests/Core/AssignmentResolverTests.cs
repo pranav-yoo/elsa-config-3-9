@@ -3,10 +3,10 @@ namespace IlWorkflow.UnitTests.Core;
 public class AssignmentResolverTests
 {
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(), new FakeCursor()).ResolveAsync(assignment, "wf:A", CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
 
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, (int Open, int Ever)> counts, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts), new FakeCursor()).ResolveAsync(assignment, "wf:A", CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
 
     [Fact]
     public async Task A_bucket_with_several_members_waits_for_a_claim()
@@ -104,9 +104,14 @@ public class AssignmentResolverTests
 
     private static async Task<string?[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, (int Open, int Ever)>? counts, params string[] approvers)
     {
-        var resolver = new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts), new FakeCursor());
+        var load = new FakeLoad(counts);
+        var resolver = new AssignmentResolver(new FakeDirectory(approvers), load);
         var owners = new string?[tickets];
-        for (var i = 0; i < tickets; i++) owners[i] = (await resolver.ResolveAsync(assignment, "wf:A", CancellationToken.None)).Assignee;
+        for (var i = 0; i < tickets; i++)
+        {
+            owners[i] = (await resolver.ResolveAsync(assignment, "wf", "A", CancellationToken.None)).Assignee;
+            load.StageTasks++; // Elsa has now created this ticket's task
+        }
         return owners;
     }
 

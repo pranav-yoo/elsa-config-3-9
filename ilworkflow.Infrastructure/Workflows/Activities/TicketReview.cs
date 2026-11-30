@@ -28,7 +28,11 @@ namespace IlWorkflow.Infrastructure.Workflows;
 [FlowNode(ResubmitPort)]
 public sealed class TicketReview : Activity
 {
-    public const string TaskType = "configured-ticket";
+    /// <summary>Task type of a correction task. Review tasks use <see cref="StageTaskType"/>.</summary>
+    public const string CorrectionTaskType = "configured-ticket:correction";
+
+    /// <summary>Task type of a stage's review task, for example "configured-ticket:stage:A". Round robin counts these.</summary>
+    public static string StageTaskType(string stageKey) => "configured-ticket:stage:" + stageKey;
 
     /// <summary>Outcome port of a correction task: the requester resubmitted. Other tasks leave through a port named after the pressed action key.</summary>
     public const string ResubmitPort = "Resubmit";
@@ -55,7 +59,7 @@ public sealed class TicketReview : Activity
         Review = new UserTask
         {
             Id = "review",
-            TaskType = new(TaskType),
+            TaskType = new(ctx => Owner(ctx).GetProperty<bool>(CorrectionKey) ? CorrectionTaskType : StageTaskType(Owner(ctx).GetProperty<string>(StageKeyKey)!)),
             Title = new(ctx => Owner(ctx).GetProperty<string>(TitleKey)!),
             Summary = new(ctx => GetAssignment(Owner(ctx)).Blocked ? "Assignment blocked. Supervisor reassignment required." : "Review this request."),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
@@ -84,7 +88,7 @@ public sealed class TicketReview : Activity
         var assignment = correction
             ? new ResolvedAssignment([requester], requester, false)
             : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment,
-                $"{workflow.Workflow.Identity.DefinitionId}:{stage.Key}", context.CancellationToken);
+                workflow.Workflow.Identity.DefinitionId, stage.Key, context.CancellationToken);
 
         context.SetProperty(SetupKey, setupJson);
         context.SetProperty(StageKeyKey, stage.Key);

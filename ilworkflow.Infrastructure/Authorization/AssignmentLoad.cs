@@ -1,5 +1,6 @@
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
+using IlWorkflow.Infrastructure.Workflows;
 
 namespace IlWorkflow.Infrastructure.Authorization;
 
@@ -14,6 +15,16 @@ public sealed class AssignmentLoad(IUserTaskRepository tasks) : IAssignmentLoad
             TenantId = "", Limit = 1, IncludeTotalCount = true,
             Scope = new UserTaskQueryScope("", subject, [], IsManager: false, UserTaskQueryScopeKind.Assigned, ExcludeBlocking: false),
             Statuses = openOnly ? [UserTaskStatus.Assigned, UserTaskStatus.Completing] : []
+        }, ct);
+        return result.TotalCount ?? 0;
+    }
+
+    public async Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct)
+    {
+        var result = await tasks.QueryAsync(new UserTaskQuery
+        {
+            TenantId = "", Limit = 1, IncludeTotalCount = true,
+            WorkflowDefinitionId = workflowDefinitionId, TaskType = TicketReview.StageTaskType(stageKey)
         }, ct);
         return result.TotalCount ?? 0;
     }

@@ -31,7 +31,7 @@ ilworkflow.Core/
 ilworkflow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
-  Persistence/              ApplicationDbContext (incl. table mapping), RoundRobinCursor, Migrations/, UserTasks/ (PostgreSQL fixes)
+  Persistence/              ApplicationDbContext (incl. table mapping), Migrations/, UserTasks/ (PostgreSQL fixes)
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
 ilworkflow.API/
@@ -144,8 +144,10 @@ Published versions never change; running tickets keep the version they started w
   - **Individual** (the task is assigned automatically and only that member sees it):
     - `Specific`: exactly one member owns the task.
     - `RoundRobin`: members in list order, one after another, then from the start again, whatever their workload (2+ members).
-      The turn is kept per workflow and stage in `Application.RoundRobinCursors`, so simultaneous tickets still rotate correctly.
-      A member who lost the Approver role is skipped and the next member takes that turn.
+      The turn is the number of review tasks Elsa has already created for that workflow and stage (no storage of our own),
+      so every task, including a ticket coming back after a correction, takes the next turn. Two tickets reaching the stage
+      at the same instant can both go to the same member; the order then continues. A member who lost the Approver role is
+      skipped and the next member takes that turn.
     - `BestAvailable`: the member who has been assigned the fewest tasks overall, across all workflows (2+ members).
     - `LeastLoaded`: the member with the fewest open tasks right now (2+ members).
     - For `BestAvailable` and `LeastLoaded`, ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
