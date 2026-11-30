@@ -7,11 +7,13 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// <param name="Label">Button text. Defaults to the key.</param>
 /// <param name="Destinations">Where the ticket goes when this button is pressed. Two or more stages open in parallel.</param>
 /// <param name="RequireReason">When true the user must send a non-empty "reason".</param>
+/// <param name="DeniedMembers">User IDs who may not press this button. Leave empty for everyone.</param>
 public sealed record StageAction(
     string Key,
     string? Label,
     Destination[] Destinations,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RequireReason = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool RequireReason = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? DeniedMembers = null)
 {
     [JsonIgnore] public string DisplayLabel => string.IsNullOrWhiteSpace(Label) ? Key : Label;
 

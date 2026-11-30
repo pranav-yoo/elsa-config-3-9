@@ -1,16 +1,12 @@
-using System.Text.Json.Serialization;
-
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
 /// <summary>Who receives a stage's task.</summary>
-/// <param name="Policy">Bucket: every member sees it and one claims it. Specific: one member owns it.</param>
-/// <param name="Members">Candidate user IDs. Each needs the Approver role.</param>
-/// <param name="UserId">Owner for the Specific policy. Optional when there is exactly one member.</param>
-public sealed record AssignmentDefinition(AssignmentPolicy Policy, string[] Members, string? UserId = null)
-{
-    /// <summary>The owner of a Specific assignment: UserId, or the only member.</summary>
-    [JsonIgnore]
-    public string? SpecificOwner => UserId ?? (Members is { Length: 1 } ? Members[0] : null);
-}
+/// <param name="Policy">
+/// Pool: Bucket - every member sees the task and one claims it (a single member gets it directly).
+/// Individual: Specific - exactly one member owns it; RoundRobin - the member who has been assigned the fewest tasks overall;
+/// LeastLoaded - the member with the fewest open tasks. The chosen member is the only one who sees the task.
+/// </param>
+/// <param name="Members">User IDs. Each needs the Approver role.</param>
+public sealed record AssignmentDefinition(AssignmentPolicy Policy, string[] Members);
 
-public enum AssignmentPolicy { Bucket, Specific }
+public enum AssignmentPolicy { Bucket, Specific, RoundRobin, LeastLoaded }

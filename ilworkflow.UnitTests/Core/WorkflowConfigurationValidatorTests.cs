@@ -60,10 +60,10 @@ public class WorkflowConfigurationValidatorTests
         Assert.Contains(await ErrorsAsync(TwoStages(), "alice"), e => e.Contains("'bob'") && e.Contains("Approver"));
 
     [Fact]
-    public async Task A_specific_stage_with_several_members_needs_a_user_id()
+    public async Task A_specific_stage_needs_exactly_one_member()
     {
         var setup = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific)] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("needs user_id"));
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("exactly one member"));
     }
 
     [Fact]
@@ -139,5 +139,28 @@ public class WorkflowConfigurationValidatorTests
     public async Task The_start_stage_cannot_be_a_branch()
     {
         Assert.Contains(await ErrorsAsync(ForkSetup() with { StartStage = "Q" }), e => e.Contains("start stage cannot be a parallel branch"));
+    }
+
+    [Theory]
+    [InlineData(AssignmentPolicy.RoundRobin)]
+    [InlineData(AssignmentPolicy.LeastLoaded)]
+    public async Task Automatic_assignment_needs_at_least_two_members(AssignmentPolicy policy)
+    {
+        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End)], policy)] };
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("at least two members"));
+        var two = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], policy)] };
+        Assert.Empty(await ErrorsAsync(two));
+    }
+
+    [Fact]
+    public async Task Denied_members_must_be_distinct_and_non_empty()
+    {
+        StageAction Denying(params string[] denied) => new("APPROVE", null, [new(DestinationKind.End)], false, denied);
+        var bad = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying("bob", "bob")])] };
+        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("denied_members"));
+        var blank = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying(" ")])] };
+        Assert.Contains(await ErrorsAsync(blank), e => e.Contains("denied_members"));
+        var fine = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying("bob")])] };
+        Assert.Empty(await ErrorsAsync(fine));
     }
 }

@@ -81,7 +81,8 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 2. [Workflow-Configuration.http](Workflow-Configuration.http): create, update, validate and publish a configuration.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
-5. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
+5. [Assignment-Policies.http](Assignment-Policies.http): pool, round robin and denied actions.
+6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
 
@@ -138,9 +139,14 @@ Published versions never change; running tickets keep the version they started w
   - `Correction` + `stage_key`: send the ticket back to the requester; after RESUBMIT it continues at `stage_key`.
   - `End`: finish the ticket (the other open parallel tasks are cancelled).
   - Two or more `Stage` entries open those stages **in parallel** (see below).
-- **`assignment.policy`**:
-  - `Bucket`: all members see the task and one claims it. A single member gets it directly.
-  - `Specific`: one owner. Set `user_id` when there is more than one member.
+- **`assignment.policy`**, two groups:
+  - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
+  - **Individual** (the task is assigned automatically and only that member sees it):
+    - `Specific`: exactly one member owns the task.
+    - `RoundRobin`: the member who has been assigned the fewest tasks overall (2+ members).
+    - `LeastLoaded`: the member with the fewest open tasks (2+ members).
+    - Ties go to the first member in the list. Two tickets created at the same instant can pick the same member; fairness is eventual.
+- **`actions[].denied_members`**: user IDs who may not press that button, on every route. A pool member denied every action can see the task but never complete it.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
 - **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.

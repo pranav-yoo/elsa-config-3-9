@@ -11,8 +11,8 @@ public static class SetupFactory
         new(key, null, stages.Select(stage => new Destination(DestinationKind.Stage, stage)).ToArray());
 
     public static StageDefinition Stage(string key, string[] members, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
-        JoinMode? join = null, string? userId = null) =>
-        new(key, key + " review", new AssignmentDefinition(policy, members, userId), actions, join);
+        JoinMode? join = null) =>
+        new(key, key + " review", new AssignmentDefinition(policy, members), actions, join);
 
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
     public static WorkflowSetup TwoStages() => new("Expense", "A",
@@ -27,4 +27,11 @@ public sealed class FakeDirectory(params string[] approvers) : IApproverDirector
 {
     public Task<bool> HasRoleAsync(string id, string role, CancellationToken ct) =>
         Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole ? approvers.Contains(id) : role == WorkflowSetup.SupervisorRole && id == "sam");
+}
+
+/// <summary>Stands in for Elsa's task query: fixed open and all-time counts per user (users not listed have none).</summary>
+public sealed class FakeLoad(Dictionary<string, (int Open, int Ever)>? counts = null) : IAssignmentLoad
+{
+    public Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct) =>
+        Task.FromResult(counts is not null && counts.TryGetValue(userId, out var c) ? (openOnly ? c.Open : c.Ever) : 0);
 }
