@@ -1,3 +1,4 @@
+using FluentValidation;
 using System.Text.Json;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
@@ -33,11 +34,14 @@ public sealed class TicketFormProvider : IUserTaskFormProvider
         // Binding is the setup snapshot saved when the task was created, so rules cannot change for a pending task.
         var setup = ConfigurationJson.Read<WorkflowSetup>(form.Requested.Binding!);
         var key = form.Requested.Key;
-        var stage = key.StartsWith(ReviewPrefix, StringComparison.Ordinal) ? setup.FindStage(key[ReviewPrefix.Length..]) : null;
+        StageDefinition? stage = null;
+        // The form key says what the task is; a missing stage never turns a review task into a correction.
+        if (key.StartsWith(ReviewPrefix, StringComparison.Ordinal) && (stage = setup.FindStage(key[ReviewPrefix.Length..])) is null)
+            return new(false, Errors: [$"Stage '{key[ReviewPrefix.Length..]}' is not in this task's workflow snapshot: the ticket was started on an older version of this application. Start a new ticket."]);
 
         var result = await new TaskDecisionValidator(stage, setup.Attributes).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
-        return result.IsValid
-            ? new(true, data.Clone())
-            : new(false, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
+        // Elsa keeps only a "form-invalid" code, so the messages would never reach the caller: report them as a normal 400.
+        if (!result.IsValid) throw new ValidationException(result.Errors);
+        return new(true, data.Clone());
     }
 }

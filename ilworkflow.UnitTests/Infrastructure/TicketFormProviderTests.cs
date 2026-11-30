@@ -16,9 +16,25 @@ public class TicketFormProviderTests
     }
 
     [Fact]
-    public async Task The_stage_rules_of_the_task_snapshot_are_applied() =>
-        Assert.False((await CompleteAsync("REJECT", new { })).Succeeded);
+    public async Task The_stage_rules_of_the_task_snapshot_are_applied_with_their_messages()
+    {
+        var error = await Assert.ThrowsAsync<FluentValidation.ValidationException>(() => CompleteAsync("REJECT", new { }));
+        Assert.Contains(error.Errors, e => e.ErrorMessage == "REJECT requires a reason.");
+    }
 
     [Fact]
     public async Task A_valid_decision_passes() => Assert.True((await CompleteAsync("REJECT", new { reason = "no" })).Succeeded);
+
+    [Fact]
+    public async Task A_task_whose_snapshot_lacks_its_stage_is_not_treated_as_a_correction()
+    {
+        // A task created before stage "key" was renamed to "stage_key": its snapshot has no stageKey.
+        const string oldSnapshot = """{"startStage":"A","stages":[{"key":"A","title":"A","assignment":{"policy":"Bucket","members":["alice"]},"actions":[{"key":"APPROVE","destinations":[{"kind":"End"}]}]}]}""";
+        var form = new ResolvedUserTaskForm(new UserTaskFormReference(TicketFormProvider.ProviderName, TicketFormProvider.ReviewFormKey("A"), oldSnapshot),
+            "1", new Dictionary<string, object?>());
+        var result = await new TicketFormProvider().ValidateAndNormalizeAsync(form, "APPROVE", JsonSerializer.SerializeToElement(new { }), TestContext.Current.CancellationToken);
+        Assert.False(result.Succeeded);
+        Assert.DoesNotContain(result.Errors!, e => e.Contains("RESUBMIT"));
+        Assert.Contains(result.Errors!, e => e.Contains("older version"));
+    }
 }
