@@ -387,6 +387,10 @@ check("numeric kind is refused", code == 400 and "actions[0].kind" in json.dumps
 check("requester reads the ticket", call("GET", f"/api/tickets/{inst}", tok["requester"])[0] == 200)
 check("an unrelated user cannot read the ticket", call("GET", f"/api/tickets/{inst}", tok["v1"])[0] == 404)
 check("unknown ticket -> 404", call("GET", "/api/tickets/nope", tok["requester"])[0] == 404)
+code, body = call("GET", f"/api/tickets/{inst}/journal?take=500", tok["requester"])
+steps = (body.get("data") or {}).get("items", []) if isinstance(body, dict) else []
+check("journal lists the ticket's steps, oldest first", code == 200 and len(steps) > 1 and steps[0]["timestamp"] <= steps[-1]["timestamp"], body)
+check("an unrelated user cannot read the journal", call("GET", f"/api/tickets/{inst}/journal", tok["v1"])[0] == 404)
 code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": "no-such-workflow"})
 check("unknown workflow -> 404", code == 404, body)
 code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})

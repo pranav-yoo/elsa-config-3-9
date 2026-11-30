@@ -19,3 +19,8 @@ public sealed record TicketResponse(
     JsonElement? Attributes,
     int? AttributeRevision,
     JsonElement? AttributeHistory);
+
+/// <summary>One step Elsa recorded while running the ticket, oldest first (for example a stage task started or completed).</summary>
+public sealed record TicketJournalEntry(DateTimeOffset Timestamp, string? ActivityId, string? ActivityType, string? ActivityName, string? EventName, string? Message);
+
+public sealed record TicketJournal(IReadOnlyList<TicketJournalEntry> Items, long TotalCount);

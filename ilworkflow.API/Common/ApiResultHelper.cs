@@ -14,7 +14,6 @@ public static class ApiResultHelper
 
     public static ObjectResult Ok<T>(T data, params string[] messages) => Create(StatusCodes.Status200OK, data, messages);
     public static ObjectResult Accepted<T>(T data, params string[] messages) => Create(StatusCodes.Status202Accepted, data, messages);
-    public static ObjectResult Conflict<T>(T data, params string[] messages) => Create(StatusCodes.Status409Conflict, data, messages);
 
     /// <summary>
     /// Writes an error from middleware. Under /api/* it is a Result whose data holds a machine-readable code (and field errors);

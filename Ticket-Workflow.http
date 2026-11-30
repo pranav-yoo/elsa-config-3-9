@@ -202,6 +202,12 @@ GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 
+### Read the ticket's journey (every step Elsa recorded, oldest first; skip/take page it)
+# @name journey
+GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}/journal
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+
+
 ### Read stage A task audit
 # @name taskEvents
 GET {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}/events

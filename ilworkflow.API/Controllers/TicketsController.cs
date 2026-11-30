@@ -1,10 +1,13 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Elsa.Common.Entities;
 using Elsa.Common.Models;
 using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
+using Elsa.Workflows.Runtime.Filters;
+using Elsa.Workflows.Runtime.OrderDefinitions;
 using FluentValidation;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
@@ -22,7 +25,7 @@ namespace IlWorkflow.API.Controllers;
 [Route("api/tickets")]
 [Authorize]
 public sealed class TicketsController(IWorkflowDefinitionStore definitions, IWorkflowInstanceStore instances, IWorkflowStarter starter,
-    ApplicationDbContext db, WorkflowAccessService access) : ControllerBase
+    IWorkflowExecutionLogStore journal, ApplicationDbContext db, WorkflowAccessService access) : ControllerBase
 {
     /// <summary>Start a ticket on the published version. The requester is always the caller; it is never read from the body.</summary>
     [HttpPost]
@@ -59,6 +62,18 @@ public sealed class TicketsController(IWorkflowDefinitionStore definitions, IWor
     {
         if (!await access.CanReadInstanceAsync(id, User, ct)) throw new ApiException(404, "Ticket not found.");
         return ApiResultHelper.Ok(await ReadAsync(id, ct));
+    }
+
+    /// <summary>The ticket's journey as Elsa recorded it, oldest first. Same read rule as the ticket itself.</summary>
+    [HttpGet("{id}/journal")]
+    public async Task<IActionResult> Journal(string id, [FromQuery] int skip = 0, [FromQuery] int take = 100, CancellationToken ct = default)
+    {
+        if (!await access.CanReadInstanceAsync(id, User, ct)) throw new ApiException(404, "Ticket not found.");
+        var page = await journal.FindManyAsync(new WorkflowExecutionLogRecordFilter { WorkflowInstanceId = id },
+            PageArgs.FromRange(Math.Max(skip, 0), Math.Clamp(take, 1, 500)),
+            new WorkflowExecutionLogRecordOrder<long>(x => x.Sequence, OrderDirection.Ascending), ct);
+        var items = page.Items.Select(x => new TicketJournalEntry(x.Timestamp, x.ActivityId, x.ActivityType, x.ActivityName, x.EventName, x.Message)).ToList();
+        return ApiResultHelper.Ok(new TicketJournal(items, page.TotalCount));
     }
 
     private async Task<TicketResponse> ReadAsync(string id, CancellationToken ct)

@@ -9,6 +9,7 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 
 ```http
 GET  /api/tickets/{ticketId}          → status, sub_status and the ticket output below (TicketsController)
+GET  /api/tickets/{ticketId}/journal  → every step Elsa recorded (IWorkflowExecutionLogStore), oldest first; skip/take
 GET  /api/tasks/{taskId}/events       → the audit trail of one task
 ```
 

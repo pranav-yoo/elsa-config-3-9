@@ -5,7 +5,7 @@ using Elsa.UserTasks.Models;
 namespace IlWorkflow.Infrastructure.Workflows;
 
 /// <summary>
-/// Elsa calls this provider for EVERY task completion (through /api/tasks or the native /elsa/api/user-tasks),
+/// Elsa calls this provider for EVERY task completion (through /api/tasks, or /elsa/api/user-tasks when ElsaApi:Enabled),
 /// so the business rules in <see cref="TaskDecisionValidator"/> can never be skipped.
 /// </summary>
 public sealed class TicketFormProvider : IUserTaskFormProvider
