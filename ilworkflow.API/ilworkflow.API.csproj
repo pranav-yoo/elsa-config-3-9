@@ -8,7 +8,4 @@
     <ProjectReference Include="../ilworkflow.Contracts/ilworkflow.Contracts.csproj" />
     <ProjectReference Include="../ilworkflow.Infrastructure/ilworkflow.Infrastructure.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Content Update="Samples/**/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>

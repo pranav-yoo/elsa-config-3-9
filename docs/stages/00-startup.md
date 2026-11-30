@@ -13,7 +13,6 @@ Two switches are read from these settings:
 
 | Setting | Effect |
 |---|---|
-| `Identity:UseConfigurationProviders` (Development) | `true`: users and roles come from `Samples/identity.json`. `false` (the default in `appsettings.Development.json`): from the database. |
 | `SwaggerPreview` (Development) | Documentation-only mode: Elsa keeps everything in memory and business requests return 503. |
 
 ## 2. Startup refuses to run with unsafe secrets

@@ -27,15 +27,14 @@ public static class DependencyInjection
     /// the Elsa engine, our own database, the task API, then identity.
     /// </summary>
     /// <param name="swaggerPreview">Documentation-only mode: Elsa keeps everything in memory and PostgreSQL is not used.</param>
-    /// <param name="useConfigurationIdentity">Development: users and roles come from Samples/identity.json instead of the database.</param>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services,
-        IConfiguration configuration, IHostEnvironment environment, bool swaggerPreview, bool useConfigurationIdentity)
+        IConfiguration configuration, IHostEnvironment environment, bool swaggerPreview)
     {
         var connectionString = configuration.GetConnectionString("Elsa")!;
-        services.AddElsaEngine(configuration, environment, connectionString, swaggerPreview, useConfigurationIdentity);
+        services.AddElsaEngine(configuration, environment, connectionString, swaggerPreview);
         services.AddApplicationDatabase(connectionString);
         services.AddTaskServices(swaggerPreview);
-        services.AddIdentityAdapters(configuration, useConfigurationIdentity);
+        services.AddIdentityAdapters(configuration);
 
         services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
         services.AddSingleton<WorkflowDefinitionBuilder>();
@@ -45,22 +44,17 @@ public static class DependencyInjection
 
     /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL unless in preview.</summary>
     private static void AddElsaEngine(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
-        string connectionString, bool swaggerPreview, bool useConfigurationIdentity)
+        string connectionString, bool swaggerPreview)
     {
         services.AddElsa(elsa =>
         {
             elsa.UseIdentity(identity =>
                 {
                     identity.TokenOptions += options => configuration.GetSection("Identity:Tokens").Bind(options);
-                    if (useConfigurationIdentity)
-                    {
-                        identity.UseConfigurationBasedUserProvider(options => configuration.GetSection("Identity").Bind(options));
-                        identity.UseConfigurationBasedRoleProvider(options => configuration.GetSection("Identity").Bind(options));
-                    }
                     // Identity storage holds user accounts, password hashes and roles. User Tasks has its own storage below.
                     if (!swaggerPreview) identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
                     // A local admin account exists in Development only; production callers use uid tokens.
-                    if (!useConfigurationIdentity && environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
+                    if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
                         .WithAdminUserName(configuration["Identity:Admin:UserName"] ?? "admin")
                         .WithAdminRoleName("admin")
                         .WithAdminPassword(configuration["Identity:Admin:Password"]!));
@@ -100,14 +94,8 @@ public static class DependencyInjection
         services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
     }
 
-    private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration, bool useConfigurationIdentity)
+    private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration)
     {
-        if (useConfigurationIdentity)
-            services.Configure<Elsa.Identity.Options.DefaultAdminUserOptions>(options =>
-            {
-                options.AdminUserName = configuration["Identity:Admin:UserName"] ?? "admin";
-                options.AdminPassword = configuration["Identity:Admin:Password"] ?? "";
-            });
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
         services.AddScoped<IApproverDirectory, ApproverDirectory>();

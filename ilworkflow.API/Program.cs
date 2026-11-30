@@ -9,8 +9,6 @@ builder.Configuration.AddJsonFile("appsettings.json", optional: false);
 builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true);
 if (builder.Environment.IsDevelopment()) builder.Configuration.AddUserSecrets<Program>();
 builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
-var useConfigurationIdentity = builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Identity:UseConfigurationProviders", true);
-if (useConfigurationIdentity) builder.Configuration.AddJsonFile("Samples/identity.json", optional: false, reloadOnChange: true);
 var configuration = builder.Configuration;
 var swaggerPreview = builder.Environment.IsDevelopment() && configuration.GetValue<bool>("SwaggerPreview");
 var connectionString = configuration.GetConnectionString("Elsa")!;
@@ -24,7 +22,7 @@ if (!swaggerPreview && builder.Environment.IsDevelopment() && string.IsNullOrWhi
 
 // Each layer registers its own services.
 builder.Services.AddCore();
-builder.Services.AddInfrastructure(configuration, builder.Environment, swaggerPreview, useConfigurationIdentity);
+builder.Services.AddInfrastructure(configuration, builder.Environment, swaggerPreview);
 builder.Services.AddApi();
 
 builder.Logging.AddSimpleConsole(options =>
