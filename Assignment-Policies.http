@@ -1,18 +1,26 @@
-# Who gets a stage's task. Run requests one at a time, top to bottom. Change definitionId to create another demo definition.
+# One small workflow per assignment policy, so each result is easy to see.
+# Run requests one at a time, top to bottom. Definition IDs must be new: change the *DefinitionId values to run again.
 # Members are local Elsa users created in Authentication.http (role Approver). Use their user IDs, not usernames.
 #
 # assignment.policy
-#   Bucket      POOL: all members see the task, one claims it, only the claimer completes it.
-#   Specific    exactly one member owns it.
+#   Bucket        POOL: all members see the task, one claims it, only the claimer completes it.
+#   Specific      exactly one member owns it.
 #   RoundRobin    automatic: members in list order, one after another, then the first again (2+ members).
 #   BestAvailable automatic: the member assigned the fewest tasks overall (2+ members).
 #   LeastLoaded   automatic: the member with the fewest open tasks (2+ members).
 #   With the automatic policies only the chosen member sees the task.
-# actions[].denied_members: user IDs who may not press that button (everywhere: /api/tasks and /elsa/api/user-tasks).
+# actions[].denied_members: user IDs who may not press that button (on /api/tasks and /elsa/api/user-tasks).
 #   A pool member denied every action can see the task but never complete it.
+#
+# "Who got it?" requests list the ticket's tasks as admin; read "assignee.id" in the result. If a list is empty,
+# repeat it after a moment: the first task is created just after the ticket starts.
 @baseUrl = http://localhost:5000
-@definitionId = assignment-policies-v1
 @samplePassword = Password123!
+@roundRobinDefinitionId = policy-round-robin-v1
+@bestAvailableDefinitionId = policy-best-available-v1
+@leastLoadedDefinitionId = policy-least-loaded-v1
+@specificDefinitionId = policy-specific-v1
+@poolDefinitionId = policy-pool-v1
 @aliceId = PASTE_CONFIGURED_ALICE_USER_ID
 @amyId = PASTE_CONFIGURED_AMY_USER_ID
 @bellaId = PASTE_CONFIGURED_BELLA_USER_ID
@@ -27,34 +35,244 @@ Content-Type: application/json
 
 { "username": "admin", "password": "password" }
 
-### 1a. Log in dan (a view-only pool member in stage B)
+### 1a. Log in bob (pool member)
+# @name bobLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-bob", "password": "{{samplePassword}}" }
+
+### 1b. Log in dan (pool member who may only watch)
 # @name danLogin
 POST {{baseUrl}}/elsa/api/identity/login
 Content-Type: application/json
 
 { "username": "configured-dan", "password": "{{samplePassword}}" }
 
-### 2. Create the workflow: A is assigned automatically (round robin), B is a pool
-# @name policyDraft
+
+#####################################################################
+# A. RoundRobin: alice, amy, bella, then alice again, whatever their workload
+#####################################################################
+
+### A1. Create
+# @name rrDraft
 POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "workflow_definition_id": "{{definitionId}}",
+  "workflow_definition_id": "{{roundRobinDefinitionId}}",
   "configuration": {
-    "name": "Assignment policies",
+    "name": "Policy: round robin",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "A - Round robin",
+        "key": "A", "title": "Round robin review",
         "assignment": { "policy": "RoundRobin", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send to the pool", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] }
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
         ]
-      },
+      }
+    ]
+  }
+}
+
+### A2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{rrDraft.response.body.$.data.workflow_definition_id}}/versions/{{rrDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### A3. Ticket 1 (goes to alice)
+# @name rrRun1
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{roundRobinDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "RR-{{$guid}}" }
+
+### A4. Ticket 2 (goes to amy)
+# @name rrRun2
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{roundRobinDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "RR-{{$guid}}" }
+
+### A5. Ticket 3 (goes to bella)
+# @name rrRun3
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{roundRobinDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "RR-{{$guid}}" }
+
+### A6. Who got ticket 1? (alice)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun1.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### A7. Who got ticket 2? (amy)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun2.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### A8. Who got ticket 3? (bella)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun3.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# B. BestAvailable: the member assigned the fewest tasks overall (all workflows, open and finished).
+#    After section A each of alice, amy and bella has one more task; the result depends on their history.
+#####################################################################
+
+### B1. Create
+# @name baDraft
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{bestAvailableDefinitionId}}",
+  "configuration": {
+    "name": "Policy: best available",
+    "start_stage": "A",
+    "stages": [
       {
-        "key": "B", "title": "B - Pool (dan can only watch)",
+        "key": "A", "title": "Best available review",
+        "assignment": { "policy": "BestAvailable", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
+        "actions": [
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### B2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{baDraft.response.body.$.data.workflow_definition_id}}/versions/{{baDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### B3. Ticket
+# @name baRun
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{bestAvailableDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "BA-{{$guid}}" }
+
+### B4. Who got it? (the member with the fewest tasks ever; ties go to the first in the list)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{baRun.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# C. LeastLoaded: the member with the fewest OPEN tasks right now (finished work does not count).
+#####################################################################
+
+### C1. Create
+# @name llDraft
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{leastLoadedDefinitionId}}",
+  "configuration": {
+    "name": "Policy: least loaded",
+    "start_stage": "A",
+    "stages": [
+      {
+        "key": "A", "title": "Least loaded review",
+        "assignment": { "policy": "LeastLoaded", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
+        "actions": [
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### C2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{llDraft.response.body.$.data.workflow_definition_id}}/versions/{{llDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### C3. Ticket
+# @name llRun
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{leastLoadedDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "LL-{{$guid}}" }
+
+### C4. Who got it? (the member with the fewest open tasks; ties go to the first in the list)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{llRun.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# D. Specific: exactly one member owns every task.
+#####################################################################
+
+### D1. Create
+# @name specificDraft
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{specificDefinitionId}}",
+  "configuration": {
+    "name": "Policy: specific",
+    "start_stage": "A",
+    "stages": [
+      {
+        "key": "A", "title": "Clara's review",
+        "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
+        "actions": [
+          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
+          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### D2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{specificDraft.response.body.$.data.workflow_definition_id}}/versions/{{specificDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### D3. Ticket
+# @name specificRun
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{specificDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "SP-{{$guid}}" }
+
+### D4. Who got it? (clara)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{specificRun.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# E. Bucket (pool) with denied_members: bob, clara and dan all see the task; dan may press no button.
+#####################################################################
+
+### E1. Create
+# @name poolDraft
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{poolDefinitionId}}",
+  "configuration": {
+    "name": "Policy: pool",
+    "start_stage": "A",
+    "stages": [
+      {
+        "key": "A", "title": "Pool review",
         "assignment": { "policy": "Bucket", "members": ["{{bobId}}", "{{claraId}}", "{{danId}}"] },
         "actions": [
           { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ], "denied_members": ["{{danId}}"] },
@@ -65,22 +283,69 @@ Content-Type: application/json
   }
 }
 
-### 3. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{policyDraft.response.body.$.data.workflow_definition_id}}/versions/{{policyDraft.response.body.$.data.workflow_version}}/publish
+### E2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{poolDraft.response.body.$.data.workflow_definition_id}}/versions/{{poolDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
-### 4. Start a ticket (run it several times: stage A rotates between alice, amy and bella)
-# @name run
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+### E3. Ticket 1 (bob will approve it)
+# @name poolRun1
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{poolDefinitionId}}/execute
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "POLICY-{{$guid}}" }
+{ "correlationId": "POOL-{{$guid}}" }
 
-### 5. Who got A? Look at "assignee" in the result. The first task is created a moment after the ticket starts, so repeat this request if the list is empty.
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{run.response.body.$.workflowState.id}}
+### E4. Bob sees it in his available list (no owner yet)
+# @name bobAvailable
+GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{poolRun1.response.body.$.workflowState.id}}
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+### E5. Bob claims it (now only bob can complete it)
+# @name bobClaim
+POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{bobAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### E6. Bob approves (202 Accepted)
+POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "action_key": "APPROVE", "data": {}, "expected_revision": {{bobClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+
+### E7. Ticket 2 (dan tries to act on it)
+# @name poolRun2
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{poolDefinitionId}}/execute
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
 
-### 6. After A is sent, dan sees B in his available list but any APPROVE or REJECT by dan returns 403
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{run.response.body.$.workflowState.id}}
+{ "correlationId": "POOL-{{$guid}}" }
+
+### E8. Dan sees it too
+# @name danAvailable
+GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{poolRun2.response.body.$.workflowState.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+
+### E9. Dan claims it (claiming is allowed; the deny list is about buttons)
+# @name danClaim
+POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{danAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### E10. EXPECTED 403: dan presses APPROVE ("You are not allowed to use this action.")
+POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "action_key": "APPROVE", "data": {}, "expected_revision": {{danClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+
+### E11. Dan releases it back to the pool so bob or clara can take it
+POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/release
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{danClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
