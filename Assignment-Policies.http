@@ -12,7 +12,7 @@
 # actions[].rules: the first rule matching the ticket attributes decides where the ticket goes instead of the action's own route.
 # Conditions: { "attribute", "operator", "value", "or_group" }. Without or_group (or 0) all must match; conditions sharing
 #   an or_group of 1 or more match when any one does. operator: Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan,
-#   LessThanOrEqual. Enum fields take names; a wrong name returns 400 listing the allowed names.
+#   LessThanOrEqual. Enum fields take names (numbers are refused); a wrong value returns 400 naming the field.
 #
 # "Who got it?" requests list the ticket's tasks as admin; read "assignee.id" in the result. If a list is empty,
 # repeat it after a moment: the first task is created just after the ticket starts.
@@ -350,10 +350,10 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
 #####################################################################
-# F. EXPECTED 400: a wrong enum name lists the allowed names.
+# F. EXPECTED 400: a wrong enum name is refused, naming the field.
 #####################################################################
 
-### F1. "policy": "Pool" -> "assignment.policy must be one of: Bucket, Specific, RoundRobin, BestAvailable."
+### F1. "policy": "Pool" -> 400 with the error under "$.configuration.stages[0].assignment.policy"
 POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json

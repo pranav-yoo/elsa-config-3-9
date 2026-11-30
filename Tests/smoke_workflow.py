@@ -376,11 +376,11 @@ code, body = start(rt, {"amount": 50}); inst = body["workflowState"]["id"]
 complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
 check("no matching action rule takes the action's own route", finished(inst).get("lastDecision") == "APPROVE")
 
-# Enums take names; a wrong one is reported with the allowed names.
+# Enums take names only; a wrong name or a number is refused with the path of the field.
 code, body = save(f"smoke-enum-{run}", {"start_stage": "A", "stages": [stage("A", "Pool", ["d1"], [action("APPROVE", "End")])]}, expect=400)
-check("unknown policy lists the allowed names", "Bucket, Specific, RoundRobin, BestAvailable" in json.dumps(body), body)
+check("unknown policy name is refused", code == 400 and "assignment.policy" in json.dumps(body), body)
 code, body = save(f"smoke-enum2-{run}", {"start_stage": "A", "stages": [stage("A", "Bucket", ["d1"], [{"action_key": "APPROVE", "kind": 2}])]}, expect=400)
-check("numeric kind is refused with the allowed names", "Stage, Correction, End" in json.dumps(body), body)
+check("numeric kind is refused", code == 400 and "actions[0].kind" in json.dumps(body), body)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using IlWorkflow.API.Json;
+using System.Text.Json.Serialization;
 
 namespace IlWorkflow.API.Extensions;
 
@@ -14,8 +14,8 @@ public static class ApiServiceCollectionExtensions
             options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
         }).AddJsonOptions(options =>
         {
-            // Enum names only; an unknown name is reported by FluentValidation with the allowed names.
-            options.JsonSerializerOptions.Converters.Add(new EnumNameConverterFactory());
+            // Enums travel as names ("RoundRobin"); numbers are refused.
+            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
             // /api/* request and response properties are snake_case (start_stage, stage_key, ...).
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
         });

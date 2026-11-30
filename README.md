@@ -162,8 +162,8 @@ Published versions never change; running tickets keep the version they started w
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
 - **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.
-- **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers. A wrong value returns 400 listing the allowed names,
-  for example `assignment.policy must be one of: Bucket, Specific, RoundRobin, BestAvailable.`
+- **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
+  returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 
 ### Parallel stages
 
