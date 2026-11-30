@@ -42,6 +42,6 @@ public class TicketFormProviderTests
         var context = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "bob")], "test")) };
         var form = new ResolvedUserTaskForm(new UserTaskFormReference(TicketFormProvider.ProviderName, TicketFormProvider.ReviewFormKey("A"),
             ConfigurationJson.Write(setup)), "1", new Dictionary<string, object?>());
-        await Assert.ThrowsAsync<ApiException>(() => new TicketFormProvider(new HttpContextAccessor { HttpContext = context }).ValidateAndNormalizeAsync(form, "APPROVE", NoData));
+        await Assert.ThrowsAsync<ApiException>(() => new TicketFormProvider(new HttpContextAccessor { HttpContext = context }).ValidateAndNormalizeAsync(form, "APPROVE", NoData, TestContext.Current.CancellationToken));
     }
 }
