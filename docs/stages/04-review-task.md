@@ -67,5 +67,5 @@ Elsa resumes the workflow through `SiblingTaskFinalizer` (which wraps Elsa's res
 
 1. Finds the pressed action, using the **configured** key whatever casing the client sent.
 2. Sets workflow output `lastDecision` to that key.
-3. Completes with an **outcome named after the key**, for example `APPROVE`.
+3. Completes with an **outcome named after the key**, for example `APPROVE`, or `APPROVE:rule1` when one of the action's rules matches the ticket attributes (`RuleEvaluator.ChooseRoute`).
 4. The flowchart follows the connection whose port has that name (built in stage 1) to the next stage, a correction, a fork or `end`.

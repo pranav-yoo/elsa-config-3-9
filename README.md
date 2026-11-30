@@ -81,7 +81,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 2. [Workflow-Configuration.http](Workflow-Configuration.http): create, update, validate and publish a configuration.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
-5. [Assignment-Policies.http](Assignment-Policies.http): pool, round robin and denied actions.
+5. [Assignment-Policies.http](Assignment-Policies.http): every assignment policy, assignment rules and action rules.
 6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
@@ -98,27 +98,26 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 {
   "workflow_definition_id": "expense-claim",
   "configuration": {
-    "name": "Expense claim",
     "start_stage": "A",
     "supervisors": ["<userId>"],
     "stages": [
       {
-        "key": "A",
-        "title": "Initial review",
+        "stage_key": "A",
+        "stage_title": "Initial review",
         "assignment": { "policy": "Bucket", "members": ["<userId>", "<userId>"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "A" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["B"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
         ]
       },
       {
-        "key": "B",
-        "title": "Final approval",
+        "stage_key": "B",
+        "stage_title": "Final approval",
         "assignment": { "policy": "Specific", "members": ["<userId>"] },
         "actions": [
-          { "key": "APPROVE", "destinations": [ { "kind": "End" } ] },
-          { "key": "REFER_UW", "label": "Refer to UW", "destinations": [ { "kind": "Stage", "stage_key": "A" } ], "require_reason": true },
-          { "key": "REJECT", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "kind": "End" },
+          { "action_key": "REFER_UW", "action_label": "Refer to UW", "kind": "Stage", "stage_keys": ["A"], "require_reason": true },
+          { "action_key": "REJECT", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -132,18 +131,27 @@ Published versions never change; running tickets keep the version they started w
 
 ### Fields
 
-- **`actions`**: the buttons of a stage. `key` is UPPER_CASE (`RESUBMIT` is reserved), `label` defaults to the key,
+- **Stages**: `stage_key` (letters, digits, `_`), `stage_title` (the task title) and an optional `stage_description`
+  (the task summary).
+- **`actions`**: the buttons of a stage. `action_key` is UPPER_CASE (`RESUBMIT` is reserved), `action_label` defaults to the key,
   `require_reason: true` makes `data.reason` mandatory.
-- **`destinations`**: where the ticket goes when the button is pressed. Each entry has a `kind`:
-  - `Stage` + `stage_key`: open that stage.
-  - `Correction` + `stage_key`: send the ticket back to the requester; after RESUBMIT it continues at `stage_key`.
-  - `End`: finish the ticket (the other open parallel tasks are cancelled).
-  - Two or more `Stage` entries open those stages **in parallel** (see below).
+- **`kind` + `stage_keys`** on an action: where the ticket goes when the button is pressed.
+  - `Stage` + one stage key: open that stage. Two or more stage keys open those stages **in parallel** (see below).
+  - `Correction` + one stage key: send the ticket back to the requester; after RESUBMIT it continues at that stage.
+  - `End`, no stage keys: finish the ticket (the other open parallel tasks are cancelled).
+- **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
+  rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
+- **Conditions**: `{ "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000, "or_group": 1 }`. Conditions without an
+  `or_group` (or 0) must all match; conditions sharing an `or_group` of 1 or more match when any one of them does.
+  Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. Numbers compare as numbers,
+  strings in order (ISO dates work), booleans only with Equals/NotEquals. A missing attribute or another type never matches.
 - **`assignment.policy`**, two groups:
   - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
   - **Individual** (the task is assigned automatically to one member; while assigned only they see it. If they release it,
     every eligible member of the stage sees it as available and any of them can claim it, as in a pool):
-    - `Specific`: exactly one member owns the task.
+    - `Specific`: exactly one member owns the task. With `assignment.rules` (`[{ "conditions": [...], "assign_to": "<user id>" }]`)
+      the first matching rule assigns the task to its `assign_to`; when none matches, the members share it as a pool (Bucket),
+      so `members` may then list several users. Rules are only allowed with `Specific`.
     - `RoundRobin`: members in list order, one after another, then from the start again, whatever their workload (2+ members).
       The turn is the number of review tasks Elsa has already created for that workflow and stage (no storage of our own),
       so every task, including a ticket coming back after a correction, takes the next turn. Two tickets reaching the stage
@@ -151,14 +159,15 @@ Published versions never change; running tickets keep the version they started w
       skipped and the next member takes that turn.
     - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; finished work does not count (2+ members).
       Ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
-- **`actions[].denied_members`**: user IDs who may not press that button, on every route. A pool member denied every action can see the task but never complete it.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
 - **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.
+- **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers. A wrong value returns 400 listing the allowed names,
+  for example `assignment.policy must be one of: Bucket, Specific, RoundRobin, BestAvailable.`
 
 ### Parallel stages
 
-A button with several destinations is a fork: `{ "key": "SEND", "destinations": [ {"kind":"Stage","stage_key":"L"}, {"kind":"Stage","stage_key":"F"} ] }`.
+A route with several stage keys is a fork: `{ "action_key": "SEND", "kind": "Stage", "stage_keys": ["L", "F"] }`.
 The target stages (branches) open together. Each branch is a single stage whose buttons go either to the one shared join stage
 or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
 Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.

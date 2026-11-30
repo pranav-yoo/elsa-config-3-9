@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation;
 
@@ -10,6 +11,7 @@ namespace IlWorkflow.Core.WorkflowConfigurations.Validators;
 public sealed partial class WorkflowConfigurationValidator : AbstractValidator<WorkflowSetup>
 {
     public const string ApproverRole = "Approver";
+    private const int MaxRuleConditions = 20;
 
     private readonly IApproverDirectory _users;
 
@@ -17,14 +19,13 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
     {
         _users = users;
 
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Stages).NotEmpty().WithMessage("At least one stage is required.");
         RuleForEach(x => x.Stages).NotNull().WithMessage("Stages cannot be null.");
 
         // The rules below compare stages with each other, so they only run on a basic valid list.
         When(HasUsableStages, () =>
         {
-            RuleFor(x => x).Custom(CheckStageKeys);
+            RuleFor(x => x).Custom(CheckStages);
             RuleFor(x => x).Custom(CheckActions);
             RuleFor(x => x).Custom(CheckForks);
             RuleFor(x => x).CustomAsync(CheckAssignmentsAsync);
@@ -32,20 +33,27 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
         });
     }
 
+    /// <summary>"policy must be one of: Bucket, Specific, ..." for a missing or unknown enum value.</summary>
+    public static string MustBeOneOf<T>(string field) where T : struct, Enum => $"{field} must be one of: {string.Join(", ", Enum.GetNames<T>())}.";
+
     private static bool HasUsableStages(WorkflowSetup setup) =>
         setup.Stages is { Length: > 0 } && setup.Stages.All(stage => stage is not null);
 
-    private static void CheckStageKeys(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
+    private static void CheckStages(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
         foreach (var stage in setup.Stages)
         {
-            if (stage.Key is null || !StageKeyPattern().IsMatch(stage.Key))
-                context.AddFailure($"Stage key '{stage.Key}' must start with a letter and use letters, digits or '_' (max 64).");
-            if (string.IsNullOrWhiteSpace(stage.Title))
-                context.AddFailure($"Stage '{stage.Key}' needs a title.");
+            if (stage.StageKey is null || !StageKeyPattern().IsMatch(stage.StageKey))
+                context.AddFailure($"Stage key '{stage.StageKey}' must start with a letter and use letters, digits or '_' (max 64).");
+            if (string.IsNullOrWhiteSpace(stage.StageTitle) || stage.StageTitle.Length > 200)
+                context.AddFailure($"Stage '{stage.StageKey}' needs a stage_title (max 200 characters).");
+            if (stage.StageDescription is { Length: > 2000 })
+                context.AddFailure($"stage_description of '{stage.StageKey}' can have at most 2000 characters.");
+            if (stage.Join is { } join && !Enum.IsDefined(join))
+                context.AddFailure($"Stage '{stage.StageKey}': {MustBeOneOf<JoinMode>("join")}");
         }
 
-        var duplicates = setup.Stages.GroupBy(stage => stage.Key).Where(group => group.Count() > 1).Select(group => group.Key);
+        var duplicates = setup.Stages.GroupBy(stage => stage.StageKey).Where(group => group.Count() > 1).Select(group => group.Key);
         foreach (var key in duplicates)
             context.AddFailure($"Stage key '{key}' is used more than once.");
 
@@ -59,52 +67,101 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
         {
             if (stage.Actions is not { Length: > 0 } || stage.Actions.Any(action => action is null))
             {
-                context.AddFailure($"Stage '{stage.Key}' needs at least one action in \"actions\".");
+                context.AddFailure($"Stage '{stage.StageKey}' needs at least one action in \"actions\".");
                 continue;
             }
 
-            if (stage.Actions.DistinctBy(action => action.Key, StringComparer.OrdinalIgnoreCase).Count() != stage.Actions.Length)
-                context.AddFailure($"Stage '{stage.Key}' has duplicate action keys.");
+            if (stage.Actions.DistinctBy(action => action.ActionKey, StringComparer.OrdinalIgnoreCase).Count() != stage.Actions.Length)
+                context.AddFailure($"Stage '{stage.StageKey}' has duplicate action keys.");
 
             foreach (var action in stage.Actions)
             {
-                if (action.Key is null || !ActionKeyPattern().IsMatch(action.Key))
-                    context.AddFailure($"Action key '{action.Key}' in '{stage.Key}' must be UPPER_CASE letters, digits or '_' (max 40).");
-                else if (action.Key == TaskActionKeys.Resubmit)
+                var where = $"Action '{action.ActionKey}' in '{stage.StageKey}'";
+                if (action.ActionKey is null || !ActionKeyPattern().IsMatch(action.ActionKey))
+                    context.AddFailure($"Action key '{action.ActionKey}' in '{stage.StageKey}' must be UPPER_CASE letters, digits or '_' (max 40).");
+                else if (action.ActionKey == TaskActionKeys.Resubmit)
                     context.AddFailure($"'{TaskActionKeys.Resubmit}' is reserved for correction tasks.");
 
-                if (action.DeniedMembers is { } denied && (denied.Any(string.IsNullOrWhiteSpace) || denied.Distinct().Count() != denied.Length))
-                    context.AddFailure($"denied_members of action '{action.Key}' in '{stage.Key}' must be distinct, non-empty user IDs.");
-
-                if (action.Destinations is not { Length: > 0 } || action.Destinations.Any(destination => !IsValidDestination(setup, destination)))
-                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' needs at least one valid destination.");
-                else if (action.Destinations.Distinct().Count() != action.Destinations.Length)
-                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' lists a destination twice.");
-                else if (action.IsFork && action.Destinations.Any(destination => destination.Kind != DestinationKind.Stage))
-                    context.AddFailure($"Action '{action.Key}' in '{stage.Key}' opens stages in parallel, so every destination must be a Stage.");
+                CheckRoute(setup, action, where, context);
+                if (action.Rules is null) continue;
+                if (action.Rules.Any(rule => rule is null))
+                {
+                    context.AddFailure($"{where} has an empty rule.");
+                    continue;
+                }
+                for (var i = 0; i < action.Rules.Length; i++)
+                {
+                    CheckConditions(action.Rules[i].Conditions, $"{where}, rule {i + 1}", context);
+                    CheckRoute(setup, action.Rules[i], $"{where}, rule {i + 1}", context);
+                }
             }
         }
     }
 
-    /// <summary>Stage and Correction need an existing stage; End needs none.</summary>
-    private static bool IsValidDestination(WorkflowSetup setup, Destination? destination)
+    /// <summary>Stage needs one or more existing stages, Correction exactly one, End none.</summary>
+    private static void CheckRoute(WorkflowSetup setup, IRoute route, string where, ValidationContext<WorkflowSetup> context)
     {
-        if (destination is null || !Enum.IsDefined(destination.Kind)) return false;
-        return destination.Kind == DestinationKind.End
-            ? string.IsNullOrEmpty(destination.StageKey)
-            : destination.StageKey is not null && setup.FindStage(destination.StageKey) is not null;
+        if (!Enum.IsDefined(route.Kind))
+        {
+            context.AddFailure($"{where}: {MustBeOneOf<DestinationKind>("kind")}");
+            return;
+        }
+
+        var keys = route.StageKeys ?? [];
+        if (route.Kind == DestinationKind.End)
+        {
+            if (keys.Length > 0) context.AddFailure($"{where}: kind End takes no stage_keys.");
+            return;
+        }
+
+        if (keys.Length == 0 || (route.Kind == DestinationKind.Correction && keys.Length != 1))
+            context.AddFailure($"{where}: kind {route.Kind} needs {(route.Kind == DestinationKind.Correction ? "exactly one stage key" : "one or more stage keys")} in stage_keys.");
+        else if (keys.Any(key => key is null || setup.FindStage(key) is null))
+            context.AddFailure($"{where}: stage_keys must name existing stages.");
+        else if (keys.Distinct().Count() != keys.Length)
+            context.AddFailure($"{where} lists a stage twice.");
+    }
+
+    private static bool IsValidRoute(WorkflowSetup setup, IRoute route) => Enum.IsDefined(route.Kind) && (route.Kind == DestinationKind.End
+        ? route.StageKeys is not { Length: > 0 }
+        : route.StageKeys is { Length: > 0 } keys && (route.Kind == DestinationKind.Stage || keys.Length == 1)
+          && keys.All(key => key is not null && setup.FindStage(key) is not null) && keys.Distinct().Count() == keys.Length);
+
+    private static void CheckConditions(Condition[]? conditions, string where, ValidationContext<WorkflowSetup> context)
+    {
+        if (conditions is not { Length: > 0 } || conditions.Any(condition => condition is null))
+        {
+            context.AddFailure($"{where} needs at least one condition in \"conditions\".");
+            return;
+        }
+        if (conditions.Length > MaxRuleConditions)
+            context.AddFailure($"{where} can have at most {MaxRuleConditions} conditions.");
+
+        foreach (var condition in conditions)
+        {
+            if (string.IsNullOrWhiteSpace(condition.Attribute))
+                context.AddFailure($"{where}: every condition needs an attribute.");
+            if (!Enum.IsDefined(condition.Operator))
+                context.AddFailure($"{where}: {MustBeOneOf<ConditionOperator>("operator")}");
+            if (condition.Value.ValueKind is not (JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False))
+                context.AddFailure($"{where}: the value of '{condition.Attribute}' must be a string, number or boolean.");
+            else if (condition.Operator is not (ConditionOperator.Equals or ConditionOperator.NotEquals)
+                     && condition.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                context.AddFailure($"{where}: {condition.Operator} needs a number or string value, not a boolean.");
+            if (condition.OrGroup < 0)
+                context.AddFailure($"{where}: or_group must be 0 (none) or a positive number.");
+        }
     }
 
     /// <summary>
-    /// An action with two or more destinations is a fork. Its target stages (branches) are single stages that lead to one
+    /// A route with two or more stage keys is a fork. Its target stages (branches) are single stages that lead to one
     /// common join stage (or End); the join stage says whether to wait for All branches or Any one. Branches and the join
     /// can only be reached through their fork. Example: A --SEND--> (Q, R) --APPROVE--> J (join: All).
     /// </summary>
     private static void CheckForks(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
-        // Forks whose destinations are all valid stages; the other rules already report broken destinations.
-        var forks = setup.Stages.SelectMany(stage => ActionsOf(stage).Select(action => (Stage: stage, Action: action)))
-            .Where(x => x.Action.IsFork && x.Action.Destinations.All(destination => IsValidDestination(setup, destination) && IsStage(destination))).ToList();
+        // Fork routes (an action's own route or a rule's) whose stages are all valid; other rules report broken routes.
+        var forks = RoutesOf(setup).Where(x => x.Route.IsFork() && IsValidRoute(setup, x.Route)).ToList();
 
         var (branches, joins) = CheckForkShapes(setup, forks, context);
         CheckJoinSettings(setup, joins, context);
@@ -119,19 +176,19 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
     /// Returns every branch (branch key -> fork stage key) and every join stage.
     /// </summary>
     private static (Dictionary<string, string> Branches, HashSet<string> Joins) CheckForkShapes(
-        WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action)> forks, ValidationContext<WorkflowSetup> context)
+        WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action, IRoute Route)> forks, ValidationContext<WorkflowSetup> context)
     {
         var branches = new Dictionary<string, string>();
         var joins = new HashSet<string>();
-        foreach (var (stage, action) in forks)
+        foreach (var (stage, action, route) in forks)
         {
-            var join = SharedJoin(setup, action, out var error);
-            foreach (var target in action.Destinations)
-                if (!branches.TryAdd(target.StageKey!, stage.Key))
-                    context.AddFailure($"Stage '{target.StageKey}' is a branch of more than one fork.");
+            var join = SharedJoin(setup, route, out var error);
+            foreach (var target in route.StageKeys!)
+                if (!branches.TryAdd(target, stage.StageKey))
+                    context.AddFailure($"Stage '{target}' is a branch of more than one fork.");
 
             if (error is not null)
-                context.AddFailure($"Fork '{action.Key}' in '{stage.Key}': {error}");
+                context.AddFailure($"Fork '{action.ActionKey}' in '{stage.StageKey}': {error}");
             else if (join is not null)
             {
                 joins.Add(join);
@@ -145,56 +202,46 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
     /// <summary>"join" only makes sense on a stage that a fork's branches lead to.</summary>
     private static void CheckJoinSettings(WorkflowSetup setup, HashSet<string> joins, ValidationContext<WorkflowSetup> context)
     {
-        foreach (var stage in setup.Stages.Where(stage => stage.Join is not null && !joins.Contains(stage.Key)))
-            context.AddFailure($"Stage '{stage.Key}' sets \"join\" but no fork leads to it.");
+        foreach (var stage in setup.Stages.Where(stage => stage.Join is not null && !joins.Contains(stage.StageKey)))
+            context.AddFailure($"Stage '{stage.StageKey}' sets \"join\" but no fork leads to it.");
     }
 
     /// <summary>
-    /// A branch may only be entered by its own fork, and a join only from one of the branches. Any other action that
+    /// A branch may only be entered by its own fork, and a join only from one of the branches. Any other route that
     /// points at a branch or join is an error (it would open that stage outside the parallel group).
     /// </summary>
-    private static void CheckOnlyReachableThroughFork(WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action)> forks,
+    private static void CheckOnlyReachableThroughFork(WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action, IRoute Route)> forks,
         Dictionary<string, string> branches, HashSet<string> joins, ValidationContext<WorkflowSetup> context)
     {
-        foreach (var stage in setup.Stages)
-            foreach (var action in ActionsOf(stage))
-                foreach (var destination in DestinationsOf(action).Where(destination => destination?.StageKey is not null))
-                {
-                    var target = destination.StageKey!;
-                    if (!branches.ContainsKey(target) && !joins.Contains(target)) continue;
+        foreach (var (stage, _, route) in RoutesOf(setup))
+            foreach (var target in (route.StageKeys ?? []).Where(key => key is not null))
+            {
+                if (!branches.ContainsKey(target) && !joins.Contains(target)) continue;
 
-                    var forkOpensItsBranch = forks.Any(fork => fork.Action == action) && branches.GetValueOrDefault(target) == stage.Key;
-                    var branchMovesToJoin = branches.ContainsKey(stage.Key) && joins.Contains(target) && destination.Kind == DestinationKind.Stage;
-                    if (!forkOpensItsBranch && !branchMovesToJoin)
-                        context.AddFailure($"Stage '{target}' can only be reached through its parallel fork (see '{stage.Key}').");
-                }
+                var forkOpensItsBranch = forks.Any(fork => ReferenceEquals(fork.Route, route)) && branches.GetValueOrDefault(target) == stage.StageKey;
+                var branchMovesToJoin = branches.ContainsKey(stage.StageKey) && joins.Contains(target) && route.Kind == DestinationKind.Stage;
+                if (!forkOpensItsBranch && !branchMovesToJoin)
+                    context.AddFailure($"Stage '{target}' can only be reached through its parallel fork (see '{stage.StageKey}').");
+            }
     }
 
-    private static bool IsStage(Destination destination) => destination.Kind == DestinationKind.Stage;
-
-    // Other rules already report missing actions or destinations; these keep the fork rules from failing on them.
-    private static IEnumerable<StageAction> ActionsOf(StageDefinition stage) => (stage.Actions ?? []).Where(action => action is not null);
-    private static IEnumerable<Destination> DestinationsOf(StageAction action) => (action.Destinations ?? []).Where(destination => destination is not null);
-
     /// <summary>The one stage every branch of a fork leads to. Returns null and sets <paramref name="error"/> when there is none.</summary>
-    private static string? SharedJoin(WorkflowSetup setup, StageAction fork, out string? error)
+    private static string? SharedJoin(WorkflowSetup setup, IRoute fork, out string? error)
     {
         error = null;
         var joins = new HashSet<string>();
-        foreach (var branch in fork.Destinations.Select(destination => setup.FindStage(destination.StageKey!)!))
+        foreach (var branch in fork.StageKeys!.Select(key => setup.FindStage(key)!))
         {
-            var toStages = ActionsOf(branch).SelectMany(DestinationsOf).ToList();
-            var leavesOnlyToStageOrEnd = !ActionsOf(branch).Any(action => DestinationsOf(action).Count() > 1)
-                && toStages.All(destination => destination.Kind != DestinationKind.Correction && IsValidDestination(setup, destination));
-            if (!leavesOnlyToStageOrEnd)
+            var routes = ActionsOf(branch).SelectMany(action => action.Routes.Select(x => x.Route)).ToList();
+            if (routes.Any(route => route.IsFork() || route.Kind == DestinationKind.Correction || !IsValidRoute(setup, route)))
             {
-                error = $"branch '{branch.Key}' can only go to the join stage or End.";
+                error = $"branch '{branch.StageKey}' can only go to the join stage or End.";
                 return null;
             }
-            var targets = toStages.Where(IsStage).Select(destination => destination.StageKey!).Distinct().ToList();
+            var targets = routes.Where(route => route.Kind == DestinationKind.Stage).Select(route => route.Target()!).Distinct().ToList();
             if (targets.Count != 1)
             {
-                error = $"branch '{branch.Key}' must lead to exactly one join stage.";
+                error = $"branch '{branch.StageKey}' must lead to exactly one join stage.";
                 return null;
             }
             joins.Add(targets[0]);
@@ -205,28 +252,57 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
         return null;
     }
 
+    // Other rules already report missing actions or rules; these keep the fork rules from failing on them.
+    private static IEnumerable<StageAction> ActionsOf(StageDefinition stage) => (stage.Actions ?? []).Where(action => action is not null);
+
+    private static IEnumerable<(StageDefinition Stage, StageAction Action, IRoute Route)> RoutesOf(WorkflowSetup setup) =>
+        from stage in setup.Stages
+        from action in ActionsOf(stage)
+        from route in new IRoute[] { action }.Concat((action.Rules ?? []).Where(rule => rule is not null))
+        select (stage, action, route);
+
     private async Task CheckAssignmentsAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
         foreach (var stage in setup.Stages)
         {
             var assignment = stage.Assignment;
-            if (assignment?.Members is null || !Enum.IsDefined(assignment.Policy))
+            if (assignment is null || !Enum.IsDefined(assignment.Policy))
             {
-                context.AddFailure($"Stage '{stage.Key}' needs an assignment policy and a members array.");
+                context.AddFailure($"Stage '{stage.StageKey}': {MustBeOneOf<AssignmentPolicy>("assignment.policy")}");
+                continue;
+            }
+            if (assignment.Members is null)
+            {
+                context.AddFailure($"Stage '{stage.StageKey}' needs an assignment members array.");
                 continue;
             }
 
             if (assignment.Members.Distinct().Count() != assignment.Members.Length)
-                context.AddFailure($"Stage '{stage.Key}' lists a member more than once.");
+                context.AddFailure($"Stage '{stage.StageKey}' lists a member more than once.");
 
             foreach (var member in assignment.Members)
                 if (string.IsNullOrWhiteSpace(member) || !await _users.HasRoleAsync(member, ApproverRole, ct))
-                    context.AddFailure($"Member '{member}' of '{stage.Key}' is unknown or lacks the {ApproverRole} role.");
+                    context.AddFailure($"Member '{member}' of '{stage.StageKey}' is unknown or lacks the {ApproverRole} role.");
 
-            if (assignment.Policy == AssignmentPolicy.Specific && assignment.Members.Length != 1)
-                context.AddFailure($"Specific assignment in '{stage.Key}' needs exactly one member.");
+            var hasRules = assignment.Rules is { Length: > 0 };
+            if (hasRules && assignment.Policy != AssignmentPolicy.Specific)
+                context.AddFailure($"Assignment rules in '{stage.StageKey}' need policy Specific.");
+            if (assignment.Policy == AssignmentPolicy.Specific && !hasRules && assignment.Members.Length != 1)
+                context.AddFailure($"Specific assignment in '{stage.StageKey}' needs exactly one member (or rules, with the members as the fallback pool).");
+            if (assignment.Policy == AssignmentPolicy.Specific && hasRules && assignment.Members.Length == 0)
+                context.AddFailure($"Specific assignment with rules in '{stage.StageKey}' needs at least one member for when no rule matches.");
             if (assignment.Policy is AssignmentPolicy.RoundRobin or AssignmentPolicy.BestAvailable && assignment.Members.Length < 2)
-                context.AddFailure($"{assignment.Policy} assignment in '{stage.Key}' needs at least two members.");
+                context.AddFailure($"{assignment.Policy} assignment in '{stage.StageKey}' needs at least two members.");
+
+            for (var i = 0; i < (assignment.Rules?.Length ?? 0); i++)
+            {
+                var rule = assignment.Rules![i];
+                var where = $"Assignment rule {i + 1} in '{stage.StageKey}'";
+                if (rule is null) { context.AddFailure($"{where} is empty."); continue; }
+                CheckConditions(rule.Conditions, where, context);
+                if (string.IsNullOrWhiteSpace(rule.AssignTo) || !await _users.HasRoleAsync(rule.AssignTo, ApproverRole, ct))
+                    context.AddFailure($"{where}: assign_to '{rule.AssignTo}' is unknown or lacks the {ApproverRole} role.");
+            }
         }
     }
 

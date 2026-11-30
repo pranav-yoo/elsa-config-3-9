@@ -1,21 +1,29 @@
+using System.Text.Json;
+
 namespace IlWorkflow.UnitTests;
 
 /// <summary>Small helpers that build workflow setups for the tests, so each test shows only what it is about.</summary>
 public static class SetupFactory
 {
-    public static StageAction Action(string key, DestinationKind kind, string? stage = null, bool reason = false) =>
-        new(key, null, [new Destination(kind, stage)], reason);
+    public static StageAction Action(string key, DestinationKind kind, string? stage = null, bool reason = false, RouteRule[]? rules = null) =>
+        new(key, null, kind, stage is null ? null : [stage], reason, rules);
 
     /// <summary>A button that opens several stages in parallel.</summary>
-    public static StageAction Fork(string key, params string[] stages) =>
-        new(key, null, stages.Select(stage => new Destination(DestinationKind.Stage, stage)).ToArray());
+    public static StageAction Fork(string key, params string[] stages) => new(key, null, DestinationKind.Stage, stages);
 
     public static StageDefinition Stage(string key, string[] members, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
-        JoinMode? join = null) =>
-        new(key, key + " review", new AssignmentDefinition(policy, members), actions, join);
+        JoinMode? join = null, AssignmentRule[]? rules = null) =>
+        new(key, key + " review", null, new AssignmentDefinition(policy, members, rules), actions, join);
+
+    /// <summary>One condition, for example When("amount", ConditionOperator.GreaterThan, 5000).</summary>
+    public static Condition When(string attribute, ConditionOperator op, object value, int? orGroup = null) =>
+        new(attribute, op, JsonSerializer.SerializeToElement(value), orGroup);
+
+    /// <summary>Ticket attributes as Elsa stores them, from an anonymous object.</summary>
+    public static JsonElement Attributes(object values) => JsonSerializer.SerializeToElement(values);
 
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
-    public static WorkflowSetup TwoStages() => new("Expense", "A",
+    public static WorkflowSetup TwoStages() => new("A",
     [
         Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
         Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])

@@ -1,12 +1,14 @@
+using static IlWorkflow.UnitTests.SetupFactory;
+
 namespace IlWorkflow.UnitTests.Core;
 
 public class AssignmentResolverTests
 {
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, Attributes(new { }), "wf", "A", CancellationToken.None);
 
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, int> counts, params string[] approvers) =>
-        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, Attributes(new { }), "wf", "A", CancellationToken.None);
 
     [Fact]
     public async Task A_bucket_with_several_members_waits_for_a_claim()
@@ -101,7 +103,7 @@ public class AssignmentResolverTests
         var owners = new string[tickets];
         for (var i = 0; i < tickets; i++)
         {
-            owners[i] = (await resolver.ResolveAsync(assignment, "wf", "A", CancellationToken.None)).Assignee!;
+            owners[i] = (await resolver.ResolveAsync(assignment, Attributes(new { }), "wf", "A", CancellationToken.None)).Assignee!;
             load.StageTasks++; // Elsa has now created this ticket's task
         }
         return owners;
@@ -135,5 +137,34 @@ public class AssignmentResolverTests
         var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["a", "b", "c"]), "a", "b");
         Assert.Equal("a", result.Assignee);
         Assert.Equal(["a", "b"], result.Candidates); // c lost the role; a and b can claim it after a release
+    }
+
+    private static Task<ResolvedAssignment> ResolveRulesAsync(object ticket, params string[] approvers) =>
+        new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(
+            new(AssignmentPolicy.Specific, ["a", "b"], [new([When("amount", ConditionOperator.GreaterThan, 5000)], "cfo")]),
+            Attributes(ticket), "wf", "A", TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task A_matching_rule_assigns_the_task_to_its_user()
+    {
+        var result = await ResolveRulesAsync(new { amount = 9000 }, "a", "b", "cfo");
+        Assert.Equal("cfo", result.Assignee);
+        Assert.Equal(["cfo", "a", "b"], result.Candidates); // the members can take it after a release
+    }
+
+    [Fact]
+    public async Task No_matching_rule_puts_the_task_in_the_members_pool()
+    {
+        var result = await ResolveRulesAsync(new { amount = 10 }, "a", "b", "cfo");
+        Assert.Null(result.Assignee);
+        Assert.Equal(["a", "b"], result.Candidates);
+    }
+
+    [Fact]
+    public async Task A_rule_user_without_the_role_falls_back_to_the_pool()
+    {
+        var result = await ResolveRulesAsync(new { amount = 9000 }, "a", "b");
+        Assert.Null(result.Assignee);
+        Assert.Equal(["a", "b"], result.Candidates);
     }
 }

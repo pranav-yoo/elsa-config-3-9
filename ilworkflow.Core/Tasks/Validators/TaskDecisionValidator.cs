@@ -40,7 +40,7 @@ public sealed class TaskDecisionValidator : AbstractValidator<DecisionData>
             if (field.Name is not ("reason" or "comment") || field.Value.ValueKind != JsonValueKind.String)
                 context.AddFailure("Only string \"reason\" and \"comment\" fields are accepted.");
 
-        var action = stage.Actions?.FirstOrDefault(x => string.Equals(x.Key, decision.Action, StringComparison.OrdinalIgnoreCase));
+        var action = stage.Actions?.FirstOrDefault(x => string.Equals(x.ActionKey, decision.Action, StringComparison.OrdinalIgnoreCase));
         if (action is null)
         {
             context.AddFailure($"Unknown action '{decision.Action}'.");

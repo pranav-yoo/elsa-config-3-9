@@ -4,7 +4,7 @@ Runs against a live API backed by PostgreSQL and creates its own users with a ra
     python Tests/smoke_workflow.py [--attributes]
 Environment: ILWORKFLOW_BASE_URL (default http://localhost:5000), ILWORKFLOW_ADMIN_PASSWORD (default "password").
 """
-import os, sys, time, uuid
+import json, os, sys, time, uuid
 import requests
 
 BASE = os.environ.get("ILWORKFLOW_BASE_URL", "http://localhost:5000").rstrip("/")
@@ -56,23 +56,31 @@ for name, role in [("requester", "Requester"), ("configurator", "Configurator"),
 tok = {n: login(f"smoke-{n}-{run}") for n in ids}
 
 
-def dest(d):
-    """"End" or "Correction:A" / "Stage:B" -> a destination object."""
-    kind, _, key = d.partition(":")
-    return {"kind": kind, **({"stage_key": key} if key else {})}
+def route(*dests):
+    """"End", "Correction:A", "Stage:B" or several "Stage:X" (a fork) -> {"kind", "stage_keys"}."""
+    kind = dests[0].partition(":")[0]
+    keys = [d.partition(":")[2] for d in dests if ":" in d]
+    return {"kind": kind, **({"stage_keys": keys} if keys else {})}
 
 
-def action(key, *dests, reason=False):
-    a = {"key": key, "label": key.title(), "destinations": [dest(d) for d in dests]}
+def action(key, *dests, reason=False, rules=None):
+    a = {"action_key": key, "action_label": key.title(), **route(*dests)}
     if reason:
         a["require_reason"] = True
+    if rules:
+        a["rules"] = rules
     return a
 
 
-def stage(key, policy, members, actions, **extra):
-    s = {"key": key, "title": f"{key} review", "assignment": {"policy": policy, "members": [ids[m] for m in members]}, "actions": actions}
+def stage(key, policy, members, actions, rules=None, **extra):
+    assignment = {"policy": policy, "members": [ids[m] for m in members], **({"rules": rules} if rules else {})}
+    s = {"stage_key": key, "stage_title": f"{key} review", "assignment": assignment, "actions": actions}
     s.update(extra)
     return s
+
+
+def when(attribute, operator, value, or_group=None):
+    return {"attribute": attribute, "operator": operator, "value": value, **({"or_group": or_group} if or_group else {})}
 
 
 def save(defn, setup, token=None, expect=200):
@@ -135,7 +143,6 @@ def start(defn, attributes=None, expect=200):
 # ---------- configuration ----------
 defn = f"smoke-expense-{run}"
 setup = {
-    "name": "Smoke expense",
     "start_stage": "A",
     "supervisors": [ids["sam"]],
     "stages": [
@@ -197,7 +204,7 @@ check("C reject -> ticket ends with REJECT", finished(inst).get("lastDecision") 
 
 # ---------- parallel fork / join ----------
 def fork_setup(name, join, branch_actions):
-    return {"name": name, "start_stage": "P", "stages": [
+    return {"start_stage": "P", "stages": [
         stage("P", "Specific", ["pia"], [action("SEND", "Stage:Q", "Stage:R")]),
         stage("Q", "Specific", ["quinn"], branch_actions()),
         stage("R", "Specific", ["clara"], branch_actions()),
@@ -250,7 +257,7 @@ def new_user(name):
 
 def assigned_to(instance):
     """The user (by short name) the instance's open task is assigned to."""
-    for u in ("rr1", "rr2", "rr3", "rr4", "ll1", "ll2"):
+    for u in ("rr1", "rr2", "rr3", "rr4", "ll1", "ll2", "d1", "d2", "v1"):
         code, body = call("GET", f"/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={instance}", tok[u])
         if isinstance(body, dict) and (body.get("data") or {}).get("items"):
             return u
@@ -258,7 +265,7 @@ def assigned_to(instance):
 
 
 def policy_stage(policy, members):
-    return {"name": f"Policy {policy}", "start_stage": "A",
+    return {"start_stage": "A",
             "stages": [stage("A", policy, members, [action("APPROVE", "End"), action("REJECT", "End", reason=True)])]}
 
 
@@ -336,29 +343,44 @@ for _ in range(40):
     time.sleep(0.25)
 check("best available picks the member whose work was finished", who == "ll2", who)
 
-# per-action deny: d1 may not APPROVE, v1 and v2 may press nothing (view only), d2 may do everything
-dn = f"smoke-deny-{run}"
-deny = lambda key, *dests, denied=(), reason=False: {**action(key, *dests, reason=reason), "denied_members": [ids[d] for d in denied]}
-dsetup = {"name": "Deny", "start_stage": "A", "stages": [
-    stage("A", "Bucket", ["d1", "d2", "v1"], [deny("APPROVE", "End", denied=("d1", "v1")), deny("REJECT", "End", denied=("v1",), reason=True)])]}
-code, body = save(dn, dsetup); publish(dn, body["data"]["workflow_version"])
-code, body = start(dn); inst = body["workflowState"]["id"]
-t = wait_task(inst, "d1", "available")
-check("pool member sees the task", t is not None)
-tv = wait_task(inst, "v1", "available"); check("view-only member sees the task", tv is not None)
-claim(t["id"], "d1")
-d = detail(t["id"], "d1")
-body_api = {"action_key": "APPROVE", "data": {}, "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())}
-check("denied action refused on /api/tasks", call("POST", f"/api/tasks/{t['id']}/complete", tok["d1"], body_api)[0] == 403)
-check("denied action refused on native endpoint", complete(t["id"], "d1", "APPROVE")[0] == 403)
-check("same member may use an allowed action", complete(t["id"], "d1", "REJECT", {"reason": "no"})[0] in (200, 202))
-code, body = start(dn); inst2 = body["workflowState"]["id"]
-t2 = wait_task(inst2, "d2", "available"); claim(t2["id"], "d2")
-check("a member who is not denied can approve", complete(t2["id"], "d2", "APPROVE")[0] in (200, 202))
-code, body = start(dn); inst3 = body["workflowState"]["id"]
-t3 = wait_task(inst3, "v1", "available"); claim(t3["id"], "v1")
-check("view-only member cannot complete either action",
-      complete(t3["id"], "v1", "APPROVE")[0] == 403 and complete(t3["id"], "v1", "REJECT", {"reason": "x"})[0] == 403)
+# Specific with rules: amount > 5000 goes straight to d2; anything else goes to the d1 + v1 pool.
+ar = f"smoke-assign-rules-{run}"
+code, body = save(ar, {"start_stage": "A", "stages": [
+    stage("A", "Specific", ["d1", "v1"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": ids["d2"]}],
+          stage_description="Check the receipts.")]})
+check("specific with rules saves", code == 200, body)
+publish(ar, body["data"]["workflow_version"])
+code, body = start(ar, {"amount": 9000}); inst = body["workflowState"]["id"]
+t = wait_task(inst, "d2")
+check("matching assignment rule assigns its user", t is not None)
+check("stage_description is the task summary", t is not None and t.get("summary") == "Check the receipts.", t and t.get("summary"))
+code, body = start(ar, {"amount": 10}); inst = body["workflowState"]["id"]
+check("no matching rule puts the task in the members pool",
+      wait_task(inst, "d1", "available") is not None and wait_task(inst, "v1", "available") is not None and assigned_to(inst) is None)
+
+# Action rules: APPROVE normally ends; amount >= 10000 (or a "vip" ticket) goes to stage B first.
+rt = f"smoke-route-rules-{run}"
+big = {"conditions": [when("amount", "GreaterThanOrEqual", 10000, 1), when("vip", "Equals", True, 1)], **route("Stage:B")}
+code, body = save(rt, {"start_stage": "A", "stages": [
+    stage("A", "Specific", ["d1"], [action("APPROVE", "End", rules=[big])]),
+    stage("B", "Specific", ["d2"], [action("APPROVE", "End")])]})
+check("action rules save", code == 200, body)
+publish(rt, body["data"]["workflow_version"])
+code, body = start(rt, {"amount": 12000}); inst = body["workflowState"]["id"]
+complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
+check("matching action rule routes to its stage", wait_task(inst, "d2") is not None)
+code, body = start(rt, {"amount": 50, "vip": True}); inst = body["workflowState"]["id"]
+complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
+check("or_group: one matching condition is enough", wait_task(inst, "d2") is not None)
+code, body = start(rt, {"amount": 50}); inst = body["workflowState"]["id"]
+complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
+check("no matching action rule takes the action's own route", finished(inst).get("lastDecision") == "APPROVE")
+
+# Enums take names; a wrong one is reported with the allowed names.
+code, body = save(f"smoke-enum-{run}", {"start_stage": "A", "stages": [stage("A", "Pool", ["d1"], [action("APPROVE", "End")])]}, expect=400)
+check("unknown policy lists the allowed names", "Bucket, Specific, RoundRobin, BestAvailable" in json.dumps(body), body)
+code, body = save(f"smoke-enum2-{run}", {"start_stage": "A", "stages": [stage("A", "Bucket", ["d1"], [{"action_key": "APPROVE", "kind": 2}])]}, expect=400)
+check("numeric kind is refused with the allowed names", "Stage, Correction, End" in json.dumps(body), body)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

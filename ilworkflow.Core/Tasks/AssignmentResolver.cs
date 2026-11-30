@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace IlWorkflow.Core.Tasks;
 
 /// <summary>Answers whether a user has a role (Infrastructure reads Elsa Identity).</summary>
@@ -30,7 +32,8 @@ public sealed record ResolvedAssignment(string[] Candidates, string? Assignee, b
 /// </para>
 /// <list type="bullet">
 /// <item><b>Bucket</b> (pool): all eligible members are candidates and one claims the task. A single eligible member is assigned directly.</item>
-/// <item><b>Specific</b>: the one configured member is the owner, or Blocked if they lost the role.</item>
+/// <item><b>Specific</b>: the one configured member is the owner, or Blocked if they lost the role. With rules, the first rule
+/// matching the ticket attributes assigns the task to its <c>assign_to</c>; when none matches, the members get it as a pool.</item>
 /// <item><b>RoundRobin</b>: members in list order, then from the start again. The turn is the number of tasks Elsa has
 /// already created for this stage (<see cref="IAssignmentLoad.CountStageTasksAsync"/>), so nothing is stored by us.
 /// A member without the role is skipped and the next member takes that turn.</item>
@@ -48,14 +51,27 @@ public sealed record ResolvedAssignment(string[] Candidates, string? Assignee, b
 /// </summary>
 public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad load)
 {
+    /// <param name="attributes">The ticket attributes, for assignment rules.</param>
     /// <param name="workflowDefinitionId">With <paramref name="stageKey"/>, identifies the stage whose turn round robin takes.</param>
-    public async Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, string workflowDefinitionId, string stageKey, CancellationToken ct)
+    public async Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, JsonElement attributes, string workflowDefinitionId,
+        string stageKey, CancellationToken ct)
     {
         // Only members who still have the Approver role are eligible.
         var eligible = new List<string>();
         foreach (var member in assignment.Members)
             if (await users.HasRoleAsync(member, WorkflowConfigurationValidator.ApproverRole, ct))
                 eligible.Add(member);
+
+        if (assignment.Policy == AssignmentPolicy.Specific && assignment.Rules is { Length: > 0 } rules)
+        {
+            // First matching rule whose user is still an approver owns the task; the members stay candidates for a release.
+            foreach (var rule in rules)
+                if (RuleEvaluator.Matches(rule.Conditions, attributes) && await users.HasRoleAsync(rule.AssignTo, WorkflowConfigurationValidator.ApproverRole, ct))
+                    return new([.. eligible.Prepend(rule.AssignTo).Distinct()], rule.AssignTo, false);
+
+            // No rule matched: the members share it as a pool.
+            return eligible.Count == 0 ? Blocked() : Pool(eligible);
+        }
 
         if (eligible.Count == 0)
             return Blocked();
@@ -90,10 +106,11 @@ public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad
             return Individual(eligible, chosen!);
         }
 
-        // Bucket: everyone eligible may claim it. With a single member there is nothing to claim, so assign directly.
-        var assignee = eligible.Count == 1 ? eligible[0] : null;
-        return new([.. eligible], assignee, false);
+        return Pool(eligible);
     }
+
+    // Bucket: everyone eligible may claim it. With a single member there is nothing to claim, so assign directly.
+    private static ResolvedAssignment Pool(List<string> eligible) => new([.. eligible], eligible.Count == 1 ? eligible[0] : null, false);
 
     // The chosen member owns the task; the other eligible members are candidates so a released task returns to all of them.
     private static ResolvedAssignment Individual(List<string> eligible, string chosen) => new([.. eligible], chosen, false);

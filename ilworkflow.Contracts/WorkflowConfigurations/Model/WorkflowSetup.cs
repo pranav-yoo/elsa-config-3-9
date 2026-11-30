@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
 /// <summary>
-/// A complete approval workflow: its name, the first stage and every stage.
+/// A complete approval workflow: the first stage and every stage.
 /// This object is stored as JSON and also embedded in the generated Elsa definition,
 /// so a running ticket always uses the version it was started with.
 /// </summary>
@@ -11,25 +11,25 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// User IDs (role <see cref="SupervisorRole"/>) that can see and reassign every task of this workflow.
 /// </param>
 public sealed record WorkflowSetup(
-    string Name,
     string StartStage,
     StageDefinition[] Stages,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Supervisors = null)
 {
     public const string SupervisorRole = "workflow_supervisor";
-
-    public StageDefinition? FindStage(string key) => Stages.FirstOrDefault(stage => stage.Key == key);
+    public StageDefinition? FindStage(string key) => Stages.FirstOrDefault(stage => stage.StageKey == key);
 }
 
 /// <summary>One approval step.</summary>
-/// <param name="Key">Short unique ID, for example "A".</param>
-/// <param name="Title">Shown as the task title.</param>
+/// <param name="StageKey">Short unique ID, for example "A".</param>
+/// <param name="StageTitle">Shown as the task title.</param>
+/// <param name="StageDescription">Optional. Shown as the task summary.</param>
 /// <param name="Assignment">Who receives the task.</param>
 /// <param name="Actions">The buttons on the task. Each button says where the ticket goes next.</param>
 /// <param name="Join">Only for the stage that parallel branches lead to: All waits for every branch, Any continues on the first.</param>
 public sealed record StageDefinition(
-    string Key,
-    string Title,
+    string StageKey,
+    string StageTitle,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? StageDescription,
     AssignmentDefinition Assignment,
     StageAction[]? Actions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JoinMode? Join = null);

@@ -62,9 +62,9 @@ Content-Type: application/json
 { "username": "configured-dan", "password": "{{samplePassword}}" }
 
 ### 2. Create the workflow
-# A's SEND lists three destinations, so B, C and D open together.
+# A's SEND lists three stage_keys, so B, C and D open together.
 # E has "join": "All": it opens only after B, C and D all approved. A REJECT (End) on B, C or D ends the ticket at once.
-# E's SEND lists two destinations, so F and G open together.
+# E's SEND lists two stage_keys, so F and G open together.
 # S has "join": "Any": it opens after the first of F or G approves, and the other task is cancelled.
 # @name forkJoinDraft
 POST {{baseUrl}}/api/workflow-configurations
@@ -74,75 +74,67 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
-    "name": "A - BCD all - E - FG any - S",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "A - Intake",
+        "stage_key": "A", "stage_title": "A - Intake",
         "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send for review",
-            "destinations": [
-              { "kind": "Stage", "stage_key": "B" },
-              { "kind": "Stage", "stage_key": "C" },
-              { "kind": "Stage", "stage_key": "D" }
-            ] }
+          { "action_key": "SEND", "action_label": "Send for review",
+            "kind": "Stage", "stage_keys": ["B", "C", "D"] }
         ]
       },
       {
-        "key": "B", "title": "B - Legal",
+        "stage_key": "B", "stage_title": "B - Legal",
         "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "C", "title": "C - Finance",
+        "stage_key": "C", "stage_title": "C - Finance",
         "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "D", "title": "D - Risk",
+        "stage_key": "D", "stage_title": "D - Risk",
         "assignment": { "policy": "Specific", "members": ["{{danId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "E", "title": "E - Combined review", "join": "All",
+        "stage_key": "E", "stage_title": "E - Combined review", "join": "All",
         "assignment": { "policy": "Specific", "members": ["{{amyId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send to F and G",
-            "destinations": [
-              { "kind": "Stage", "stage_key": "F" },
-              { "kind": "Stage", "stage_key": "G" }
-            ] }
+          { "action_key": "SEND", "action_label": "Send to F and G",
+            "kind": "Stage", "stage_keys": ["F", "G"] }
         ]
       },
       {
-        "key": "F", "title": "F - Reviewer 1",
+        "stage_key": "F", "stage_title": "F - Reviewer 1",
         "assignment": { "policy": "Specific", "members": ["{{bellaId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "S" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["S"] }
         ]
       },
       {
-        "key": "G", "title": "G - Reviewer 2",
+        "stage_key": "G", "stage_title": "G - Reviewer 2",
         "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "S" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["S"] }
         ]
       },
       {
-        "key": "S", "title": "S - Final sign-off", "join": "Any",
+        "stage_key": "S", "stage_title": "S - Final sign-off", "join": "Any",
         "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" }
         ]
       }
     ]

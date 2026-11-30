@@ -36,12 +36,11 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
-    "name": "Configured Expense Claim",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A",
-        "title": "A Initial review",
+        "stage_key": "A",
+        "stage_title": "A Initial review",
         "assignment": {
           "policy": "Bucket",
           "members": [
@@ -50,13 +49,13 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "A" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["B"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
         ]
       },
       {
-        "key": "B",
-        "title": "B Claims review",
+        "stage_key": "B",
+        "stage_title": "B Claims review",
         "assignment": {
           "policy": "Bucket",
           "members": [
@@ -65,17 +64,17 @@ Content-Type: application/json
         },
         "actions": [
           {
-            "key": "APPROVE",
-            "label": "Approve",
-            "destinations": [ { "kind": "Stage", "stage_key": "D" } ]
+            "action_key": "APPROVE",
+            "action_label": "Approve",
+            "kind": "Stage", "stage_keys": ["D"]
           },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Stage", "stage_key": "A" } ], "require_reason": true },
-          { "key": "REFER_UW", "label": "Refer to UW", "destinations": [ { "kind": "Stage", "stage_key": "C" } ], "require_reason": true }
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "Stage", "stage_keys": ["A"], "require_reason": true },
+          { "action_key": "REFER_UW", "action_label": "Refer to UW", "kind": "Stage", "stage_keys": ["C"], "require_reason": true }
         ]
       },
       {
-        "key": "C",
-        "title": "C High-value approval",
+        "stage_key": "C",
+        "stage_title": "C High-value approval",
         "assignment": {
           "policy": "Bucket",
           "members": [
@@ -83,13 +82,13 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "D" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["D"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "D",
-        "title": "D Final approval",
+        "stage_key": "D",
+        "stage_title": "D Final approval",
         "assignment": {
           "policy": "Specific",
           "members": [
@@ -97,8 +96,8 @@ Content-Type: application/json
           ]
         },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "D" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["D"], "require_reason": true }
         ]
       }
     ]
@@ -130,7 +129,6 @@ Content-Type: application/json
   "workflow_definition_id": "{{readConfiguration.response.body.$.data.workflow_definition_id}}",
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
   "configuration": {
-    "name": "{{readConfiguration.response.body.$.data.configuration.name}}",
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }

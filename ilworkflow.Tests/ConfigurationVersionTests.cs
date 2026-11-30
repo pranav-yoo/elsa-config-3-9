@@ -25,17 +25,17 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
 
         JsonNode Setup(string name) => Node(new
         {
-            name, startStage = "A",
+            startStage = "A",
             stages = new[]
             {
                 new
                 {
-                    key = "A", title = "A Review",
+                    stageKey = "A", stageTitle = name,
                     assignment = new { policy = "Bucket", members = new[] { aliceId } },
                     actions = new[]
                     {
-                        new { key = "APPROVE", label = "Approve", destinations = new[] { new { kind = "End" } } },
-                        new { key = "REJECT", label = "Reject", destinations = new[] { new { kind = "End" } } },
+                        new { actionKey = "APPROVE", actionLabel = "Approve", kind = "End" },
+                        new { actionKey = "REJECT", actionLabel = "Reject", kind = "End" },
                     },
                 },
             },
@@ -76,7 +76,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         var v1b = await Save(definitionId, (int)v1["workflowVersion"]!, "Renamed");
         Assert.Equal(1, (int)v1b["workflowVersion"]!);
         Assert.Equal(2L, (long)v1b["revision"]!);
-        Assert.Equal("Renamed", (string)v1b["configuration"]!["name"]!);
+        Assert.Equal("Renamed", (string)v1b["configuration"]!["stages"]![0]!["stageTitle"]!);
         var v1c = await Save(definitionId, (int)v1["workflowVersion"]!, "Renamed again");
         Assert.Equal(3L, (long)v1c["revision"]!);
         Assert.Equal(1, (int)v1c["workflowVersion"]!);

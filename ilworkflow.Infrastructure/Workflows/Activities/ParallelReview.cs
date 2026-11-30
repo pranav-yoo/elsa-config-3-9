@@ -40,9 +40,11 @@ public sealed class ParallelReview : Activity
 
         var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
         var action = setup.FindStage(branch.StageKey.Get(completed.ChildContext))!.Actions!
-            .First(x => string.Equals(x.Key, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
+            .First(x => string.Equals(x.ActionKey, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
+        // A branch goes to the join stage or ends the ticket; its rules can choose between the two.
+        var (route, _) = RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(context.WorkflowExecutionContext));
 
-        if (action.Destinations.Any(destination => destination.Kind == DestinationKind.End))
+        if (route.Kind == DestinationKind.End)
         {
             await context.CompleteActivityWithOutcomesAsync(End);
             return;

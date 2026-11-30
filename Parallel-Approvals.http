@@ -42,7 +42,7 @@ Content-Type: application/json
 { "username": "configured-alice", "password": "{{samplePassword}}" }
 
 ### 2. Create B → (C and D in parallel) → E
-# B's APPROVE lists two destinations, so C and D open together. E sets "join": "Any": the first approval opens E and the other task is cancelled.
+# B's APPROVE lists two stage_keys, so C and D open together. E sets "join": "Any": the first approval opens E and the other task is cancelled.
 # Use "join": "All" to open E only after both approve. A REJECT that goes to End finishes the ticket at once and cancels the other task.
 # @name parallelDraft
 POST {{baseUrl}}/api/workflow-configurations
@@ -52,39 +52,38 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
-    "name": "Parallel claim review",
     "start_stage": "B",
     "stages": [
       {
-        "key": "B", "title": "B - Initial review",
+        "stage_key": "B", "stage_title": "B - Initial review",
         "assignment": { "policy": "Specific", "members": ["c73b4b68d73d6e2b"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "C" }, { "kind": "Stage", "stage_key": "D" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["C", "D"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "C", "title": "C - Clara review",
+        "stage_key": "C", "stage_title": "C - Clara review",
         "assignment": { "policy": "Specific", "members": ["57cdff015b09629b"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "D", "title": "D - Dan review",
+        "stage_key": "D", "stage_title": "D - Dan review",
         "assignment": { "policy": "Specific", "members": ["b8d227eec7f9b8e9"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "E", "title": "E - Final review", "join": "Any",
+        "stage_key": "E", "stage_title": "E - Final review", "join": "Any",
         "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]

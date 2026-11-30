@@ -52,7 +52,7 @@ public class WorkflowConfigurationValidatorTests
     public async Task A_destination_must_point_to_an_existing_stage()
     {
         var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "NOPE")])] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("valid destination"));
+        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("stage_keys must name existing stages"));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class WorkflowConfigurationValidatorTests
     private static WorkflowSetup ForkSetup(JoinMode? join = JoinMode.All, StageAction[]? branchActions = null)
     {
         StageAction[] toJoin = branchActions ?? [Action("APPROVE", DestinationKind.Stage, "J"), Action("REJECT", DestinationKind.End, reason: true)];
-        return new("Fork", "A",
+        return new("A",
         [
             Stage("A", ["alice"], [Fork("SEND", "Q", "R")]),
             Stage("Q", ["quinn"], toJoin), Stage("R", ["bob"], toJoin),
@@ -103,13 +103,6 @@ public class WorkflowConfigurationValidatorTests
         Assert.Contains(await ErrorsAsync(withJoin), e => e.Contains("no fork leads to it"));
     }
 
-    [Fact]
-    public async Task Fork_destinations_must_all_be_stages()
-    {
-        var setup = ForkSetup();
-        var bad = setup with { Stages = [Stage("A", ["alice"], [new StageAction("SEND", null, [new(DestinationKind.Stage, "Q"), new(DestinationKind.End)])]), .. setup.Stages.Skip(1)] };
-        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("every destination must be a Stage"));
-    }
 
     [Fact]
     public async Task Branches_must_lead_to_the_same_join_stage()
@@ -153,14 +146,58 @@ public class WorkflowConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Denied_members_must_be_distinct_and_non_empty()
+    public async Task Unknown_enum_values_list_the_allowed_names()
     {
-        StageAction Denying(params string[] denied) => new("APPROVE", null, [new(DestinationKind.End)], false, denied);
-        var bad = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying("bob", "bob")])] };
-        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("denied_members"));
-        var blank = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying(" ")])] };
-        Assert.Contains(await ErrorsAsync(blank), e => e.Contains("denied_members"));
-        var fine = TwoStages() with { Stages = [Stage("A", ["alice"], [Denying("bob")])] };
+        var setup = TwoStages();
+        var bad = setup with { Stages = [setup.Stages[0] with { Assignment = new((AssignmentPolicy)(-1), ["alice"]) }, setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("assignment.policy must be one of: Bucket, Specific, RoundRobin, BestAvailable"));
+        var badKind = setup with { Stages = [Stage("A", ["alice"], [new StageAction("APPROVE", null, (DestinationKind)(-1))]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(badKind), e => e.Contains("kind must be one of: Stage, Correction, End"));
+    }
+
+    [Fact]
+    public async Task End_takes_no_stage_keys_and_correction_exactly_one()
+    {
+        var setup = TwoStages();
+        var end = setup with { Stages = [Stage("A", ["alice"], [new StageAction("APPROVE", null, DestinationKind.End, ["B"])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(end), e => e.Contains("kind End takes no stage_keys"));
+        var correction = setup with { Stages = [Stage("A", ["alice"], [new StageAction("REJECT", null, DestinationKind.Correction, ["A", "B"])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(correction), e => e.Contains("exactly one stage key"));
+    }
+
+    [Fact]
+    public async Task Assignment_rules_need_the_specific_policy_and_an_approver()
+    {
+        var rule = new AssignmentRule([When("amount", ConditionOperator.GreaterThan, 5000)], "pia");
+        var setup = TwoStages();
+        var bucket = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], rules: [rule]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(bucket), e => e.Contains("need policy Specific"));
+        var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody'"));
+        // With rules, Specific may list several members: they share the task when no rule matches.
+        var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
+    }
+
+    [Fact]
+    public async Task Rule_conditions_are_checked()
+    {
+        var setup = TwoStages();
+        RouteRule Rule(params Condition[] conditions) => new(conditions, DestinationKind.End);
+        var empty = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule()])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(empty), e => e.Contains("at least one condition"));
+        var badOperator = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("amount", (ConditionOperator)(-1), 1))])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(badOperator), e => e.Contains("operator must be one of: Equals, NotEquals"));
+        var orderedBoolean = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("urgent", ConditionOperator.GreaterThan, true))])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(orderedBoolean), e => e.Contains("not a boolean"));
+    }
+
+    [Fact]
+    public async Task A_rule_route_must_point_to_an_existing_stage()
+    {
+        var setup = TwoStages();
+        var rule = new RouteRule([When("amount", ConditionOperator.GreaterThan, 5000)], DestinationKind.Stage, ["Z"]);
+        var bad = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B", rules: [rule])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(bad), e => e.Contains("rule 1: stage_keys must name existing stages"));
     }
 }

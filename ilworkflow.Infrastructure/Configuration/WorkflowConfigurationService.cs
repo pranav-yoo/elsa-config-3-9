@@ -52,7 +52,7 @@ public sealed class WorkflowConfigurationService(
             ? await OpenDraftAsync(definitionId!, version, ct)
             : await CreateDefinitionAsync(definitionId, ct);
 
-        definition.Name = setup.Name;
+        definition.Name = definition.DefinitionId;
         definition.MaterializerName = "Json";
         definition.StringData = builder.Build(setup);
         definition.Inputs = [new() { Name = TicketState.Attributes, Type = typeof(object) }, new() { Name = TicketState.Requester, Type = typeof(string) }];

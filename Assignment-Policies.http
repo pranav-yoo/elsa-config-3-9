@@ -4,12 +4,15 @@
 #
 # assignment.policy
 #   Bucket        POOL: all members see the task, one claims it, only the claimer completes it.
-#   Specific      exactly one member owns it.
+#   Specific      exactly one member owns it. With "rules", the first rule matching the ticket attributes assigns it to
+#                 that rule's "assign_to"; when none matches, the members share it as a pool (Bucket).
 #   RoundRobin    automatic: members in list order, one after another, then the first again (2+ members).
 #   BestAvailable automatic: the member with the fewest open tasks right now, across all workflows (2+ members).
 #   With the automatic policies only the chosen member sees the task; if they release it, all members can claim it.
-# actions[].denied_members: user IDs who may not press that button (on /api/tasks and /elsa/api/user-tasks).
-#   A pool member denied every action can see the task but never complete it.
+# actions[].rules: the first rule matching the ticket attributes decides where the ticket goes instead of the action's own route.
+# Conditions: { "attribute", "operator", "value", "or_group" }. Without or_group (or 0) all must match; conditions sharing
+#   an or_group of 1 or more match when any one does. operator: Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan,
+#   LessThanOrEqual. Enum fields take names; a wrong name returns 400 listing the allowed names.
 #
 # "Who got it?" requests list the ticket's tasks as admin; read "assignee.id" in the result. If a list is empty,
 # repeat it after a moment: the first task is created just after the ticket starts.
@@ -18,7 +21,8 @@
 @roundRobinDefinitionId = policy-round-robin-v1
 @bestAvailableDefinitionId = policy-best-available-v1
 @specificDefinitionId = policy-specific-v1
-@poolDefinitionId = policy-pool-v1
+@rulesDefinitionId = policy-rules-v1
+@routingDefinitionId = policy-routing-v1
 @aliceId = PASTE_CONFIGURED_ALICE_USER_ID
 @amyId = PASTE_CONFIGURED_AMY_USER_ID
 @bellaId = PASTE_CONFIGURED_BELLA_USER_ID
@@ -33,19 +37,12 @@ Content-Type: application/json
 
 { "username": "admin", "password": "password" }
 
-### 1a. Log in bob (pool member)
+### 1a. Log in bob (pool member in section D)
 # @name bobLogin
 POST {{baseUrl}}/elsa/api/identity/login
 Content-Type: application/json
 
 { "username": "configured-bob", "password": "{{samplePassword}}" }
-
-### 1b. Log in dan (pool member who may only watch)
-# @name danLogin
-POST {{baseUrl}}/elsa/api/identity/login
-Content-Type: application/json
-
-{ "username": "configured-dan", "password": "{{samplePassword}}" }
 
 
 #####################################################################
@@ -61,15 +58,14 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{roundRobinDefinitionId}}",
   "configuration": {
-    "name": "Policy: round robin",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "Round robin review",
+        "stage_key": "A", "stage_title": "Round robin review",
         "assignment": { "policy": "RoundRobin", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -131,15 +127,14 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{bestAvailableDefinitionId}}",
   "configuration": {
-    "name": "Policy: best available",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "Best available review",
+        "stage_key": "A", "stage_title": "Best available review",
         "assignment": { "policy": "BestAvailable", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -176,15 +171,14 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{specificDefinitionId}}",
   "configuration": {
-    "name": "Policy: specific",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "Clara's review",
+        "stage_key": "A", "stage_title": "Clara's review",
         "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -209,27 +203,32 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
 #####################################################################
-# D. Bucket (pool) with denied_members: bob, clara and dan all see the task; dan may press no button.
+# D. Specific with rules: claims above 5000 go straight to clara; any other claim goes to the bob + dan pool.
 #####################################################################
 
 ### D1. Create
-# @name poolDraft
+# @name rulesDraft
 POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "workflow_definition_id": "{{poolDefinitionId}}",
+  "workflow_definition_id": "{{rulesDefinitionId}}",
   "configuration": {
-    "name": "Policy: pool",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "Pool review",
-        "assignment": { "policy": "Bucket", "members": ["{{bobId}}", "{{claraId}}", "{{danId}}"] },
+        "stage_key": "A", "stage_title": "Claim review", "stage_description": "Check the claim amount and receipts.",
+        "assignment": {
+          "policy": "Specific",
+          "members": ["{{bobId}}", "{{danId}}"],
+          "rules": [
+            { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000 } ], "assign_to": "{{claraId}}" }
+          ]
+        },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ], "denied_members": ["{{danId}}"] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true, "denied_members": ["{{danId}}"] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -237,23 +236,35 @@ Content-Type: application/json
 }
 
 ### D2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{poolDraft.response.body.$.data.workflow_definition_id}}/versions/{{poolDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/workflow-configurations/{{rulesDraft.response.body.$.data.workflow_definition_id}}/versions/{{rulesDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
-### D3. Ticket 1 (bob will approve it)
-# @name poolRun1
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{poolDefinitionId}}/execute
+### D3. A 9000 claim (the rule matches)
+# @name rulesHigh
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{rulesDefinitionId}}/execute
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "POOL-{{$guid}}" }
+{ "correlationId": "RULE-{{$guid}}", "input": { "attributes": { "claimAmount": 9000 } } }
 
-### D4. Bob sees it in his available list (no owner yet)
+### D4. Who got it? (clara, assigned directly; summary = stage_description)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### D5. A 1200 claim (no rule matches)
+# @name rulesLow
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{rulesDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "correlationId": "RULE-{{$guid}}", "input": { "attributes": { "claimAmount": 1200 } } }
+
+### D6. Bob sees it in his available list: no owner, bob and dan share it as a pool
 # @name bobAvailable
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{poolRun1.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{rulesLow.response.body.$.workflowState.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
-### D5. Bob claims it (now only bob can complete it)
+### D7. Bob claims it (now only bob can complete it)
 # @name bobClaim
 POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
@@ -261,44 +272,101 @@ Content-Type: application/json
 
 { "expected_revision": {{bobAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
-### D6. Bob approves (202 Accepted)
+### D8. Bob approves (202 Accepted)
 POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "APPROVE", "data": {}, "expected_revision": {{bobClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
-### D7. Ticket 2 (dan tries to act on it)
-# @name poolRun2
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{poolDefinitionId}}/execute
+
+#####################################################################
+# E. Action rules: APPROVE normally ends the ticket, but a claim of 10000 or more goes to clara's CFO review first.
+#####################################################################
+
+### E1. Create
+# @name routingDraft
+POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "POOL-{{$guid}}" }
+{
+  "workflow_definition_id": "{{routingDefinitionId}}",
+  "configuration": {
+    "start_stage": "A",
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Manager review",
+        "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
+        "actions": [
+          {
+            "action_key": "APPROVE", "action_label": "Approve", "kind": "End",
+            "rules": [
+              { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThanOrEqual", "value": 10000 } ], "kind": "Stage", "stage_keys": ["CFO"] }
+            ]
+          },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      },
+      {
+        "stage_key": "CFO", "stage_title": "CFO review",
+        "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
+        "actions": [
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
 
-### D8. Dan sees it too
-# @name danAvailable
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{poolRun2.response.body.$.workflowState.id}}
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+### E2. Publish
+POST {{baseUrl}}/api/workflow-configurations/{{routingDraft.response.body.$.data.workflow_definition_id}}/versions/{{routingDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 
-### D9. Dan claims it (claiming is allowed; the deny list is about buttons)
-# @name danClaim
-POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+### E3. A 12000 claim
+# @name routingRun
+POST {{baseUrl}}/elsa/api/workflow-definitions/{{routingDefinitionId}}/execute
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{danAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{ "correlationId": "ROUTE-{{$guid}}", "input": { "attributes": { "claimAmount": 12000 } } }
 
-### D10. EXPECTED 403: dan presses APPROVE ("You are not allowed to use this action.")
-POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/complete
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+### E4. Bob's task
+# @name managerTasks
+GET {{baseUrl}}/api/tasks?scope=assigned&workflow_instance_id={{routingRun.response.body.$.workflowState.id}}
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+### E5. Bob approves: the rule matches, so the ticket goes to CFO instead of ending
+POST {{baseUrl}}/api/tasks/{{managerTasks.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "APPROVE", "data": {}, "expected_revision": {{danClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{ "action_key": "APPROVE", "data": {}, "expected_revision": {{managerTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
-### D11. Dan releases it back to the pool so bob or clara can take it
-POST {{baseUrl}}/api/tasks/{{danAvailable.response.body.$.data.items[0].id}}/release
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+### E6. Who has it now? (clara, stage CFO)
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{routingRun.response.body.$.workflowState.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# F. EXPECTED 400: a wrong enum name lists the allowed names.
+#####################################################################
+
+### F1. "policy": "Pool" -> "assignment.policy must be one of: Bucket, Specific, RoundRobin, BestAvailable."
+POST {{baseUrl}}/api/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{danClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{
+  "configuration": {
+    "start_stage": "A",
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Bad policy",
+        "assignment": { "policy": "Pool", "members": ["{{bobId}}"] },
+        "actions": [ { "action_key": "APPROVE", "kind": "End" } ]
+      }
+    ]
+  }
+}

@@ -82,9 +82,9 @@ Configurator                         Requester                 Approvers        
 
 ## Words used everywhere
 
-- **Setup** (`WorkflowSetup`): the JSON a configurator writes: name, start stage, stages, supervisors.
+- **Setup** (`WorkflowSetup`): the JSON a configurator writes: start stage, stages, supervisors.
 - **Stage** (`StageDefinition`): one approval step with an assignment and buttons.
-- **Action / button** (`StageAction`): a key such as `APPROVE` plus where the ticket goes next (`Destinations`).
+- **Action / button** (`StageAction`): a key such as `APPROVE` plus where the ticket goes next (`kind` + `stage_keys`, optionally chosen by `rules`).
 - **Ticket**: one running Elsa workflow instance. Its ID is the instance ID.
 - **Task**: an Elsa user task (an inbox item). Every stage visit creates a new task with a new ID.
 - **Snapshot**: the setup JSON embedded in the generated flowchart, so a running ticket never sees later edits.
