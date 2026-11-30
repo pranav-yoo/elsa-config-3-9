@@ -7,7 +7,7 @@ namespace IlWorkflow.Infrastructure.Workflows;
 /// <summary>
 /// Read/write helpers for ticket data kept in the workflow OUTPUT.
 /// Workflow output is saved with the instance and survives restarts, so it is the single place for ticket state.
-/// Clients read it from GET /elsa/api/workflow-instances/{id} (workflowState.output).
+/// Clients read it from GET /api/tickets/{id}.
 /// </summary>
 public static class TicketState
 {

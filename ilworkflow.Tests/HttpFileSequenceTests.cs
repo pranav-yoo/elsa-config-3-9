@@ -55,14 +55,14 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
             for (var attempt = 0; attempt < 40 && !ready; attempt++)
             {
                 (status, response) = await RawAsync(method, url, headers, body, [200, 201, 202]);
-                ready = !(new[] { "aTasks", "bTasks", "cTasks", "dTasks" }.Contains(request.Name) && (response?["items"]?.AsArray().Count ?? 0) == 0)
-                    && !(request.Name == "finishedInstance" && (string?)response?["status"] != "Finished");
+                ready = !(new[] { "aTasks", "bTasks", "cTasks", "dTasks" }.Contains(request.Name) && (response?["data"]?["items"]?.AsArray().Count ?? 0) == 0)
+                    && !(request.Name == "finishedInstance" && (string?)response?["data"]?["status"] != "Finished");
                 if (!ready) await Task.Delay(150, TestContext.Current.CancellationToken);
             }
             Assert.True(ready, $"{request.Name}: asynchronous state did not become ready");
             if (request.Name.EndsWith("Login")) Assert.False(string.IsNullOrEmpty((string?)response?["accessToken"]), $"{request.Name}: no access token");
-            if (request.Name == "startClaim") Assert.Equal("Suspended", (string)response!["workflowState"]!["subStatus"]!);
-            if (request.Name == "finishedInstance") Assert.Equal("Completed", (string)response!["workflowState"]!["output"]!["ticketStatus"]!);
+            if (request.Name == "startTicket") Assert.Equal("Suspended", (string)response!["data"]!["sub_status"]!);
+            if (request.Name == "finishedInstance") Assert.Equal("APPROVE", (string)response!["data"]!["last_decision"]!);
             responses[request.Name] = response;
             count++;
             output.WriteLine($"PASS {request.Name}: HTTP {status}");
@@ -91,15 +91,15 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 for (var attempt = 0; attempt < 60 && !ready; attempt++)
                 {
                     (status, result) = await RawAsync(method, url, headers, body, request.Expected);
-                    ready = !(TaskLists.Contains(name) && result!["items"]!.AsArray().Count == 0)
-                        && !(FinishedNames.Contains(name) && (string)result!["status"]! != "Finished");
+                    ready = !(TaskLists.Contains(name) && result!["data"]!["items"]!.AsArray().Count == 0)
+                        && !(FinishedNames.Contains(name) && (string)result!["data"]!["status"]! != "Finished");
                     if (!ready) await Task.Delay(100, TestContext.Current.CancellationToken);
                 }
                 Assert.True(ready, name + ": workflow did not become ready");
                 responses[name] = result;
                 count++;
 
-                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["workflowState"]!["output"]!["lastDecision"]!);
+                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["data"]!["last_decision"]!);
                 output.WriteLine($"PASS {filename}: {name} HTTP {status}");
             }
         }

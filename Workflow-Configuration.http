@@ -26,7 +26,7 @@ Content-Type: application/json
 }
 
 
-### Create configuration + native Elsa draft
+### Create configuration + Elsa draft
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one. Attributes are not configurable for now: the API stores an empty attributes list.
 # @name createConfiguration
 POST {{baseUrl}}/api/workflow-configurations

@@ -8,9 +8,8 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 ## Reading
 
 ```http
-GET  /elsa/api/workflow-instances/{ticketId}            → workflowState.output, status, subStatus
-POST /elsa/api/workflow-instances/{ticketId}/journal    → every activity that ran (the ticket's journey)
-GET  /api/tasks/{taskId}/events                         → the audit trail of one task
+GET  /api/tickets/{ticketId}          → status, sub_status and the ticket output below (TicketsController)
+GET  /api/tasks/{taskId}/events       → the audit trail of one task
 ```
 
 Workflow output (written through `TicketState`):
@@ -26,8 +25,7 @@ Workflow output (written through `TicketState`):
 
 ## Who may read an instance: `WorkflowAccessService.CanReadInstanceAsync`
 
-`WorkflowRequestGuard` lets ordinary users read **one** instance (`GET /elsa/api/workflow-instances/{id}`) or its journal,
-and only when this returns true; listing or administering instances is for supervisors. The checks, in order:
+`GET /api/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
 
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
 2. Global supervisors (`PermissionChecks.IsSupervisor`) → yes.

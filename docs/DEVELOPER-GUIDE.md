@@ -16,9 +16,9 @@ Configurator token
   -> native Elsa draft / publish services
 
 Requester token
-  -> POST /elsa/api/workflow-definitions/{id}/execute
-  -> WorkflowRequestGuard: authenticate, validate, pin version, inject requester
-  -> Elsa creates an instance
+  -> POST /api/tickets
+  -> TicketsController: authenticate, validate, pin version, requester from the token
+  -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
   -> generated flowchart
   -> TicketReview -> native UserTask -> bookmark / persisted wait
@@ -58,7 +58,7 @@ Approver token
 - Application `id`: numeric configuration record ID. Omitted/null/zero creates; positive updates a draft.
 - `definitionId`: stable Elsa workflow family ID; use this in native execute URLs.
 - `definitionVersionId`: exact native definition version linked to a configuration snapshot.
-- `definitionVersion`: native numeric version selected by the request guard.
+- `definitionVersion`: native numeric version that `POST /api/tickets` starts.
 - `workflowState.id`: the submitted ticket/workflow instance ID.
 - Task `id`: one stage visit's human task. Returning to A creates another task, not a reset of the old task.
 - `operationId`: one native task command UUID. Reuse the original command body for a retry.
@@ -71,7 +71,7 @@ Approver token
 
 `PublishAsync` takes a PostgreSQL advisory transaction lock per workflow family. This serializes saves, new versions and publishes across application processes. It does not serialize unrelated workflows.
 
-Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. Native execute refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through the guarded execute route. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
+Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
 
 Elsa normalizes serialized drafts. Hash the representation read back from its native store, not the pre-save JSON text. The hash is an integrity check against accidental raw edits, not an authorization secret. Trusted administrators/SDK callers must still follow the configuration boundary.
 
@@ -95,13 +95,13 @@ Correction creates an assigned task for the original requester. Resubmit supplie
 
 Middleware runs after authentication/authorization and before native Elsa handlers. The configuration controller does not own native execute URLs; therefore endpoint validation alone would be bypassable if placed only there.
 
-`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for configuration and business mutations; login remains available for browsing authorized endpoints.
+`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
-The guard validates before an instance is created, injects the real requester, pins the published version, rejects alternate activity starts/custom variables, and prevents ordinary users from dispatch/import/administrative paths. Native execute is synchronous for this phase; no HTTP identity is read from a later background workflow callback.
+`TicketsController.Start` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 
-Request and action keys use the documented casing. Resource/action route names are normalized because ASP.NET routes are case-insensitive. Do not expose an alternative route/prefix without applying the same guards. Configuration/directory tenancy is limited to the default organization in this version.
+Request and action keys use the documented casing. Keep `ElsaApi:Enabled` off in production: Elsa's endpoints carry none of the ticket rules. Configuration/directory tenancy is limited to the default organization in this version.
 
 Native User Tasks still enforce candidate claim rights, current owner completion, manager permissions, task revisions and operation idempotency. Do not replace these with application booleans or state columns.
 

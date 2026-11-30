@@ -11,10 +11,10 @@ public sealed class InitializeTicket : Activity
 {
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        // WorkflowRequestGuard has already validated the request and set requesterId from the caller's token.
+        // TicketsController has already validated the request and set requesterId from the caller's token.
         var requester = context.GetWorkflowInput<string>(TicketState.Requester);
         if (string.IsNullOrWhiteSpace(requester))
-            throw new InvalidOperationException("requesterId must be set by the execute guard.");
+            throw new InvalidOperationException("requesterId must be set by POST /api/tickets.");
 
         var values = context.GetWorkflowInput<Dictionary<string, JsonElement>>(TicketState.Attributes) ?? [];
         var attributes = JsonSerializer.SerializeToElement(values);

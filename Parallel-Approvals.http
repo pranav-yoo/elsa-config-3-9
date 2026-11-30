@@ -96,15 +96,15 @@ Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 
 ### 4. Start a fresh instance for each scenario
 # @name parallelRun
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+POST {{baseUrl}}/api/tickets
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "PARALLEL-{{$guid}}" }
+{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "PARALLEL-{{$guid}}" }
 
 ### 5. Bob finds B
 # @name bParallelTask
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### 6. Bob approves B
@@ -116,12 +116,12 @@ Content-Type: application/json
 
 ### 7. Clara finds C
 # @name cParallelTask
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 ### 8. Dan finds D
 # @name dParallelTask
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 ### 9A. C approves first
@@ -149,12 +149,12 @@ Content-Type: application/json
 { "expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Needs supporting evidence" } }
 
 ### 10. Inspect all task statuses as admin
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{parallelRun.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 
 ### 11. Alice finds E after either approval
 # @name eParallelTask
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 ### 12. Alice approves E
@@ -165,6 +165,6 @@ Content-Type: application/json
 { "expected_revision": {{eParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 13. Read the result
-# status Finished; workflowState.output.lastDecision is the last action pressed (APPROVE or REJECT).
-GET {{baseUrl}}/elsa/api/workflow-instances/{{parallelRun.response.body.$.workflowState.id}}
+# data.status Finished; data.last_decision is the last action pressed (APPROVE or REJECT).
+GET {{baseUrl}}/api/tickets/{{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}

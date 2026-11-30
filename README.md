@@ -25,7 +25,7 @@ ilworkflow.Contracts/
 ilworkflow.Core/
   WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
   Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
-  Tickets/                  Validators/ (ExecuteRequestValidator)
+  Tickets/                  Validators/ (StartTicketRequestValidator)
   Common/                   ApiException, ConfigurationJson
   DependencyInjection.cs    AddCore()
 ilworkflow.Infrastructure/
@@ -63,15 +63,19 @@ Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --l
 ```
 1. Configurator  POST /api/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
 2. Configurator  POST /api/workflow-configurations/{id}/versions/{v}/publish
-3. Requester     POST /elsa/api/workflow-definitions/{id}/execute    { "input": { "attributes": { ... } } }
+3. Requester     POST /api/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
 4. Approver      GET  /api/tasks?scope=assigned                       the task shows the stage's buttons
 5. Approver      POST /api/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Anyone        GET  /elsa/api/workflow-instances/{instanceId}       status Finished; workflowState.output.lastDecision = the last action pressed
+6. Participant   GET  /api/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
 ```
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` means the ticket ended; `lastDecision`
+shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
+
+Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
+`appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
+from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
 
 ## Requests to try, in order
 

@@ -35,7 +35,7 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 
 ## 4b. People work on the task
 
-Through `TasksController` (`/api/tasks`, `Result` envelope, snake_case). Elsa's native `/elsa/api/user-tasks` is closed by the guard's allow-list.
+Through `TasksController` (`/api/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
 
 | Request | Purpose |
 |---|---|

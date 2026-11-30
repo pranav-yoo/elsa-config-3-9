@@ -4,7 +4,7 @@
 
 | Token | Where it comes from | Handled by |
 |---|---|---|
-| Elsa login token | `POST /elsa/api/identity/login` (Development only; the guard returns 404 elsewhere) | Elsa's default JWT handler |
+| Elsa login token | `POST /elsa/api/identity/login` (only when `ElsaApi:Enabled`, which Development turns on) | Elsa's default JWT handler |
 | User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
 
 `UserTokenAuthentication` has three parts:
@@ -26,20 +26,14 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 | `workflow_supervisor` | `user-tasks:view/assign` | See and reassign tasks of workflows that list them |
 | `Supervisor` / `admin` | `user-tasks:supervise` / `*` | Everything (`IsSupervisor`) |
 
-## The guard: `WorkflowRequestGuard` (in front of `/elsa/api/*`)
+## Elsa's REST API is off by default
 
-An **allow-list**: only these Elsa endpoints are reachable; every other one returns 404, including any endpoint a future Elsa
-version adds. Tasks go through `/api/tasks`.
+`Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
+login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
+`/api/workflow-configurations`, `/api/tickets` and `/api/tasks`.
 
-| Endpoint | Rule |
-|---|---|
-| `POST workflow-definitions/{definitionId}/execute` | Signed in; stage 3 checks, then the body is rewritten |
-| `GET workflow-instances/{id}`, `GET/POST workflow-instances/{id}/journal` | Supervisors: any instance. Others: only if `WorkflowAccessService` allows (stage 7) |
-| `identity/*` | Development only |
-
-The check uses the matched endpoint's **route template** (`elsa/api/workflow-instances/{id}`), not the raw URL, so casing such
-as `/ELSA/API/USER-TASKS` or odd IDs cannot skip it. Also: any `tenant` claim returns 403 (this version supports the default
-organization only), and in Swagger preview every write returns 503.
+`WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
+default organization only), and in Swagger preview every write except login returns 503.
 
 ## Errors: `ExceptionHandlingMiddleware`
 

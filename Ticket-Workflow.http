@@ -82,27 +82,20 @@ Content-Type: application/json
 }
 
 
-### Submit through native Elsa execute
-# Expect workflowState.subStatus=Suspended. Requester is derived from your token. input.attributes is the ticket's business data; it is stored as sent.
+### Submit a ticket
+# Expect data.sub_status=Suspended. The requester is always the caller (from the token). attributes is the ticket's business data; it is stored as sent.
 # @name startTicket
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+POST {{baseUrl}}/api/tickets
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{
-  "correlationId": "CLAIM-{{$guid}}",
-  "input": {
-    "attributes": {
-      "claimAmount": 6000
-    }
-  }
-}
+{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "CLAIM-{{$guid}}", "attributes": {"claimAmount": 6000} }
 
 
 ### A: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name aTasks
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.workflowState.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 
@@ -136,7 +129,7 @@ Content-Type: application/json
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # B's bucket has a single member (Bob), so the task is assigned to him directly; no claim needed.
 # @name bTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.workflowState.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
@@ -159,7 +152,7 @@ Content-Type: application/json
 ### C: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name cTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.workflowState.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 
@@ -182,7 +175,7 @@ Content-Type: application/json
 ### D: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name dTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.workflowState.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 
@@ -203,15 +196,9 @@ Content-Type: application/json
 
 
 ### Read final instance
-# Poll until status and subStatus are Finished. workflowState.output.lastDecision=APPROVE. Faulted/Cancelled are technical states, not rejection.
+# Poll until data.status is Finished. data.last_decision=APPROVE. Faulted/Cancelled are technical states, not rejection.
 # @name finishedInstance
-GET {{baseUrl}}/elsa/api/workflow-instances/{{startTicket.response.body.$.workflowState.id}}
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
-
-
-### Read workflow journey
-# @name journey
-GET {{baseUrl}}/elsa/api/workflow-instances/{{startTicket.response.body.$.workflowState.id}}/journal
+GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 
@@ -265,7 +252,7 @@ Content-Type: application/json
 
 ### After A/D rejection: find requester correction
 # @name correctionTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 

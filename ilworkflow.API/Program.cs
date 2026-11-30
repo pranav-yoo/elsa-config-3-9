@@ -48,7 +48,7 @@ app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns thrown errors into 4x
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<WorkflowRequestGuard>();       // our rules in front of Elsa's /elsa/api endpoints
+app.UseMiddleware<WorkflowRequestGuard>();       // tenant check and Swagger-preview write block
 app.UseWorkflows();
 if (app.Environment.IsDevelopment())
 {
@@ -56,5 +56,11 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/swagger"));
 }
 app.MapControllers();
-app.MapWorkflowsApi();
+// Elsa's own REST API (/elsa/api: login, users, engine admin) is off unless ElsaApi:Enabled. It has no ticket rules, so
+// keep it off in production; tickets and tasks go through /api/tickets and /api/tasks.
+if (configuration.GetValue<bool>("ElsaApi:Enabled"))
+{
+    if (!app.Environment.IsDevelopment()) app.Logger.LogWarning("ElsaApi:Enabled is on outside Development: Elsa's whole REST API is exposed.");
+    app.MapWorkflowsApi();
+}
 await app.RunAsync();

@@ -121,12 +121,12 @@ def claim(task_id, user):
 
 
 def finished(instance, tries=40):
-    """Waits until the workflow instance is Finished and returns its output (lastDecision is the result)."""
+    """Waits until the workflow instance is Finished and returns the ticket (last_decision is the result)."""
     for _ in range(tries):
-        code, body = call("GET", f"/elsa/api/workflow-instances/{instance}", tok["requester"])
-        state = body.get("workflowState") or {} if isinstance(body, dict) else {}
-        if state.get("status") == "Finished":
-            return state.get("output", {})
+        code, body = call("GET", f"/api/tickets/{instance}", tok["requester"])
+        ticket = (body.get("data") or {}) if isinstance(body, dict) else {}
+        if ticket.get("status") == "Finished":
+            return ticket
         time.sleep(0.25)
     return {}
 
@@ -136,8 +136,8 @@ def task_status(task_id, user):
 
 
 def start(defn, attributes=None, expect=200):
-    code, body = call("POST", f"/elsa/api/workflow-definitions/{defn}/execute", tok["requester"],
-                      {"correlationId": "SMOKE-" + uuid.uuid4().hex[:8], "input": {"attributes": attributes or {}}}, expect=expect)
+    code, body = call("POST", "/api/tickets", tok["requester"],
+                      {"workflow_definition_id": defn, "correlation_id": "SMOKE-" + uuid.uuid4().hex[:8], "attributes": attributes or {}}, expect=expect)
     return code, body
 
 
@@ -165,7 +165,7 @@ check("publish", code == 200 and body["data"]["is_published"], body)
 # ---------- happy path with a custom action ----------
 code, body = start(defn, {"claimAmount": 6000} if ATTRS else None)
 check("execute", code == 200, body)
-inst = body["workflowState"]["id"]
+inst = body["data"]["id"]
 t = wait_task(inst, "alice", "available")
 check("A task available to bucket", t is not None)
 claim(t["id"], "alice")
@@ -188,20 +188,20 @@ t = wait_task(inst, "dan")
 check("correction returns to D", t is not None)
 complete(t["id"], "dan", "APPROVE")
 out = finished(inst)
-check("ticket finished with APPROVE", out.get("lastDecision") == "APPROVE", out)
-check("attribute revision incremented", str(out.get("attributeRevision")) == "2", out)
+check("ticket finished with APPROVE", out.get("last_decision") == "APPROVE", out)
+check("attribute revision incremented", str(out.get("attribute_revision")) == "2", out)
 if ATTRS:
-    hist = out.get("attributeHistory")
+    hist = out.get("attribute_history")
     hist = hist.get("$values", hist) if isinstance(hist, dict) else hist
     check("submitted attributes kept in history", hist and hist[0]["attributes"].get("claimAmount") == 6000, hist)
 
 # ---------- rejection to terminal ----------
 code, body = start(defn)
-inst = body["workflowState"]["id"]
+inst = body["data"]["id"]
 t = wait_task(inst, "alice", "available"); claim(t["id"], "alice"); complete(t["id"], "alice", "APPROVE")
 t = wait_task(inst, "bob"); complete(t["id"], "bob", "REFER_UW", {"reason": "r"})
 t = wait_task(inst, "clara"); complete(t["id"], "clara", "REJECT", {"reason": "no"})
-check("C reject -> ticket ends with REJECT", finished(inst).get("lastDecision") == "REJECT")
+check("C reject -> ticket ends with REJECT", finished(inst).get("last_decision") == "REJECT")
 
 # ---------- parallel fork / join ----------
 def fork_setup(name, join, branch_actions):
@@ -217,7 +217,7 @@ def deploy(name, setup):
     code, body = save(name, setup); check(f"{name} config", code == 200, body)
     publish(name, body["data"]["workflow_version"])
     code, body = start(name)
-    inst = body["workflowState"]["id"]
+    inst = body["data"]["id"]
     t = wait_task(inst, "pia"); complete(t["id"], "pia", "SEND")
     return inst, wait_task(inst, "quinn"), wait_task(inst, "clara")
 
@@ -234,12 +234,12 @@ check("wait ALL: join stays closed after one approval", wait_task(inst, "dan", t
 complete(tr["id"], "clara", "APPROVE")
 tj = wait_task(inst, "dan"); check("wait ALL: join opens after the last approval", tj is not None)
 complete(tj["id"], "dan", "APPROVE")
-check("wait ALL: ticket finished", finished(inst).get("lastDecision") == "APPROVE")
+check("wait ALL: ticket finished", finished(inst).get("last_decision") == "APPROVE")
 
 # wait ALL, fail fast: one REJECT ends the ticket and the other task is closed right away
 inst, tq, tr = deploy(f"smoke-allrej-{run}", fork_setup("Wait all reject", "All", both))
 complete(tq["id"], "quinn", "REJECT", {"reason": "no"})
-check("fail fast: ticket finished by REJECT", finished(inst).get("lastDecision") == "REJECT")
+check("fail fast: ticket finished by REJECT", finished(inst).get("last_decision") == "REJECT")
 check("fail fast: sibling task closed immediately", task_status(tr["id"], "clara") not in ("Assigned", "Available", "Unassigned"), task_status(tr["id"], "clara"))
 
 # wait ANY: the first approval opens the join and the other task is closed right away
@@ -248,7 +248,7 @@ complete(tr["id"], "clara", "APPROVE")
 tj = wait_task(inst, "dan"); check("wait ANY: join opens after the first approval", tj is not None)
 check("wait ANY: sibling task closed immediately", task_status(tq["id"], "quinn") not in ("Assigned", "Available", "Unassigned"), task_status(tq["id"], "quinn"))
 complete(tj["id"], "dan", "APPROVE")
-check("wait ANY: ticket finished", finished(inst).get("lastDecision") == "APPROVE")
+check("wait ANY: ticket finished", finished(inst).get("last_decision") == "APPROVE")
 
 # ---------- assignment policies and per-action deny ----------
 def new_user(name):
@@ -277,7 +277,7 @@ rr = f"smoke-rr-{run}"
 code, body = save(rr, policy_stage("RoundRobin", ["rr1", "rr2", "rr3"])); publish(rr, body["data"]["workflow_version"])
 owners = []
 for _ in range(6):
-    code, body = start(rr); inst = body["workflowState"]["id"]
+    code, body = start(rr); inst = body["data"]["id"]
     for _ in range(40):
         who = assigned_to(inst)
         if who: break
@@ -304,7 +304,7 @@ import concurrent.futures
 rrc = f"smoke-rrc-{run}"
 code, body = save(rrc, policy_stage("RoundRobin", ["rr1", "rr2", "rr3"])); publish(rrc, body["data"]["workflow_version"])
 with concurrent.futures.ThreadPoolExecutor(6) as pool:
-    burst = [b["workflowState"]["id"] for _, b in pool.map(lambda _: start(rrc), range(6))]
+    burst = [b["data"]["id"] for _, b in pool.map(lambda _: start(rrc), range(6))]
 burst_owners = []
 for inst in burst:
     for _ in range(40):
@@ -319,7 +319,7 @@ ba = f"smoke-ba-{run}"
 code, body = save(ba, policy_stage("BestAvailable", ["rr1", "rr4"])); publish(ba, body["data"]["workflow_version"])
 ba_owners = []
 for _ in range(2):
-    code, body = start(ba); inst = body["workflowState"]["id"]
+    code, body = start(ba); inst = body["data"]["id"]
     for _ in range(40):
         who = assigned_to(inst)
         if who: break
@@ -331,13 +331,13 @@ ll = f"smoke-ll-{run}"
 code, body = save(ll, policy_stage("BestAvailable", ["ll1", "ll2"])); publish(ll, body["data"]["workflow_version"])
 insts = []
 for _ in range(2):
-    code, body = start(ll); insts.append(body["workflowState"]["id"]); time.sleep(0.8)
+    code, body = start(ll); insts.append(body["data"]["id"]); time.sleep(0.8)
 first = [assigned_to(i) for i in insts]
 check("best available spreads two tickets over two members", sorted(first) == ["ll1", "ll2"], first)
 busy_done = insts[first.index("ll2")]
 t = wait_task(busy_done, "ll2"); complete(t["id"], "ll2", "APPROVE")
 finished(busy_done)
-code, body = start(ll); third = body["workflowState"]["id"]
+code, body = start(ll); third = body["data"]["id"]
 for _ in range(40):
     who = assigned_to(third)
     if who: break
@@ -351,11 +351,11 @@ code, body = save(ar, {"start_stage": "A", "stages": [
           stage_description="Check the receipts.")]})
 check("specific with rules saves", code == 200, body)
 publish(ar, body["data"]["workflow_version"])
-code, body = start(ar, {"amount": 9000}); inst = body["workflowState"]["id"]
+code, body = start(ar, {"amount": 9000}); inst = body["data"]["id"]
 t = wait_task(inst, "d2")
 check("matching assignment rule assigns its user", t is not None)
 check("stage_description is the task summary", t is not None and t.get("summary") == "Check the receipts.", t and t.get("summary"))
-code, body = start(ar, {"amount": 10}); inst = body["workflowState"]["id"]
+code, body = start(ar, {"amount": 10}); inst = body["data"]["id"]
 check("no matching rule puts the task in the members pool",
       wait_task(inst, "d1", "available") is not None and wait_task(inst, "v1", "available") is not None and assigned_to(inst) is None)
 
@@ -367,15 +367,15 @@ code, body = save(rt, {"start_stage": "A", "stages": [
     stage("B", "Specific", ["d2"], [action("APPROVE", "End")])]})
 check("action rules save", code == 200, body)
 publish(rt, body["data"]["workflow_version"])
-code, body = start(rt, {"amount": 12000}); inst = body["workflowState"]["id"]
+code, body = start(rt, {"amount": 12000}); inst = body["data"]["id"]
 complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
 check("matching action rule routes to its stage", wait_task(inst, "d2") is not None)
-code, body = start(rt, {"amount": 50, "vip": True}); inst = body["workflowState"]["id"]
+code, body = start(rt, {"amount": 50, "vip": True}); inst = body["data"]["id"]
 complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
 check("or_group: one matching condition is enough", wait_task(inst, "d2") is not None)
-code, body = start(rt, {"amount": 50}); inst = body["workflowState"]["id"]
+code, body = start(rt, {"amount": 50}); inst = body["data"]["id"]
 complete(wait_task(inst, "d1")["id"], "d1", "APPROVE")
-check("no matching action rule takes the action's own route", finished(inst).get("lastDecision") == "APPROVE")
+check("no matching action rule takes the action's own route", finished(inst).get("last_decision") == "APPROVE")
 
 # Enums take names only; a wrong name or a number is refused with the path of the field.
 code, body = save(f"smoke-enum-{run}", {"start_stage": "A", "stages": [stage("A", "Pool", ["d1"], [action("APPROVE", "End")])]}, expect=400)
@@ -383,12 +383,14 @@ check("unknown policy name is refused", code == 400 and "assignment.policy" in j
 code, body = save(f"smoke-enum2-{run}", {"start_stage": "A", "stages": [stage("A", "Bucket", ["d1"], [{"action_key": "APPROVE", "kind": 2}])]}, expect=400)
 check("numeric kind is refused", code == 400 and "actions[0].kind" in json.dumps(body), body)
 
-# Elsa API allow-list: only execute, instance read/journal and (Development) identity are reachable.
-check("native user-tasks is closed", call("GET", "/elsa/api/user-tasks", admin)[0] == 404)
-check("unlisted Elsa endpoint is closed", call("GET", "/elsa/api/workflow-definitions", admin)[0] == 404)
-check("casing does not bypass the list", call("GET", "/ELSA/API/USER-TASKS", admin)[0] == 404)
-check("instance delete is closed", call("DELETE", f"/elsa/api/workflow-instances/{inst}", admin)[0] == 404)
-check("instance read stays open", call("GET", f"/elsa/api/workflow-instances/{inst}", admin)[0] == 200)
+# Ticket reads: the requester and task participants only; anyone else gets 404.
+check("requester reads the ticket", call("GET", f"/api/tickets/{inst}", tok["requester"])[0] == 200)
+check("an unrelated user cannot read the ticket", call("GET", f"/api/tickets/{inst}", tok["v1"])[0] == 404)
+check("unknown ticket -> 404", call("GET", "/api/tickets/nope", tok["requester"])[0] == 404)
+code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": "no-such-workflow"})
+check("unknown workflow -> 404", code == 404, body)
+code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})
+check("attributes must be an object", code == 400, body)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")
