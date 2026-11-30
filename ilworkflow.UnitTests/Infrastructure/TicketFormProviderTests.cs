@@ -11,7 +11,7 @@ public class TicketFormProviderTests
     {
         var setup = new WorkflowSetup("A", [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])]);
         var form = new ResolvedUserTaskForm(new UserTaskFormReference(TicketFormProvider.ProviderName, TicketFormProvider.ReviewFormKey("A"),
-            ConfigurationJson.Write(setup)), "1", new Dictionary<string, object?>());
+            Snapshot(setup, "A", correction: false)), "1", new Dictionary<string, object?>());
         return new TicketFormProvider().ValidateAndNormalizeAsync(form, actionKey, JsonSerializer.SerializeToElement(data), TestContext.Current.CancellationToken);
     }
 
@@ -37,4 +37,19 @@ public class TicketFormProviderTests
         Assert.DoesNotContain(result.Errors!, e => e.Contains("RESUBMIT"));
         Assert.Contains(result.Errors!, e => e.Contains("older version"));
     }
+
+    [Fact]
+    public async Task A_correction_task_is_checked_against_the_declared_attributes()
+    {
+        var setup = TwoStages();
+        var form = new ResolvedUserTaskForm(new UserTaskFormReference(TicketFormProvider.ProviderName, TicketFormProvider.CorrectionFormKey,
+            Snapshot(setup, "A", correction: true)), "1", new Dictionary<string, object?>());
+        var data = JsonSerializer.SerializeToElement(new { attributes = new { amount = "lots" } });
+        var error = await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
+            new TicketFormProvider().ValidateAndNormalizeAsync(form, "RESUBMIT", data, TestContext.Current.CancellationToken));
+        Assert.Contains(error.Errors, e => e.ErrorMessage == "'amount' must be a number.");
+    }
+
+    private static string Snapshot(WorkflowSetup setup, string stage, bool correction) =>
+        new TaskSnapshot(setup, stage, correction, new ResolvedAssignment(["alice"], "alice", false), []).Write();
 }

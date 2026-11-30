@@ -55,8 +55,8 @@ public sealed class WorkflowConfigurationService(
         definition.Name = definition.DefinitionId;
         definition.MaterializerName = "Json";
         definition.StringData = builder.Build(setup);
-        definition.Inputs = [new() { Name = TicketState.Attributes, Type = typeof(object) }, new() { Name = TicketState.Requester, Type = typeof(string) }];
-        definition.Outputs = TicketOutputs();
+        definition.Inputs = TicketState.Inputs();
+        definition.Outputs = TicketState.Outputs();
         await publisher.SaveDraftAsync(definition, ct);
 
         // Elsa assigns these when the draft is stored, so copy them afterwards.
@@ -155,15 +155,6 @@ public sealed class WorkflowConfigurationService(
 
     private async Task<string> StoredHashAsync(string versionId, CancellationToken ct) => Hash((await FindVersionAsync(versionId, ct)).StringData);
 
-    /// <summary>Workflow outputs a client can read from the instance (see <see cref="TicketState"/>).</summary>
-    private static List<OutputDefinition> TicketOutputs() =>
-    [
-        new() { Name = TicketState.Requester, Type = typeof(string) },
-        new() { Name = TicketState.CurrentStage, Type = typeof(string) },
-        new() { Name = TicketState.Attributes, Type = typeof(object) },
-        new() { Name = TicketState.AttributeRevision, Type = typeof(int) },
-        new() { Name = TicketState.AttributeHistory, Type = typeof(object) }
-    ];
 
     /// <summary>
     /// PostgreSQL advisory lock held until the transaction ends. Two saves of the same definition (even on

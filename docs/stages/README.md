@@ -8,7 +8,7 @@ Read them in order the first time; later, jump to the stage you are changing.
 | 0 | [Startup](00-startup.md) | Settings, service registration, middleware order | `Program.cs`, `*/DependencyInjection.cs` |
 | 1 | [Configure](01-configure.md) | Save a workflow setup; it is validated and compiled into an Elsa flowchart | `WorkflowConfigurationService.SaveAsync`, `WorkflowConfigurationValidator`, `WorkflowDefinitionBuilder` |
 | 2 | [Publish](02-publish.md) | Freeze a version so tickets can start | `WorkflowConfigurationService.PublishAsync` |
-| 3 | [Submit a ticket](03-submit-ticket.md) | Requester starts a ticket; the request is checked and the exact version started | `TicketsController.Start`, `InitializeTicket` |
+| 3 | [Submit a ticket](03-submit-ticket.md) | Requester starts a ticket; the request is checked and the exact version started | `TicketService.StartAsync`, `InitializeTicket` |
 | 4 | [Review task](04-review-task.md) | A stage creates a user task, someone presses a button, the ticket moves on | `TicketReview`, `AssignmentResolver`, `TasksController`, `TicketFormProvider` |
 | 5 | [Correction](05-correction.md) | Ticket goes back to the requester, who resubmits | `TicketReview` (correction mode), `TicketState.AddAttributeRevision` |
 | 6 | [Parallel fork / join](06-parallel-fork-join.md) | One button opens several stages at once; a join waits for All or Any | `ParallelReview`, `SiblingTaskFinalizer`, `CheckForks` |

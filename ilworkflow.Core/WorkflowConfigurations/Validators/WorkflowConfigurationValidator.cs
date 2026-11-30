@@ -122,10 +122,6 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             context.AddFailure($"{where} lists a stage twice.");
     }
 
-    private static bool IsValidRoute(WorkflowSetup setup, IRoute route) => Enum.IsDefined(route.Kind) && (route.Kind == DestinationKind.End
-        ? route.StageKeys is not { Length: > 0 }
-        : route.StageKeys is { Length: > 0 } keys && (route.Kind == DestinationKind.Stage || keys.Length == 1)
-          && keys.All(key => key is not null && setup.FindStage(key) is not null) && keys.Distinct().Count() == keys.Length);
 
     /// <summary>Unique keys (same format as stage keys), a known type, and choices only (and always) for Choice.</summary>
     private static void CheckAttributes(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
@@ -190,7 +186,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     private static void CheckForks(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
         // Fork routes (an action's own route or a rule's) whose stages are all valid; other rules report broken routes.
-        var forks = RoutesOf(setup).Where(x => x.Route.IsFork() && IsValidRoute(setup, x.Route)).ToList();
+        var forks = ForkTopology.Forks(setup);
 
         var (branches, joins) = CheckForkShapes(setup, forks, context);
         CheckJoinSettings(setup, joins, context);
@@ -211,7 +207,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         var joins = new HashSet<string>();
         foreach (var (stage, action, route) in forks)
         {
-            var join = SharedJoin(setup, route, out var error);
+            var join = ForkTopology.JoinOf(setup, route, out var error);
             foreach (var target in route.StageKeys!)
                 if (!branches.TryAdd(target, stage.StageKey))
                     context.AddFailure($"Stage '{target}' is a branch of more than one fork.");
@@ -242,7 +238,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     private static void CheckOnlyReachableThroughFork(WorkflowSetup setup, List<(StageDefinition Stage, StageAction Action, IRoute Route)> forks,
         Dictionary<string, string> branches, HashSet<string> joins, ValidationContext<WorkflowSetup> context)
     {
-        foreach (var (stage, _, route) in RoutesOf(setup))
+        foreach (var (stage, _, route) in ForkTopology.Routes(setup))
             foreach (var target in (route.StageKeys ?? []).Where(key => key is not null))
             {
                 if (!branches.ContainsKey(target) && !joins.Contains(target)) continue;
@@ -254,41 +250,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             }
     }
 
-    /// <summary>The one stage every branch of a fork leads to. Returns null and sets <paramref name="error"/> when there is none.</summary>
-    private static string? SharedJoin(WorkflowSetup setup, IRoute fork, out string? error)
-    {
-        error = null;
-        var joins = new HashSet<string>();
-        foreach (var branch in fork.StageKeys!.Select(key => setup.FindStage(key)!))
-        {
-            var routes = ActionsOf(branch).SelectMany(action => action.Routes.Select(x => x.Route)).ToList();
-            if (routes.Any(route => route.IsFork() || route.Kind == DestinationKind.Correction || !IsValidRoute(setup, route)))
-            {
-                error = $"branch '{branch.StageKey}' can only go to the join stage or End.";
-                return null;
-            }
-            var targets = routes.Where(route => route.Kind == DestinationKind.Stage).Select(route => route.Target()!).Distinct().ToList();
-            if (targets.Count != 1)
-            {
-                error = $"branch '{branch.StageKey}' must lead to exactly one join stage.";
-                return null;
-            }
-            joins.Add(targets[0]);
-        }
 
-        if (joins.Count == 1) return joins.Single();
-        error = "all branches must lead to the same join stage.";
-        return null;
-    }
-
-    // Other rules already report missing actions or rules; these keep the fork rules from failing on them.
-    private static IEnumerable<StageAction> ActionsOf(StageDefinition stage) => (stage.Actions ?? []).Where(action => action is not null);
-
-    private static IEnumerable<(StageDefinition Stage, StageAction Action, IRoute Route)> RoutesOf(WorkflowSetup setup) =>
-        from stage in setup.Stages
-        from action in ActionsOf(stage)
-        from route in new IRoute[] { action }.Concat((action.Rules ?? []).Where(rule => rule is not null))
-        select (stage, action, route);
 
     private async Task CheckAssignmentsAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {

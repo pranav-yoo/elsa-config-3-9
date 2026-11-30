@@ -1,6 +1,6 @@
 # Stage 3: Submit a ticket
 
-The requester calls `TicketsController.Start`. Try it with [Ticket-Workflow.http](../../Ticket-Workflow.http).
+The requester calls `POST /api/tickets` (`TicketsController` → `TicketService.StartAsync`). Try it with [Ticket-Workflow.http](../../Ticket-Workflow.http).
 
 ```http
 POST /api/tickets
@@ -26,7 +26,7 @@ later) with input `requesterId` = the caller's user ID from the token (the body 
 
 ## Inside Elsa: `InitializeTicket` (first node)
 
-1. Reads `requesterId` (it must be present; `TicketsController` set it) and `attributes` (empty object if missing).
+1. Reads `requesterId` (it must be present; `TicketService` set it) and `attributes` (empty object if missing).
 2. Writes the workflow **output** through `TicketState`:
    - `requesterId`
    - `attributes`, `attributeRevision = 1`, `attributeHistory = [{ revision: 1, attributes }]`

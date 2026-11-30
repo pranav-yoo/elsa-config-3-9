@@ -38,13 +38,8 @@ public sealed class TicketReview : Activity
     /// <summary>Outcome port of a correction task: the requester resubmitted. Other tasks leave through a port named after the pressed action key.</summary>
     public const string ResubmitPort = "Resubmit";
 
-    // Values saved on this activity's context in ExecuteAsync and read back by the user task (keys of the property bag).
-    private const string SetupKey = "schema";
-    private const string StageKeyKey = "stageKey";
-    private const string AssignmentKey = "assignment";
-    private const string CorrectionKey = "correction";
-    private const string TitleKey = "title";
-    private const string NamesKey = "displayNames";
+    // The task snapshot, saved on this activity's context in ExecuteAsync and read by the user task's inputs.
+    private const string SnapshotKey = "snapshot";
 
     /// <summary>The setup snapshot this workflow version was built from (never the latest editable draft).</summary>
     [Input] public Input<string> ConfigurationJson { get; set; } = null!;
@@ -56,50 +51,48 @@ public sealed class TicketReview : Activity
 
     public TicketReview()
     {
-        // These lambdas run when Elsa creates the task. "Owner(ctx)" is this TicketReview's context,
-        // where ExecuteAsync stored the values.
+        // These lambdas run when Elsa creates the task, reading the snapshot ExecuteAsync saved on this TicketReview's context.
         Review = new UserTask
         {
             Id = "review",
-            TaskType = new(ctx => Owner(ctx).GetProperty<bool>(CorrectionKey) ? CorrectionTaskType : StageTaskType(Owner(ctx).GetProperty<string>(StageKeyKey)!)),
-            Title = new(ctx => Owner(ctx).GetProperty<string>(TitleKey)!),
-            Summary = new(ctx => GetAssignment(Owner(ctx)).Blocked ? "Assignment blocked. Supervisor reassignment required." : GetStage(Owner(ctx)).StageDescription ?? "Review this request."),
+            TaskType = new(ctx => Snapshot(ctx).TaskType),
+            Title = new(ctx => Snapshot(ctx).Title),
+            Summary = new(ctx => Snapshot(ctx).Summary),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
-            Requester = new(ctx => Person(Owner(ctx), TicketState.GetRequester(Owner(ctx).WorkflowExecutionContext))),
-            CandidateUsers = new(ctx => GetAssignment(Owner(ctx)).Candidates.Select(id => Person(Owner(ctx), id)).ToArray()),
-            Assignee = new(ctx => GetAssignment(Owner(ctx)).Assignee is { } id ? Person(Owner(ctx), id) : null),
+            Requester = new(ctx => Snapshot(ctx).Person(TicketState.GetRequester(Owner(ctx).WorkflowExecutionContext.Output))),
+            CandidateUsers = new(ctx => Snapshot(ctx).Assignment.Candidates.Select(Snapshot(ctx).Person).ToArray()),
+            Assignee = new(ctx => Snapshot(ctx).Assignment.Assignee is { } id ? Snapshot(ctx).Person(id) : null),
             // Snapshot: keep the candidate list as it was when the task was created.
             MembershipResolutionMode = new(UserTaskMembershipResolutionMode.Snapshot),
-            TaskData = new(ctx => TicketState.GetAttributes(Owner(ctx).WorkflowExecutionContext)),
-            ActionDefinitions = new(ctx => GetButtons(Owner(ctx))),
-            // TicketFormProvider validates the completion data. The key tells it which stage's rules apply.
-            Form = new(ctx => new UserTaskFormReference(TicketFormProvider.ProviderName, FormKey(Owner(ctx)), Owner(ctx).GetProperty<string>(SetupKey)))
+            TaskData = new(ctx => TicketState.GetAttributes(Owner(ctx).WorkflowExecutionContext.Output)),
+            ActionDefinitions = new(ctx => Snapshot(ctx).Buttons),
+            // The form's binding is the task snapshot: TicketFormProvider validates the decision against it.
+            Form = new(ctx => new UserTaskFormReference(TicketFormProvider.ProviderName,
+                Snapshot(ctx).Correction ? TicketFormProvider.CorrectionFormKey : TicketFormProvider.ReviewFormKey(Snapshot(ctx).StageKey),
+                Owner(ctx).GetProperty<string>(SnapshotKey)))
         };
     }
 
+    /// <summary>The snapshot of a TicketReview's task (also read by <see cref="ParallelReview"/> for its branches).</summary>
+    public static TaskSnapshot ReadSnapshot(ActivityExecutionContext review) => TaskSnapshot.Read(review.GetProperty<string>(SnapshotKey)!);
+
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        var setupJson = ConfigurationJson.Get(context);
-        var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(setupJson);
+        var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
         var stage = setup.FindStage(StageKey.Get(context)) ?? throw new InvalidOperationException($"Unknown stage '{StageKey.Get(context)}'.");
         var correction = Correction.Get(context);
         var workflow = context.WorkflowExecutionContext;
 
         // A correction always goes back to the requester. A review goes to the stage's members.
-        var requester = TicketState.GetRequester(workflow);
+        var requester = TicketState.GetRequester(workflow.Output);
         var assignment = correction
             ? new ResolvedAssignment([requester], requester, false)
-            : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment, TicketState.GetAttributes(workflow),
+            : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment, TicketState.GetAttributes(workflow.Output),
                 workflow.Workflow.Identity.DefinitionId, stage.StageKey, context.CancellationToken);
+        var names = await ResolveNamesAsync(context, [requester, .. assignment.Candidates]);
 
-        context.SetProperty(SetupKey, setupJson);
-        context.SetProperty(StageKeyKey, stage.StageKey);
-        context.SetProperty(AssignmentKey, Core.Common.ConfigurationJson.Write(assignment));
-        context.SetProperty(CorrectionKey, correction);
-        context.SetProperty(TitleKey, correction ? "Correct and resubmit: " + stage.StageTitle : stage.StageTitle);
-        context.SetProperty(NamesKey, Core.Common.ConfigurationJson.Write(await ResolveNamesAsync(context, [requester, .. assignment.Candidates])));
-
-        workflow.Output[TicketState.CurrentStage] = stage.StageKey;
+        context.SetProperty(SnapshotKey, new TaskSnapshot(setup, stage.StageKey, correction, assignment, names).Write());
+        TicketState.SetStage(workflow.Output, stage.StageKey);
 
         await context.ScheduleActivityAsync(Review, OnReviewCompletedAsync);
     }
@@ -109,25 +102,27 @@ public sealed class TicketReview : Activity
         var context = completed.TargetContext;
         var workflow = context.WorkflowExecutionContext;
         var stimulus = context.GetWorkflowInput<UserTaskStimulus>(UserTask.InputKey);
+        var snapshot = ReadSnapshot(context);
 
-        if (context.GetProperty<bool>(CorrectionKey))
+        if (snapshot.Correction)
         {
-            // TicketFormProvider has already checked the data shape.
-            var attributes = stimulus.CompletionData!.Value.GetProperty(TicketState.Attributes).Clone();
-            TicketState.AddAttributeRevision(workflow, attributes);
+            // TicketFormProvider has already checked the RESUBMIT data against the declared attributes.
+            TicketState.AddAttributeRevision(workflow.Output, stimulus.CompletionData!.Value.GetProperty("attributes").Clone());
             await context.CompleteActivityWithOutcomesAsync(ResubmitPort);
             return;
         }
 
-        // Use the key exactly as configured, whatever casing the client sent. The action's rules may pick another route,
+        // Record the key as configured, whatever casing the client sent. The action's rules may pick another route,
         // which leaves through its own port (see WorkflowDefinitionBuilder).
-        var action = GetStage(context).Actions!.First(x => string.Equals(x.ActionKey, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
-        workflow.Output[TicketState.LastDecision] = action.ActionKey;
-        await context.CompleteActivityWithOutcomesAsync(RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(workflow)).Port);
+        var action = snapshot.Action(stimulus.ActionKey!);
+        TicketState.SetDecision(workflow.Output, action.ActionKey);
+        await context.CompleteActivityWithOutcomesAsync(RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(workflow.Output)).Port);
     }
 
     private static ActivityExecutionContext Owner(ExpressionExecutionContext context) =>
         context.GetActivityExecutionContext().ParentActivityExecutionContext!;
+
+    private static TaskSnapshot Snapshot(ExpressionExecutionContext context) => ReadSnapshot(Owner(context));
 
     // Elsa stores whatever name each participant carries when the task is created; without one the task shows only IDs.
     // The names come from the participant directory (Elsa Identity), looked up once per task.
@@ -137,21 +132,4 @@ public sealed class TicketReview : Activity
         var named = await context.GetRequiredService<IUserTaskParticipantDirectory>().ResolveDisplayNamesAsync(people, context.CancellationToken);
         return named.ToDictionary(p => p.Id, p => p.DisplayName);
     }
-
-    private static ParticipantReference Person(ActivityExecutionContext owner, string id) =>
-        TicketState.User(id, Core.Common.ConfigurationJson.Read<Dictionary<string, string?>>(owner.GetProperty<string>(NamesKey)!).GetValueOrDefault(id));
-
-    private static ResolvedAssignment GetAssignment(ActivityExecutionContext owner) =>
-        Core.Common.ConfigurationJson.Read<ResolvedAssignment>(owner.GetProperty<string>(AssignmentKey)!);
-
-    private static StageDefinition GetStage(ActivityExecutionContext owner) =>
-        Core.Common.ConfigurationJson.Read<WorkflowSetup>(owner.GetProperty<string>(SetupKey)!).FindStage(owner.GetProperty<string>(StageKeyKey)!)!;
-
-    private static UserTaskActionDefinition[] GetButtons(ActivityExecutionContext owner) =>
-        owner.GetProperty<bool>(CorrectionKey)
-            ? [new(TaskActionKeys.Resubmit, "Resubmit")]
-            : GetStage(owner).Actions!.Select(action => new UserTaskActionDefinition(action.ActionKey, action.DisplayLabel)).ToArray();
-
-    private static string FormKey(ActivityExecutionContext owner) =>
-        owner.GetProperty<bool>(CorrectionKey) ? TicketFormProvider.CorrectionFormKey : TicketFormProvider.ReviewFormKey(owner.GetProperty<string>(StageKeyKey)!);
 }

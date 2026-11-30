@@ -17,7 +17,7 @@ Configurator token
 
 Requester token
   -> POST /api/tickets
-  -> TicketsController: authenticate, validate, pin version, requester from the token
+  -> TicketService: authenticate, validate, pin version, requester from the token
   -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
   -> generated flowchart
@@ -85,9 +85,9 @@ Custom action labels represented as nested `Input<string>` inside literal JSON f
 
 ## Attributes, revisions and correction
 
-`input.attributes` is the ticket's business data. The API stores it but does not interpret it: there is no attribute schema and no conditional routing for now. `InitializeTicket` saves it as revision 1 in workflow output (`attributes`, `attributeRevision`, `attributeHistory`). Completed activity contexts can be pruned, so final outcome/history must not live only in `ActivityExecutionContext.Properties`.
+`attributes` is the ticket's business data, checked against the version's declared `attributes`; rules route and assign on it. `TicketState` (the ticket record, the only module that knows the output keys) saves it as revision 1 in workflow output (`attributes`, `attributeRevision`, `attributeHistory`). Completed activity contexts can be pruned, so final outcome/history must not live only in `ActivityExecutionContext.Properties`.
 
-Pending review tasks have a snapshot of their task data and form binding. Form validation must use that binding, not the latest editable database configuration. Review accepts string `reason`/`comment` only; attributes are frozen. An action with `require_reason` needs a nonblank reason. Elsa itself rejects action keys the task does not offer (422 `invalid-action`).
+Pending review tasks carry a `TaskSnapshot` (their stage, kind, assignment and names), which is also their form binding. Form validation must use that binding, not the latest editable database configuration. Review accepts string `reason`/`comment` only; attributes are frozen. An action with `require_reason` needs a nonblank reason. Elsa itself rejects action keys the task does not offer (422 `invalid-action`).
 
 Correction creates an assigned task for the original requester. Resubmit supplies a new `attributes` object, appends a revision and completes with the `Resubmit` outcome. The graph fixes the return stage using the correction destination's `stageKey`. D -> correction -> D intentionally does not rerun earlier stages.
 
@@ -97,7 +97,7 @@ Middleware runs after authentication/authorization and before native Elsa handle
 
 `SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
-`TicketsController.Start` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
+`TicketService.StartAsync` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 

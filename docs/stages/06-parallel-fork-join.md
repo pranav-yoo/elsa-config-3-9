@@ -17,7 +17,7 @@ Try it with [Fork-Join-Example.http](../../Fork-Join-Example.http) or [Parallel-
 | Step | Rule |
 |---|---|
 | `CheckActions` | A fork is a `Stage` route; `Correction` takes exactly one stage key |
-| `CheckForkShapes` | A stage is a branch of only one fork. A branch's routes each have one stage key, go only to the join stage or `End` (never Correction), and all branches reach the **same** join stage. That join stage must set `join` |
+| `CheckForkShapes` (uses `ForkTopology`, shared with the builder) | A stage is a branch of only one fork. A branch's routes each have one stage key, go only to the join stage or `End` (never Correction), and all branches reach the **same** join stage. That join stage must set `join` |
 | `CheckJoinSettings` | `join` is only allowed on a stage that a fork leads to |
 | `CheckOnlyReachableThroughFork` | A branch is entered only by its own fork, and a join only from its branches |
 | (end) | The start stage cannot be a branch or a join |

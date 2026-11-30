@@ -9,7 +9,7 @@ namespace IlWorkflow.API.Controllers;
 
 /// <summary>
 /// Task API: a thin wrapper over Elsa's <see cref="IUserTaskManager"/> that adds the <c>Result&lt;T&gt;</c> envelope and snake_case.
-/// Elsa applies the access rules (candidates, owner, revisions, form validation). Commands return 202 (accepted), 400 (bad action or data), 404 or 409 (the task changed: reload and retry).
+/// Elsa applies the access rules (candidates, owner, revisions, form validation). Command outcomes: see <see cref="TaskOutcomes"/>.
 /// </summary>
 [ApiController]
 [Route("api/tasks")]
@@ -43,47 +43,27 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
 
     [HttpPost("{taskId}/claim")]
     public async Task<IActionResult> Claim(string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        Send(await manager.ClaimAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
+        TaskOutcomes.From(await manager.ClaimAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
     [HttpPost("{taskId}/release")]
     public async Task<IActionResult> Release(string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        Send(await manager.ReleaseAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
+        TaskOutcomes.From(await manager.ReleaseAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
     /// <summary>Reassign (owner or supervisor). Elsa stores the new owner as given, so the display name is looked up first.</summary>
     [HttpPost("{taskId}/assign")]
     public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct)
     {
         var assignee = (await people.ResolveDisplayNamesAsync([TicketState.User(request.UserId)], ct)).Single();
-        return Send(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, assignee, request.Reason!, request.OperationId),
+        return TaskOutcomes.From(await manager.AssignAsync("", taskId, new(request.ExpectedRevision!.Value, assignee, request.Reason!, request.OperationId),
             await ActorAsync(ct), ct));
     }
 
     /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
     [HttpPost("{taskId}/complete")]
     public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct) =>
-        Send(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
+        TaskOutcomes.From(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
             await ActorAsync(ct), ct));
 
     private async Task<UserTaskActor> ActorAsync(CancellationToken ct) =>
         await identities.ResolveAsync(User, ct) ?? throw new ApiException(403, "Unknown task user.");
-
-    // Elsa refusals caused by the request itself (wrong button, missing reason, invalid data), not by the task's state.
-    private static readonly HashSet<string> RequestErrors =
-        ["form-invalid", "form-required", "invalid-action", "reason-required", "reserved-action", "invalid-priority", "excluded-assignee", "cross-tenant-assignee"];
-
-    private static ObjectResult Send(UserTaskOperationResult result)
-    {
-        if (result.Accepted)
-            return ApiResultHelper.Accepted(new { task = result.Task, operation = result.Operation }, "Accepted. The next task may take a moment to appear.");
-
-        var code = result.ConflictCode ?? "conflict";
-        var (status, message) = code switch
-        {
-            "not-found" => (StatusCodes.Status404NotFound, "Task not found."),
-            "payload-too-large" => (StatusCodes.Status413PayloadTooLarge, "Request is too large."),
-            _ when RequestErrors.Contains(code) => (StatusCodes.Status400BadRequest, $"The task refused this request ({code}). Check the action key and data."),
-            _ => (StatusCodes.Status409Conflict, "Conflict. Reload the task and retry.")
-        };
-        return ApiResultHelper.Create(status, new { code, task = result.Task, operation = result.Operation }, message);
-    }
 }

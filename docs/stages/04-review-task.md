@@ -17,7 +17,8 @@ It creates an Elsa **user task** (an inbox item with buttons), waits, and contin
    | `Bucket` with several | Unassigned; every eligible member can claim it |
 
    "Blocked" never means "approved": the task waits until a supervisor assigns it.
-3. Saves what the task needs on the activity's property bag: setup JSON, stage key, assignment, correction flag, title.
+3. Saves one `TaskSnapshot` on the activity's context: setup version, stage key, correction flag, assignment and display names.
+   The `UserTask` inputs read it, and it is the task form's binding, so `TicketFormProvider` validates the decision against it.
 4. Sets workflow output `currentStage`.
 5. Schedules its child `UserTask`. **The workflow now suspends**: Elsa saves it to PostgreSQL with a bookmark. No thread waits.
 

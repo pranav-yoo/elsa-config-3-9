@@ -35,8 +35,7 @@ public sealed class WorkflowDefinitionBuilder
             Connect(StartNode, "Done", StageNode(setup.StartStage));
 
             // Branch stages of a fork live inside its ParallelReview node, so they get no flowchart node of their own.
-            var branchStages = setup.Stages.SelectMany(stage => stage.Actions!).SelectMany(action => action.Routes)
-                .Where(x => x.Route.IsFork()).SelectMany(x => x.Route.StageKeys!).ToHashSet();
+            var branchStages = ForkTopology.BranchStages(setup);
             foreach (var stage in setup.Stages.Where(stage => !branchStages.Contains(stage.StageKey))) AddStage(stage);
 
             return ConfigurationJson.Write(new
@@ -64,12 +63,12 @@ public sealed class WorkflowDefinitionBuilder
         {
             var fork = $"fork_{stage.StageKey}_{port.Replace(':', '_')}";
             var branches = route.StageKeys!.Select(key => setup.FindStage(key)!).ToList();
-            // Every branch leads to the same join stage, which says whether to wait for All branches or Any one.
-            var join = branches[0].Actions!.SelectMany(a => a.Routes).First(x => x.Route.Kind == DestinationKind.Stage).Route.Target()!;
+            // Every branch leads to the same join stage (the validator has checked it), which says whether to wait for All or Any.
+            var join = ForkTopology.JoinOf(setup, route, out _)!;
             _activities.Add(new
             {
                 id = fork, type = "Tickets.ParallelReview", version = 1,
-                configurationJson = Literal(_snapshot), join = Literal(setup.FindStage(join)!.Join.ToString()!),
+                join = Literal(setup.FindStage(join)!.Join.ToString()!),
                 branches = branches.Select(branch => Review($"{fork}_{branch.StageKey}", branch.StageKey)).ToArray()
             });
             Connect(StageNode(stage.StageKey), port, fork);

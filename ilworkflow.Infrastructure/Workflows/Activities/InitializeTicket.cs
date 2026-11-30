@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 
@@ -11,18 +9,8 @@ public sealed class InitializeTicket : Activity
 {
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        // TicketsController has already validated the request and set requesterId from the caller's token.
-        var requester = context.GetWorkflowInput<string>(TicketState.Requester);
-        if (string.IsNullOrWhiteSpace(requester))
-            throw new InvalidOperationException("requesterId must be set by POST /api/tickets.");
-
-        var values = context.GetWorkflowInput<Dictionary<string, JsonElement>>(TicketState.Attributes) ?? [];
-        var attributes = JsonSerializer.SerializeToElement(values);
-
-        var workflow = context.WorkflowExecutionContext;
-        workflow.Output[TicketState.Requester] = requester;
-        TicketState.AddAttributeRevision(workflow, attributes);
-
+        // POST /api/tickets has already validated the request and set the requester from the caller's token.
+        TicketState.Initialize(context);
         await context.CompleteActivityAsync();
     }
 }

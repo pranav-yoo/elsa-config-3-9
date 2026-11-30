@@ -23,8 +23,6 @@ public sealed class ParallelReview : Activity
 
     private const string ArrivedKey = "arrived";
 
-    /// <summary>The setup snapshot, used to find where each pressed action leads.</summary>
-    [Input] public Input<string> ConfigurationJson { get; set; } = null!;
     /// <summary>"All" or "Any".</summary>
     [Input] public Input<string> Join { get; set; } = null!;
     public ICollection<IActivity> Branches { get; set; } = [];
@@ -35,14 +33,11 @@ public sealed class ParallelReview : Activity
     private async ValueTask OnBranchCompletedAsync(ActivityCompletedContext completed)
     {
         var context = completed.TargetContext;
-        var branch = (TicketReview)completed.ChildContext.Activity;
         var stimulus = completed.ChildContext.GetWorkflowInput<UserTaskStimulus>(Elsa.UserTasks.Activities.UserTask.InputKey);
 
-        var setup = Core.Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
-        var action = setup.FindStage(branch.StageKey.Get(completed.ChildContext))!.Actions!
-            .First(x => string.Equals(x.ActionKey, stimulus.ActionKey, StringComparison.OrdinalIgnoreCase));
+        var action = TicketReview.ReadSnapshot(completed.ChildContext).Action(stimulus.ActionKey!);
         // A branch goes to the join stage or ends the ticket; its rules can choose between the two.
-        var (route, _) = RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(context.WorkflowExecutionContext));
+        var (route, _) = RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(context.WorkflowExecutionContext.Output));
 
         if (route.Kind == DestinationKind.End)
         {

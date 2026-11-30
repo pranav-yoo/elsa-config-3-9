@@ -27,7 +27,7 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         // 2. Global supervisors and the requester may always read it.
         if (PermissionChecks.IsSupervisor(user)) return true;
         var subject = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        if (instance.WorkflowState.Output.TryGetValue(TicketState.Requester, out var requester) && requester?.ToString() == subject) return true;
+        if (subject is not null && TicketState.GetRequester(instance.WorkflowState.Output) == subject) return true;
 
         // 3. Supervisors listed in the configuration version this instance runs.
         if (subject is not null && await IsListedSupervisorAsync(instance.DefinitionVersionId, subject, ct)) return true;
