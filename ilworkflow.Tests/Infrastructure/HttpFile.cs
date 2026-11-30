@@ -7,7 +7,8 @@ namespace ilworkflow.Tests.Infrastructure;
 public sealed record HttpFileRequest(string Name, string Template, int[] Expected);
 
 /// <summary>
-/// Reads the MAIN SEQUENCE (everything before <c># END MAIN SEQUENCE</c>) of a <c>.http</c> file and
+/// Reads the MAIN SEQUENCE (everything before <c># END MAIN SEQUENCE</c>, or the whole file) of a <c>.http</c> file: every
+/// request, named or not (unnamed ones are called "#n", n = section number), with <c># @expect</c> statuses. It
 /// expands <c>{{variable}}</c>, <c>{{$guid}}</c> and <c>{{name.response.body.$.path[0].x}}</c> references.
 /// </summary>
 public sealed partial class HttpFile
@@ -17,15 +18,18 @@ public sealed partial class HttpFile
         Source = File.ReadAllText(path).Split("# END MAIN SEQUENCE")[0];
         foreach (Match match in VariableRegex().Matches(Source))
             Variables[match.Groups[1].Value] = match.Groups[2].Value.TrimEnd('\r');
+        var index = 0;
         foreach (var section in SectionRegex().Split(Source))
         {
+            index++;
+            // Every section with a live request line runs; commented-out requests ("# POST ...") do not.
+            if (!RequestLineRegex().IsMatch(section.Replace("\r\n", "\n"))) continue;
             var named = NameRegex().Match(section);
-            if (!named.Success) continue;
             var expect = ExpectRegex().Match(section);
             var expected = expect.Success
                 ? expect.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
                 : [200, 201, 202];
-            Requests.Add(new HttpFileRequest(named.Groups[1].Value, section.Replace("\r\n", "\n"), expected));
+            Requests.Add(new HttpFileRequest(named.Success ? named.Groups[1].Value : $"#{index}", section.Replace("\r\n", "\n"), expected));
         }
     }
 
@@ -91,7 +95,7 @@ public sealed partial class HttpFile
     [GeneratedRegex(@"\{\{(.*?)\}\}")]
     private static partial Regex ReferenceRegex();
 
-    [GeneratedRegex(@"^(GET|POST|PUT|DELETE) (\S+)\n(.*)", RegexOptions.Multiline | RegexOptions.Singleline)]
+    [GeneratedRegex(@"^(GET|POST|PUT|PATCH|DELETE|HEAD) (\S+)\n(.*)", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex RequestLineRegex();
 
     [GeneratedRegex(@"(\w+)|\[(\d+)\]")]

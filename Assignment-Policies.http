@@ -358,6 +358,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 #####################################################################
 
 ### F1. "policy": "Pool" -> 400 with the error under "$.configuration.stages[0].assignment.policy"
+# @expect 400
 POST {{baseUrl}}/api/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json

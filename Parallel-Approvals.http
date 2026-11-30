@@ -5,6 +5,9 @@
 @definitionId = parallel-claim-v1
 @samplePassword = Password123!
 @aliceId = PASTE_CONFIGURED_ALICE_USER_ID
+@bobId = PASTE_CONFIGURED_BOB_USER_ID
+@claraId = PASTE_CONFIGURED_CLARA_USER_ID
+@danId = PASTE_CONFIGURED_DAN_USER_ID
 
 ### 1. Log in as internal admin
 # @name parallelAdmin
@@ -56,7 +59,7 @@ Content-Type: application/json
     "stages": [
       {
         "stage_key": "B", "stage_title": "B - Initial review",
-        "assignment": { "policy": "Specific", "members": ["c73b4b68d73d6e2b"] },
+        "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["C", "D"] },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
@@ -64,7 +67,7 @@ Content-Type: application/json
       },
       {
         "stage_key": "C", "stage_title": "C - Clara review",
-        "assignment": { "policy": "Specific", "members": ["57cdff015b09629b"] },
+        "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
@@ -72,7 +75,7 @@ Content-Type: application/json
       },
       {
         "stage_key": "D", "stage_title": "D - Dan review",
-        "assignment": { "policy": "Specific", "members": ["b8d227eec7f9b8e9"] },
+        "assignment": { "policy": "Specific", "members": ["{{danId}}"] },
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
@@ -125,28 +128,20 @@ GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 ### 9A. C approves first
-# D is canceled. Try 9B on the same instance to see a late completion rejected.
+# D is cancelled: only the first approval counts (join "Any").
 POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
-### 9B. D approves first, or after C rejects
-# On a fresh instance, D can win immediately. After 9C, D can still approve.
-POST {{baseUrl}}/api/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/complete
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{ "expected_revision": {{dParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
-
-### 9C. C rejects
-# The ticket ends immediately (REJECT goes to End) and D is cancelled.
-POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{ "expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Needs supporting evidence" } }
+### 9B. OPTIONAL, on a fresh instance instead of 9A: C rejects
+# The ticket ends immediately (REJECT goes to End) and D is cancelled. Remove the leading "# " to run it.
+# POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
+# Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+# Content-Type: application/json
+#
+# { "expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Needs supporting evidence" } }
 
 ### 10. Inspect all task statuses as admin
 GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{parallelRun.response.body.$.data.id}}
@@ -156,6 +151,15 @@ Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 # @name eParallelTask
 GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+
+### 11B. EXPECTED 409: D approves too late (D was cancelled when C approved, before E opened)
+# On a fresh instance D can win instead: run this before 9A.
+# @expect 409
+POST {{baseUrl}}/api/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{dParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 12. Alice approves E
 POST {{baseUrl}}/api/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/complete

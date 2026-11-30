@@ -13,7 +13,7 @@ user tasks (inbox items with buttons such as Approve / Reject).
 | ilworkflow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
 | ilworkflow.API | `Program.cs`, controllers, middleware, settings. |
 | ilworkflow.UnitTests | Fast tests (no server, no database): `dotnet test ilworkflow.UnitTests`. |
-| ilworkflow.Tests | Live API tests (need a running API and PostgreSQL; currently outdated, see Verify). |
+| ilworkflow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
 
 ### Where things live
 
@@ -200,9 +200,12 @@ parallel fork with wait all / wait any):
 python Tests/smoke_workflow.py --attributes
 ```
 
-`dotnet test ilworkflow.UnitTests` runs 40 fast tests for the validators, `AssignmentResolver` and the flowchart builder.
-The C# live tests in `ilworkflow.Tests` still target the removed conditional-routing feature and need updating before use.
+`dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
+`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user IDs from
+the `configured-*` users of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
+(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
+`ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.
 
 ## Not included yet
 
-Conditional routing on attribute values, all-approver/quorum policies, notifications, SLA escalation, attachments and external identity providers.
+All-approver/quorum policies, notifications, SLA escalation, attachments and external identity providers.

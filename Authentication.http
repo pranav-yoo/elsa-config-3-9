@@ -189,6 +189,22 @@ Content-Type: application/json
 }
 
 
+### Create configured-bella IF MISSING
+# Used by Assignment-Policies.http and Fork-Join-Example.http.
+# @name createUserBella
+POST {{baseUrl}}/elsa/api/identity/users
+Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-bella",
+  "password": "{{samplePassword}}",
+  "roles": [
+    "Approver"
+  ]
+}
+
+
 ### Create configured-bob IF MISSING
 # Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
 # @name createUserBob
