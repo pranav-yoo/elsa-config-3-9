@@ -225,7 +225,7 @@ public sealed partial class WorkflowConfigurationValidator : AbstractValidator<W
 
             if (assignment.Policy == AssignmentPolicy.Specific && assignment.Members.Length != 1)
                 context.AddFailure($"Specific assignment in '{stage.Key}' needs exactly one member.");
-            if (assignment.Policy is AssignmentPolicy.RoundRobin or AssignmentPolicy.LeastLoaded or AssignmentPolicy.BestAvailable && assignment.Members.Length < 2)
+            if (assignment.Policy is AssignmentPolicy.RoundRobin or AssignmentPolicy.BestAvailable && assignment.Members.Length < 2)
                 context.AddFailure($"{assignment.Policy} assignment in '{stage.Key}' needs at least two members.");
         }
     }

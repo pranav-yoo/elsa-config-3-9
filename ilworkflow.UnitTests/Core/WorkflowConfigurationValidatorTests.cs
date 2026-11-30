@@ -143,7 +143,6 @@ public class WorkflowConfigurationValidatorTests
 
     [Theory]
     [InlineData(AssignmentPolicy.RoundRobin)]
-    [InlineData(AssignmentPolicy.LeastLoaded)]
     [InlineData(AssignmentPolicy.BestAvailable)]
     public async Task Automatic_assignment_needs_at_least_two_members(AssignmentPolicy policy)
     {

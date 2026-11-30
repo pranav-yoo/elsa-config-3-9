@@ -292,7 +292,7 @@ for inst in burst:
     burst_owners.append(who)
 check("round robin under concurrency assigns every ticket", all(o in ("rr1", "rr2", "rr3") for o in burst_owners), burst_owners)
 
-# BestAvailable (the former count-based round robin): rr4 is new, rr1 already has tasks, so rr4 is picked until it catches up.
+# BestAvailable: rr1 still has two open round-robin tasks, rr4 has none, so rr4 is picked until its open tasks catch up.
 ba = f"smoke-ba-{run}"
 code, body = save(ba, policy_stage("BestAvailable", ["rr1", "rr4"])); publish(ba, body["data"]["workflow_version"])
 ba_owners = []
@@ -303,15 +303,15 @@ for _ in range(2):
         if who: break
         time.sleep(0.25)
     ba_owners.append(who)
-check("best available picks the member with the fewest tasks overall", ba_owners == ["rr4", "rr4"], ba_owners)
+check("best available picks the member with the fewest open tasks", ba_owners == ["rr4", "rr4"], ba_owners)
 
 ll = f"smoke-ll-{run}"
-code, body = save(ll, policy_stage("LeastLoaded", ["ll1", "ll2"])); publish(ll, body["data"]["workflow_version"])
+code, body = save(ll, policy_stage("BestAvailable", ["ll1", "ll2"])); publish(ll, body["data"]["workflow_version"])
 insts = []
 for _ in range(2):
     code, body = start(ll); insts.append(body["workflowState"]["id"]); time.sleep(0.8)
 first = [assigned_to(i) for i in insts]
-check("least loaded spreads two tickets over two members", sorted(first) == ["ll1", "ll2"], first)
+check("best available spreads two tickets over two members", sorted(first) == ["ll1", "ll2"], first)
 busy_done = insts[first.index("ll2")]
 t = wait_task(busy_done, "ll2"); complete(t["id"], "ll2", "APPROVE")
 finished(busy_done)
@@ -320,7 +320,7 @@ for _ in range(40):
     who = assigned_to(third)
     if who: break
     time.sleep(0.25)
-check("least loaded picks the member with fewer open tasks", who == "ll2", who)
+check("best available picks the member whose work was finished", who == "ll2", who)
 
 # per-action deny: d1 may not APPROVE, v1 and v2 may press nothing (view only), d2 may do everything
 dn = f"smoke-deny-{run}"

@@ -5,7 +5,7 @@ public class AssignmentResolverTests
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, params string[] approvers) =>
         new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad()).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
 
-    private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, (int Open, int Ever)> counts, params string[] approvers) =>
+    private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, Dictionary<string, int> counts, params string[] approvers) =>
         new AssignmentResolver(new FakeDirectory(approvers), new FakeLoad(counts)).ResolveAsync(assignment, "wf", "A", CancellationToken.None);
 
     [Fact]
@@ -64,20 +64,12 @@ public class AssignmentResolverTests
     }
 
     [Fact]
-    public async Task Best_available_picks_the_member_assigned_the_fewest_tasks_overall()
+    public async Task Best_available_picks_the_member_with_the_fewest_open_tasks()
     {
-        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (0, 5), ["b"] = (3, 2), ["c"] = (0, 4) };
-        var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["a", "b", "c"]), counts, "a", "b", "c");
+        var open = new Dictionary<string, int> { ["a"] = 4, ["b"] = 1, ["c"] = 2 };
+        var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["a", "b", "c"]), open, "a", "b", "c");
         Assert.Equal("b", result.Assignee);
         Assert.Equal(["b"], result.Candidates); // only the chosen member sees the task
-    }
-
-    [Fact]
-    public async Task Least_loaded_picks_the_member_with_the_fewest_open_tasks()
-    {
-        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (0, 5), ["b"] = (3, 2), ["c"] = (1, 4) };
-        var result = await ResolveAsync(new(AssignmentPolicy.LeastLoaded, ["a", "b", "c"]), counts, "a", "b", "c");
-        Assert.Equal("a", result.Assignee);
     }
 
     [Fact]
@@ -90,8 +82,8 @@ public class AssignmentResolverTests
     [Fact]
     public async Task Members_without_the_role_are_never_picked()
     {
-        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (9, 9), ["b"] = (0, 0) };
-        var result = await ResolveAsync(new(AssignmentPolicy.LeastLoaded, ["a", "b"]), counts, "a");
+        var open = new Dictionary<string, int> { ["a"] = 9, ["b"] = 0 };
+        var result = await ResolveAsync(new(AssignmentPolicy.BestAvailable, ["a", "b"]), open, "a");
         Assert.Equal("a", result.Assignee);
     }
 
@@ -102,7 +94,7 @@ public class AssignmentResolverTests
         Assert.True(result.Blocked);
     }
 
-    private static async Task<string?[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, (int Open, int Ever)>? counts, params string[] approvers)
+    private static async Task<string?[]> RotateAsync(AssignmentDefinition assignment, int tickets, Dictionary<string, int>? counts, params string[] approvers)
     {
         var load = new FakeLoad(counts);
         var resolver = new AssignmentResolver(new FakeDirectory(approvers), load);
@@ -125,7 +117,7 @@ public class AssignmentResolverTests
     [Fact]
     public async Task Round_robin_ignores_task_counts()
     {
-        var counts = new Dictionary<string, (int Open, int Ever)> { ["a"] = (50, 99), ["b"] = (0, 0) };
+        var counts = new Dictionary<string, int> { ["a"] = 50, ["b"] = 0 };
         var owners = await RotateAsync(new(AssignmentPolicy.RoundRobin, ["a", "b"]), 4, counts, "a", "b");
         Assert.Equal(["a", "b", "a", "b"], owners);
     }

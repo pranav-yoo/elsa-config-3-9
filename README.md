@@ -148,9 +148,8 @@ Published versions never change; running tickets keep the version they started w
       so every task, including a ticket coming back after a correction, takes the next turn. Two tickets reaching the stage
       at the same instant can both go to the same member; the order then continues. A member who lost the Approver role is
       skipped and the next member takes that turn.
-    - `BestAvailable`: the member who has been assigned the fewest tasks overall, across all workflows (2+ members).
-    - `LeastLoaded`: the member with the fewest open tasks right now (2+ members).
-    - For `BestAvailable` and `LeastLoaded`, ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
+    - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; finished work does not count (2+ members).
+      Ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
 - **`actions[].denied_members`**: user IDs who may not press that button, on every route. A pool member denied every action can see the task but never complete it.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).

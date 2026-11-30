@@ -29,14 +29,14 @@ public sealed class FakeDirectory(params string[] approvers) : IApproverDirector
         Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole ? approvers.Contains(id) : role == WorkflowSetup.SupervisorRole && id == "sam");
 }
 
-/// <summary>Stands in for Elsa's task query: fixed open and all-time counts per user (users not listed have none).</summary>
-public sealed class FakeLoad(Dictionary<string, (int Open, int Ever)>? counts = null) : IAssignmentLoad
+/// <summary>Stands in for Elsa's task query: fixed open-task counts per user (users not listed have none).</summary>
+public sealed class FakeLoad(Dictionary<string, int>? openTasks = null) : IAssignmentLoad
 {
     /// <summary>Review tasks Elsa has created for the stage so far; a test raises it after each assignment, as Elsa would.</summary>
     public int StageTasks { get; set; }
 
-    public Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct) =>
-        Task.FromResult(counts is not null && counts.TryGetValue(userId, out var c) ? (openOnly ? c.Open : c.Ever) : 0);
+    public Task<int> CountOpenTasksAsync(string userId, CancellationToken ct) =>
+        Task.FromResult(openTasks?.GetValueOrDefault(userId) ?? 0);
 
     public Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct) => Task.FromResult(StageTasks);
 }

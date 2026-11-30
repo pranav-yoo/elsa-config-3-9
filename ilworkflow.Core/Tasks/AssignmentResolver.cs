@@ -9,8 +9,8 @@ public interface IApproverDirectory
 /// <summary>How many tasks a user has. Infrastructure counts them with Elsa's own task query.</summary>
 public interface IAssignmentLoad
 {
-    /// <param name="openOnly">true: tasks the user is working on now. false: every task ever assigned to the user.</param>
-    Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct);
+    /// <summary>Tasks the user is working on now (assigned and not finished), across all workflows.</summary>
+    Task<int> CountOpenTasksAsync(string userId, CancellationToken ct);
 
     /// <summary>How many review tasks Elsa has created so far for this stage of this workflow (all versions).</summary>
     Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct);
@@ -56,15 +56,14 @@ public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad
             return new([chosen], chosen, false);
         }
 
-        if (assignment.Policy is AssignmentPolicy.BestAvailable or AssignmentPolicy.LeastLoaded)
+        if (assignment.Policy == AssignmentPolicy.BestAvailable)
         {
-            // Fewest tasks wins (all-time for BestAvailable, open for LeastLoaded); ties go to the first member in the list.
-            var openOnly = assignment.Policy == AssignmentPolicy.LeastLoaded;
+            // Fewest open tasks wins; ties go to the first member in the list.
             string? chosen = null;
             var fewest = int.MaxValue;
             foreach (var member in eligible)
             {
-                var count = await load.CountAsync(member, openOnly, ct);
+                var count = await load.CountOpenTasksAsync(member, ct);
                 if (count < fewest) (chosen, fewest) = (member, count);
             }
             return new([chosen!], chosen, false);
