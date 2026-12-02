@@ -39,3 +39,12 @@ logic is named and justified.
 
 - Changing Elsa's global supervisor / manager role.
 - Nested groups (a group containing groups).
+
+<!-- Resolved in one grilling session, 2026-12-02; full rationale in docs/adr/0001-member-groups-own-table-and-task-tags.md -->
+- [What are member groups and who manages them?](issues/03-group-management-model.md): our table, server id (PK), unique name, soft delete; one upsert POST + GET ?id; Configurators manage groups AND users
+- [What does the configuration name?](issues/04-contract-shape.md): groups only. Stage `groups` + `observer_groups`; workflow `supervisor_groups` + `observer_groups`; `members`/`supervisors` removed; dev-DB reset
+- [How does a user's group membership reach Elsa?](issues/05-group-claims-source.md): IClaimsTransformation adds `groups` claims per request from our table
+- [Which policies use live groups?](issues/06-live-vs-snapshot-per-policy.md): all candidates are live groups; RoundRobin/BestAvailable pick an assignee from the combined stage groups sorted by id; Specific = first matching rule's group
+- [Does the Approver role still gate review?](issues/07-approver-gate.md): Elsa's `user-tasks:claim`/`complete` permissions; the round-robin pick skips users without complete
+- [What may supervisors and observers do?](issues/08-supervisor-observer-capabilities.md): supervisors read/assign/release/cancel, never complete; stage observers read that stage's tasks; workflow observers read all tasks + journey; carried in task Tags
+- [How do they list tasks?](issues/09-supervised-task-lists.md): no separate inbox in v1; through the ticket journey

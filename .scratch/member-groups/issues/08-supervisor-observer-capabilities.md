@@ -1,6 +1,6 @@
 ---
 labels: [wayfinder:grilling]
-status: open
+status: closed
 assignee:
 blocked-by: [02-elsa-access-policy-seam,04-contract-shape]
 ---

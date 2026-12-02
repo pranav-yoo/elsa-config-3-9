@@ -1,6 +1,6 @@
 ---
 labels: [wayfinder:grilling]
-status: open
+status: closed
 assignee:
 blocked-by: [01-elsa-live-group-candidates,04-contract-shape]
 ---

@@ -1,6 +1,6 @@
 ---
 labels: [wayfinder:grilling]
-status: open
+status: closed
 assignee:
 blocked-by: [08-supervisor-observer-capabilities]
 ---
