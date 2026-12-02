@@ -32,13 +32,15 @@ logic is named and justified.
 
 ## Not yet specified
 
-- UI: group pickers in configuration, observer/supervisor inboxes, group management screen.
-- Migration of existing configurations (`members`, `supervisors`) once the contract shape is decided.
+
+
 
 ## Out of scope
 
 - Changing Elsa's global supervisor / manager role.
 - Nested groups (a group containing groups).
+- Angular UI changes (group pickers, group and user management screens, supervisor inbox): the next effort.
+- A separate supervisor/observer task inbox (`scope=supervised`): not in v1.
 
 <!-- Resolved in one grilling session, 2026-12-02; full rationale in docs/adr/0001-member-groups-own-table-and-task-tags.md -->
 - [What are member groups and who manages them?](issues/03-group-management-model.md): our table, server id (PK), unique name, soft delete; one upsert POST + GET ?id; Configurators manage groups AND users
@@ -48,3 +50,5 @@ logic is named and justified.
 - [Does the Approver role still gate review?](issues/07-approver-gate.md): Elsa's `user-tasks:claim`/`complete` permissions; the round-robin pick skips users without complete
 - [What may supervisors and observers do?](issues/08-supervisor-observer-capabilities.md): supervisors read/assign/release/cancel, never complete; stage observers read that stage's tasks; workflow observers read all tasks + journey; carried in task Tags
 - [How do they list tasks?](issues/09-supervised-task-lists.md): no separate inbox in v1; through the ticket journey
+- User API guard (grilling 2026-12-02): `POST /api/users` rejects changing the caller's own roles and granting any role with `user-tasks:supervise`; Configurators otherwise manage users
+- Build scope (grilling 2026-12-02): API, `.http` samples, smoke and unit tests now; the Angular UI (group pickers, group/user screens) is a follow-up effort
