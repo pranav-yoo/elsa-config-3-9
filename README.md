@@ -76,7 +76,23 @@ is the action key that ended it (for example `APPROVE` or `REJECT`).
 Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
 `appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
 from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
-Pickers (stage members, supervisors, reassignment) read `GET /api/users?role=Approver` (configurators and supervisors only).
+Pickers read `GET /api/users?role=Approver` and `GET /api/groups` (configurators; supervisors may also list users).
+
+## Groups and users
+
+Configurations name **member groups**, never single users. A group is a named set of Elsa users with a server-generated id.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
+| `GET /api/groups?id=` | One group, or every group without `id`, each with its users. |
+| `POST /api/users` | No `id`: create (`name`, `password`, `roles`). With `id`: edit. `"deleted": true`: delete (and leave every group). |
+| `GET /api/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+
+Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
+unknown users, users removed who are not in the group, a name already taken, an unknown id. Two safety rules for users: nobody
+can change their own roles, and roles that make someone an overall supervisor cannot be given through this API.
+See `Groups.http` and `Users.http`.
 
 ## Requests to try, in order
 
@@ -105,12 +121,14 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
   "workflow_definition_id": "expense-claim",
   "configuration": {
     "start_stage": "A",
-    "supervisors": ["<userId>"],
+    "supervisor_groups": ["<groupId>"],
+    "observer_groups": ["<groupId>"],
     "stages": [
       {
         "stage_key": "A",
         "stage_title": "Initial review",
-        "assignment": { "policy": "Bucket", "members": ["<userId>", "<userId>"] },
+        "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
+        "observer_groups": ["<groupId>"],
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["B"] },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
@@ -119,7 +137,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
       {
         "stage_key": "B",
         "stage_title": "Final approval",
-        "assignment": { "policy": "Specific", "members": ["<userId>"] },
+        "assignment": { "policy": "Specific", "groups": ["<groupId>"] },
         "actions": [
           { "action_key": "APPROVE", "kind": "End" },
           { "action_key": "REFER_UW", "action_label": "Refer to UW", "kind": "Stage", "stage_keys": ["A"], "require_reason": true },
@@ -156,23 +174,23 @@ Published versions never change; running tickets keep the version they started w
   Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. A condition must name a
   declared attribute and use a value of its type; the ordered operators need a `Number` or `Date` attribute (checked on save).
   A ticket without that attribute never matches.
-- **`assignment.policy`**, two groups:
-  - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
-  - **Individual** (the task is assigned automatically to one member; while assigned only they see it. If they release it,
-    every eligible member of the stage sees it as available and any of them can claim it, as in a pool):
-    - `Specific`: exactly one member owns the task. With `assignment.rules` (`[{ "conditions": [...], "assign_to": "<user id>" }]`)
-      the first matching rule assigns the task to its `assign_to`; when none matches, the members share it as a pool (Bucket),
-      so `members` may then list several users. Rules are only allowed with `Specific`.
-    - `RoundRobin`: members in list order, one after another, then from the start again, whatever their workload (2+ members).
-      The turn is the number of review tasks Elsa has already created for that workflow and stage (no storage of our own),
-      so every task, including a ticket coming back after a correction, takes the next turn. Two tickets reaching the stage
-      at the same instant can both go to the same member; the order then continues. A member who lost the Approver role is
-      skipped and the next member takes that turn.
-    - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; finished work does not count (2+ members).
-      Ties go to the first member in the list, and two tickets created at the same instant can pick the same member.
+- **`assignment.groups`**: the member groups whose members review the stage. Elsa checks membership live, so a change to a
+  group applies to open tasks too.
+- **`assignment.policy`**:
+  - **Pool:** `Bucket`: every member of the groups sees the task and one claims it; only the claimer completes it.
+  - `Specific`: with `assignment.rules` (`[{ "conditions": [...], "assign_to": "<group id>" }]`) the first matching rule gives
+    the task to that one group; when none matches, the stage groups get it. Rules are only allowed with `Specific`.
+  - **Individual** (assigned to one person; while assigned only they see it, and if they release it the groups can claim it):
+    - `RoundRobin`: the members of all the stage groups together, in user-id order, take turns. The turn is the number of
+      review tasks Elsa has already created for that workflow and stage (no storage of our own). Two tickets reaching the
+      stage at the same instant can go to the same person.
+    - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; ties go to the lowest user id.
+    - Both only pick members with the `Approver` role; with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.
+- **`supervisor_groups`** (workflow): may read every task and ticket of the workflow and assign, release or cancel its tasks,
+  never complete them. **`observer_groups`** (workflow): may read every task and ticket. **`stages[].observer_groups`**: may
+  read that stage's tasks only. See `Observers-Supervisors.http`. The overall supervisor (Elsa's `user-tasks:supervise`) sees everything.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
   returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 
@@ -183,7 +201,7 @@ The target stages (branches) open together. Each branch is a single stage whose 
 or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
 Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.
 
-Members, owners and supervisors are Elsa user IDs (returned when the user is created), not usernames. Members need the `Approver` role.
+Every list in a configuration holds group ids (from `POST /api/groups`), never user ids or names.
 
 ## Responses
 
@@ -201,8 +219,8 @@ python Tests/smoke_workflow.py --attributes
 ```
 
 `dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
-`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user IDs from
-the `configured-*` users of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
+`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
+the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
 (for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
 `ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.
 

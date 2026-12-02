@@ -60,10 +60,16 @@ public sealed class TicketReview : Activity
             Summary = new(ctx => Snapshot(ctx).Summary),
             Reference = new(ctx => Owner(ctx).WorkflowExecutionContext.CorrelationId),
             Requester = new(ctx => Snapshot(ctx).Person(TicketState.GetRequester(Owner(ctx).WorkflowExecutionContext.Output))),
-            CandidateUsers = new(ctx => Snapshot(ctx).Assignment.Candidates.Select(Snapshot(ctx).Person).ToArray()),
+            // The groups' members may claim the task. Live: Elsa checks membership when someone opens their list or claims,
+            // so a change to a group applies to open tasks too.
+            CandidateGroups = new(ctx => Snapshot(ctx).Assignment.Groups.Select(Snapshot(ctx).Group).ToArray()),
+            MembershipResolutionMode = new(UserTaskMembershipResolutionMode.Live),
+            // The assignee (round robin, best available, or the requester of a correction) is also a candidate,
+            // so a correction released by the requester stays theirs.
             Assignee = new(ctx => Snapshot(ctx).Assignment.Assignee is { } id ? Snapshot(ctx).Person(id) : null),
-            // Snapshot: keep the candidate list as it was when the task was created.
-            MembershipResolutionMode = new(UserTaskMembershipResolutionMode.Snapshot),
+            CandidateUsers = new(ctx => Snapshot(ctx).Assignment.Assignee is { } id ? [Snapshot(ctx).Person(id)] : Array.Empty<ParticipantReference>()),
+            // Observer and supervisor rights travel with the task (see TaskSnapshot.Tags and TaskAccessPolicy).
+            Tags = new(ctx => Snapshot(ctx).Tags),
             TaskData = new(ctx => TicketState.GetAttributes(Owner(ctx).WorkflowExecutionContext.Output)),
             ActionDefinitions = new(ctx => Snapshot(ctx).Buttons),
             // The form's binding is the task snapshot: TicketFormProvider validates the decision against it.
@@ -83,13 +89,15 @@ public sealed class TicketReview : Activity
         var correction = Correction.Get(context);
         var workflow = context.WorkflowExecutionContext;
 
-        // A correction always goes back to the requester. A review goes to the stage's members.
+        // A correction always goes back to the requester. A review goes to the stage's groups.
         var requester = TicketState.GetRequester(workflow.Output);
         var assignment = correction
-            ? new ResolvedAssignment([requester], requester, false)
+            ? new ResolvedAssignment([], requester, false)
             : await context.GetRequiredService<AssignmentResolver>().ResolveAsync(stage.Assignment, TicketState.GetAttributes(workflow.Output),
                 workflow.Workflow.Identity.DefinitionId, stage.StageKey, context.CancellationToken);
-        var names = await ResolveNamesAsync(context, [requester, .. assignment.Candidates]);
+        var names = await ResolveNamesAsync(context,
+            [TicketState.User(requester), .. assignment.Assignee is { } owner ? [TicketState.User(owner)] : Array.Empty<ParticipantReference>(),
+             .. assignment.Groups.Select(group => TicketState.Group(group))]);
 
         context.SetProperty(SnapshotKey, new TaskSnapshot(setup, stage.StageKey, correction, assignment, names).Write());
         TicketState.SetStage(workflow.Output, stage.StageKey);
@@ -125,11 +133,10 @@ public sealed class TicketReview : Activity
     private static TaskSnapshot Snapshot(ExpressionExecutionContext context) => ReadSnapshot(Owner(context));
 
     // Elsa stores whatever name each participant carries when the task is created; without one the task shows only IDs.
-    // The names come from the participant directory (Elsa Identity), looked up once per task.
-    private static async Task<Dictionary<string, string?>> ResolveNamesAsync(ActivityExecutionContext context, IEnumerable<string> ids)
+    // The names come from the participant directory (Elsa users and our groups), looked up once per task.
+    private static async Task<Dictionary<string, string?>> ResolveNamesAsync(ActivityExecutionContext context, ParticipantReference[] participants)
     {
-        var people = ids.Distinct().Select(id => TicketState.User(id)).ToArray();
-        var named = await context.GetRequiredService<IUserTaskParticipantDirectory>().ResolveDisplayNamesAsync(people, context.CancellationToken);
-        return named.ToDictionary(p => p.Id, p => p.DisplayName);
+        var named = await context.GetRequiredService<IUserTaskParticipantDirectory>().ResolveDisplayNamesAsync(participants, context.CancellationToken);
+        return named.DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.DisplayName);
     }
 }

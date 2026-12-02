@@ -11,9 +11,9 @@ public static class SetupFactory
     /// <summary>A button that opens several stages in parallel.</summary>
     public static StageAction Fork(string key, params string[] stages) => new(key, null, DestinationKind.Stage, stages);
 
-    public static StageDefinition Stage(string key, string[] members, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
+    public static StageDefinition Stage(string key, string[] groups, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
         JoinMode? join = null, AssignmentRule[]? rules = null) =>
-        new(key, key + " review", null, new AssignmentDefinition(policy, members, rules), actions, join);
+        new(key, key + " review", null, new AssignmentDefinition(policy, groups, rules), actions, join);
 
     /// <summary>One condition, for example When("amount", ConditionOperator.GreaterThan, 5000).</summary>
     public static Condition When(string attribute, ConditionOperator op, object value, int? orGroup = null) =>
@@ -32,8 +32,8 @@ public static class SetupFactory
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
     public static WorkflowSetup TwoStages() => new("A",
     [
-        Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
-        Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])
+        Stage("A", ["g-alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
+        Stage("B", ["g-bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])
     ], Attributes: TestAttributes);
 }
 
@@ -41,7 +41,17 @@ public static class SetupFactory
 public sealed class FakeDirectory(params string[] approvers) : IApproverDirectory
 {
     public Task<bool> HasRoleAsync(string id, string role, CancellationToken ct) =>
-        Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole ? approvers.Contains(id) : role == WorkflowSetup.SupervisorRole && id == "sam");
+        Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole && approvers.Contains(id));
+}
+
+/// <summary>Stands in for our group tables: group id -> user ids. Groups not listed do not exist.</summary>
+public sealed class FakeGroups : Dictionary<string, string[]>, IMemberGroups
+{
+    public Task<string[]> MembersAsync(IEnumerable<string> groupIds, CancellationToken ct) =>
+        Task.FromResult(groupIds.SelectMany(id => TryGetValue(id, out var users) ? users : []).Distinct().Order(StringComparer.Ordinal).ToArray());
+
+    public Task<string[]> UnknownAsync(IEnumerable<string> groupIds, CancellationToken ct) =>
+        Task.FromResult(groupIds.Where(id => !ContainsKey(id)).ToArray());
 }
 
 /// <summary>Stands in for Elsa's task query: fixed open-task counts per user (users not listed have none).</summary>

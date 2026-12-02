@@ -5,8 +5,8 @@ namespace ilworkflow.Tests;
 
 /// <summary>
 /// Runs every sample <c>.http</c> file end to end against the live API, exactly as written, so a sample cannot drift from the
-/// API. The runner fills what a person would paste: <c>@xxxId</c> from the <c>configured-xxx</c> users that Authentication.http
-/// creates, and a fresh value for every <c>...DefinitionId</c> so the file can run again. Requests marked <c># @expect 400</c>
+/// API. The runner fills what a person would paste: <c>@xxxId</c> and <c>@xxxGroupId</c> from the <c>configured-xxx</c> users and
+/// groups that Authentication.http creates, and a fresh value for every <c>...DefinitionId</c> so the file can run again. Requests marked <c># @expect 400</c>
 /// must fail that way. Requires the users from Authentication.http and <c>ElsaApi:Enabled</c> (on in Development): the samples
 /// log in through Elsa's own login endpoint.
 /// </summary>
@@ -27,6 +27,9 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Attribute-Rules.http")]
     [InlineData("Fork-Join-Example.http")]
     [InlineData("Parallel-Approvals.http")]
+    [InlineData("Groups.http")]
+    [InlineData("Users.http")]
+    [InlineData("Observers-Supervisors.http")]
     public async Task Sample_runs_end_to_end(string files)
     {
         LiveSettings.Require();
@@ -34,6 +37,9 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
         foreach (var user in (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray())
             if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
+        foreach (var group in (await api.GetAsync("/api/groups")).AsArray())
+            if (((string)group!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
+                variables[((string)group["name"]!)["configured-".Length..] + "GroupId"] = (string)group["id"]!;
         var count = await RunAsync(files.Split('+'));
         output.WriteLine($"PASS {count} requests of {files}");
     }
@@ -60,7 +66,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 var (method, url, headers, body) = HttpFile.Expand(request, variables, responses);
                 var sent = url + (body is null ? "" : System.Text.Encoding.UTF8.GetString(body));
                 Assert.False(sent.Contains("PASTE_", StringComparison.Ordinal),
-                    $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users.");
+                    $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users and groups.");
                 // Tasks and finished states appear a moment after the command that causes them: retry until they do.
                 var isTaskList = method == "GET" && url.Contains("/api/tasks?", StringComparison.Ordinal);
                 JsonNode? result = null;

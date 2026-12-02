@@ -49,11 +49,23 @@ run = uuid.uuid4().hex[:6]
 ids = {}
 for name, role in [("requester", "Requester"), ("configurator", "Configurator"), ("alice", "Approver"), ("amy", "Approver"),
                    ("bob", "Approver"), ("clara", "Approver"), ("dan", "Approver"), ("pia", "Approver"), ("quinn", "Approver"),
-                   ("sam", "workflow_supervisor")]:
+                   ("sam", "Requester")]:
     uname = f"smoke-{name}-{run}"
     code, body = call("POST", "/elsa/api/identity/users", admin, {"name": uname, "password": PW, "roles": [role]}, expect=200)
     ids[name] = body["id"]
 tok = {n: login(f"smoke-{n}-{run}") for n in ids}
+
+# Configurations name groups, never users: every smoke user gets a group of their own (gid[name]).
+gid = {}
+
+
+def new_group(name):
+    code, body = call("POST", "/api/groups", tok["configurator"], {"name": f"smoke-{name}-{run}", "add_users": [ids[name]]}, expect=200)
+    gid[name] = body["data"]["id"]
+
+
+for name in ids:
+    new_group(name)
 
 
 def route(*dests):
@@ -73,7 +85,7 @@ def action(key, *dests, reason=False, rules=None):
 
 
 def stage(key, policy, members, actions, rules=None, **extra):
-    assignment = {"policy": policy, "members": [ids[m] for m in members], **({"rules": rules} if rules else {})}
+    assignment = {"policy": policy, "groups": [gid[m] for m in members], **({"rules": rules} if rules else {})}
     s = {"stage_key": key, "stage_title": f"{key} review", "assignment": assignment, "actions": actions}
     s.update(extra)
     return s
@@ -93,12 +105,23 @@ def publish(defn, version):
     return call("POST", f"/api/workflow-configurations/{defn}/versions/{version}/publish", tok["configurator"], expect=200)
 
 
+def find_task(instance, user, scope):
+    code, body = call("GET", f"/api/tasks?scope={scope}&workflow_instance_id={instance}", tok[user])
+    items = [t for t in ((body.get("data") or {}).get("items", []) if isinstance(body, dict) else []) if t["status"] in ("Assigned", "Available", "Unassigned")]
+    return items[0] if items else None
+
+
 def wait_task(instance, user, scope="assigned", tries=40):
+    """The user's open task. With scope "assigned": a task assigned to them, or else one from their group's pool,
+    which they claim first (as a group member would). Any other scope only looks, it never claims."""
     for _ in range(tries):
-        code, body = call("GET", f"/api/tasks?scope={scope}&workflow_instance_id={instance}", tok[user])
-        items = [t for t in ((body.get("data") or {}).get("items", []) if isinstance(body, dict) else []) if t["status"] in ("Assigned", "Available", "Unassigned")]
-        if items:
-            return items[0]
+        task = find_task(instance, user, scope)
+        if task is None and scope == "assigned":
+            task = find_task(instance, user, "available")
+            if task is not None:
+                claim(task["id"], user)
+        if task:
+            return task
         time.sleep(0.25)
     return None
 
@@ -146,7 +169,7 @@ defn = f"smoke-expense-{run}"
 setup = {
     "start_stage": "A",
     "attributes": [{"key": "claimAmount", "type": "Number"}],
-    "supervisors": [ids["sam"]],
+    "supervisor_groups": [gid["sam"]],
     "stages": [
         stage("A", "Bucket", ["alice", "amy"], [action("APPROVE", "Stage:B"), action("REJECT", "Correction:A", reason=True)]),
         stage("B", "Bucket", ["bob"], [action("APPROVE", "Stage:D"), action("REJECT", "Stage:A", reason=True),
@@ -172,7 +195,7 @@ check("A task available to bucket", t is not None)
 claim(t["id"], "alice")
 check("A approve", complete(t["id"], "alice", "APPROVE", {"comment": "ok"})[0] in (200, 202))
 t = wait_task(inst, "bob")
-check("B auto-assigned (single member bucket)", t is not None)
+check("B reaches bob's group and he claims it", t is not None)
 r = complete(t["id"], "bob", "REFER_UW"); check("custom action without reason -> 400 with the reason", r[0] == 400 and "requires a reason" in json.dumps(r[1]), r)
 r = complete(t["id"], "bob", "NOPE"); check("unknown action -> rejected", r[0] in (400, 422), r)
 check("B REFER_UW", complete(t["id"], "bob", "REFER_UW", {"reason": "big"})[0] in (200, 202))
@@ -255,6 +278,7 @@ check("wait ANY: ticket finished", finished(inst).get("last_decision") == "APPRO
 def new_user(name):
     code, body = call("POST", "/elsa/api/identity/users", admin, {"name": f"smoke-{name}-{run}", "password": PW, "roles": ["Approver"]}, expect=200)
     ids[name] = body["id"]; tok[name] = login(f"smoke-{name}-{run}")
+    new_group(name)
 
 
 def assigned_to(instance):
@@ -284,19 +308,22 @@ for _ in range(6):
         if who: break
         time.sleep(0.25)
     owners.append(who)
-check("round robin assigns serially and loops", owners == ["rr1", "rr2", "rr3", "rr1", "rr2", "rr3"], owners)
+# Turns go to the members of all the stage's groups together, in user-id order.
+in_turn = sorted(["rr1", "rr2", "rr3"], key=lambda name: ids[name])
+check("round robin takes turns in user-id order and loops", owners == in_turn * 2, (owners, in_turn))
 
 # Released auto-assigned task: hidden from the other members while assigned, offered to all of them after release.
-t = wait_task(inst, "rr3")
-check("assigned round-robin task is not offered to other members", wait_task(inst, "rr2", "available", tries=4) is None)
-d = detail(t["id"], "rr3")
-check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("display_name") == f"smoke-rr3-{run}", d.get("assignee"))
-code, _ = call("POST", f"/api/tasks/{t['id']}/release", tok["rr3"], {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
+owner, other = owners[-1], next(name for name in in_turn if name != owners[-1])
+t = wait_task(inst, owner)
+check("assigned round-robin task is not offered to other members", wait_task(inst, other, "available", tries=4) is None)
+d = detail(t["id"], owner)
+check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("display_name") == f"smoke-{owner}-{run}", d.get("assignee"))
+code, _ = call("POST", f"/api/tasks/{t['id']}/release", tok[owner], {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
 check("owner can release an auto-assigned task", code in (200, 202), code)
-check("released task is offered to the other members", wait_task(inst, "rr2", "available") is not None)
-claim(t["id"], "rr2")
-check("another member can claim the released task", assigned_to(inst) == "rr2", assigned_to(inst))
-d = detail(t["id"], "rr2")
+check("released task is offered to the other members", wait_task(inst, other, "available") is not None)
+claim(t["id"], other)
+check("another member can claim the released task", assigned_to(inst) == other, assigned_to(inst))
+d = detail(t["id"], other)
 call("POST", f"/api/tasks/{t['id']}/assign", admin, {"user_id": ids["rr1"], "reason": "rebalance", "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
 check("reassigned owner has a display name", (detail(t["id"], "rr1").get("assignee") or {}).get("display_name") == f"smoke-rr1-{run}", detail(t["id"], "rr1").get("assignee"))
 
@@ -348,7 +375,7 @@ check("best available picks the member whose work was finished", who == "ll2", w
 # Specific with rules: amount > 5000 goes straight to d2; anything else goes to the d1 + v1 pool.
 ar = f"smoke-assign-rules-{run}"
 code, body = save(ar, {"start_stage": "A", "attributes": [{"key": "amount", "type": "Number", "required": True}], "stages": [
-    stage("A", "Specific", ["d1", "v1"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": ids["d2"]}],
+    stage("A", "Specific", ["d1", "v1"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": gid["d2"]}],
           stage_description="Check the receipts.")]})
 check("specific with rules saves", code == 200, body)
 publish(ar, body["data"]["workflow_version"])

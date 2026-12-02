@@ -1,6 +1,6 @@
 # Ticket attributes and the rules that use them. Run requests one at a time, top to bottom.
-# Definition IDs must be new: change @definitionId to run again. Users come from Authentication.http (role Approver);
-# use their user IDs, not usernames. The admin submits the tickets, so the admin is the requester (and gets corrections).
+# Definition IDs must be new: change @definitionId to run again. Stages name the member groups
+# Authentication.http creates (group ids, from GET /api/groups). The admin submits the tickets, so the admin is the requester (and gets corrections).
 #
 # configuration.attributes: the ticket attributes this workflow accepts.
 #   { "key", "type", "required", "choices" }   type: String, Number, Boolean, Date ("yyyy-MM-dd"), Choice (needs "choices")
@@ -17,9 +17,9 @@
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @definitionId = attribute-rules-v1
-@bobId = PASTE_CONFIGURED_BOB_USER_ID
-@claraId = PASTE_CONFIGURED_CLARA_USER_ID
-@danId = PASTE_CONFIGURED_DAN_USER_ID
+@bobGroupId = PASTE_BOB_GROUP_ID
+@claraGroupId = PASTE_CLARA_GROUP_ID
+@danGroupId = PASTE_DAN_GROUP_ID
 
 ### 1. Log in as admin (configurator and requester)
 # @name admin
@@ -62,9 +62,9 @@ Content-Type: application/json
         "stage_key": "A", "stage_title": "Triage", "stage_description": "Check the claim and its receipts.",
         "assignment": {
           "policy": "Specific",
-          "members": ["{{bobId}}", "{{danId}}"],
+          "groups": ["{{bobGroupId}}", "{{danGroupId}}"],
           "rules": [
-            { "conditions": [ { "attribute": "region", "operator": "Equals", "value": "APAC" } ], "assign_to": "{{claraId}}" }
+            { "conditions": [ { "attribute": "region", "operator": "Equals", "value": "APAC" } ], "assign_to": "{{claraGroupId}}" }
           ]
         },
         "actions": [
@@ -90,7 +90,7 @@ Content-Type: application/json
       },
       {
         "stage_key": "CFO", "stage_title": "CFO approval",
-        "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
+        "assignment": { "policy": "Specific", "groups": ["{{claraGroupId}}"] },
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
@@ -98,7 +98,7 @@ Content-Type: application/json
       },
       {
         "stage_key": "AUDIT", "stage_title": "Late incident audit",
-        "assignment": { "policy": "Specific", "members": ["{{danId}}"] },
+        "assignment": { "policy": "Specific", "groups": ["{{danGroupId}}"] },
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
@@ -327,7 +327,7 @@ Content-Type: application/json
     "stages": [
       {
         "stage_key": "A", "stage_title": "Bad rules",
-        "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
+        "assignment": { "policy": "Specific", "groups": ["{{bobGroupId}}"] },
         "actions": [
           {
             "action_key": "APPROVE", "kind": "End",

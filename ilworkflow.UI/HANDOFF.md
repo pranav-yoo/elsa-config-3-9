@@ -93,3 +93,10 @@ npm.cmd start        # http://localhost:4200, API must be running in Development
 - The exact shape of event items is a guess (`type`, `createdAt`, `reason`). Check one real `/events` response and adjust `eventText()`.
 - Resubmit takes attributes as JSON text, not a generated form.
 - Not tested against the live API yet. The build passes.
+
+## Pending: member groups (API changed)
+
+Configurations now name member groups instead of users: `assignment.groups`, `stages[].observer_groups`,
+`supervisor_groups` and `observer_groups` (see the README, "Groups and users"). This UI does not edit configurations,
+so nothing breaks; group and user management screens (`GET`/`POST /api/groups`, `GET`/`POST /api/users`) are still to
+be built. Task inboxes are unchanged: group members see a group's tasks under "available" and claim them.

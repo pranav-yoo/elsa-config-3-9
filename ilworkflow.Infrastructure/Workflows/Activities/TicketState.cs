@@ -89,6 +89,9 @@ public static class TicketState
     /// <summary>A task participant in Elsa's format, from one of our user IDs. The display name is what task lists show.</summary>
     public static ParticipantReference User(string id, string? displayName = null) => new("", "default", UserTaskParticipantType.User, id, displayName);
 
+    /// <summary>A member group in Elsa's format. Elsa matches it against the user's "groups" claims (see GroupClaims).</summary>
+    public static ParticipantReference Group(string id, string? displayName = null) => new("", "default", UserTaskParticipantType.Group, id, displayName);
+
     private static List<JsonElement> ReadHistory(IDictionary<string, object> output)
     {
         if (!output.TryGetValue(AttributeHistory, out var stored) || stored is null) return [];

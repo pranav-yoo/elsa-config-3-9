@@ -127,10 +127,18 @@ Content-Type: application/json
 
 ### B: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
-# B's bucket has a single member (Bob), so the task is assigned to him directly; no claim needed.
 # @name bTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+
+### B: claim it (the stage's group shares the task; one member claims it)
+# @name bClaim
+POST {{baseUrl}}/api/tasks/{{bTasks.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{bTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 
 ### B: read latest revision
@@ -152,8 +160,17 @@ Content-Type: application/json
 ### C: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name cTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+
+
+### C: claim it (the stage's group shares the task; one member claims it)
+# @name cClaim
+POST {{baseUrl}}/api/tasks/{{cTasks.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{cTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 
 ### C: read latest revision
@@ -175,8 +192,17 @@ Content-Type: application/json
 ### D: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name dTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+
+
+### D: claim it (the stage's group shares the task; one member claims it)
+# @name dClaim
+POST {{baseUrl}}/api/tasks/{{dTasks.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{dTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 
 ### D: read latest revision

@@ -11,10 +11,13 @@ using Elsa.UserTasks.Services;
 using Elsa.Workflows.Activities.Flowchart.Extensions;
 using IlWorkflow.Infrastructure.Authentication;
 using IlWorkflow.Infrastructure.Configuration;
+using IlWorkflow.Infrastructure.Groups;
 using IlWorkflow.Infrastructure.Identity;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Persistence.UserTasks;
+using IlWorkflow.Infrastructure.Users;
 using IlWorkflow.Infrastructure.Workflows;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 
@@ -89,6 +92,9 @@ public static class DependencyInjection
             ? sp.GetRequiredService<DefaultUserTaskWorkflowResumer>()
             : ActivatorUtilities.CreateInstance<SiblingTaskFinalizer>(sp));
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
+        // Elsa's task access rules plus our observer and supervisor groups (Elsa's class is sealed, so we wrap it).
+        services.AddSingleton<DefaultUserTaskAccessPolicy>();
+        services.AddScoped<IUserTaskAccessPolicy, TaskAccessPolicy>();
         if (swaggerPreview) return;
 
         // Elsa 3.10 still reads TagsJson (a text column) as a PostgreSQL array, which fails on every task insert and query.
@@ -100,6 +106,11 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
         services.AddScoped<IApproverDirectory, ApproverDirectory>();
+        // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
+        services.AddScoped<IMemberGroups, MemberGroups>();
+        services.AddScoped<IClaimsTransformation, GroupClaims>();
+        services.AddScoped<GroupService>();
+        services.AddScoped<UserService>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();
         services.AddScoped<IAssignmentLoad, AssignmentLoad>();
     }

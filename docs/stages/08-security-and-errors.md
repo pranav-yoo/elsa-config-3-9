@@ -22,15 +22,15 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 |---|---|---|
 | `Configurator` | `workflows/definitions:*` | Save, validate and publish configurations (`IsConfigurator`: definitions `write`) |
 | `Requester` | `workflows/definitions:execute`, `user-tasks:view/complete` | Submit tickets, resubmit corrections |
-| `Approver` | `user-tasks:view/claim/complete` | Be a stage member and handle tasks |
-| `workflow_supervisor` | `user-tasks:view/assign` | See and reassign tasks of workflows that list them |
+| `Approver` | `user-tasks:view/claim/complete` | Review the tasks of their groups (round robin and best available pick only approvers) |
 | `Supervisor` / `admin` | `user-tasks:supervise` / `*` | Everything (`IsSupervisor`) |
 
 ## Elsa's REST API is off by default
 
 `Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
 login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
-`/api/workflow-configurations`, `/api/tickets`, `/api/tasks` and `/api/users` (configurators and supervisors).
+`/api/workflow-configurations`, `/api/tickets`, `/api/tasks` and `/api/users` and `/api/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
+groups, not roles: `supervisor_groups` and `observer_groups` in the configuration (`TaskAccessPolicy`, `WorkflowAccessService`).
 
 `WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
 default organization only), and in Swagger preview every write except login returns 503.

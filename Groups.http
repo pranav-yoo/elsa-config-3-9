@@ -1,0 +1,103 @@
+# Member groups: the sets of users a workflow configuration names (never single users).
+# One POST does everything: no id = create; with id = edit name/description and add or remove users;
+# "deleted": true = soft delete. GET returns one group (?id=) or all, each with its users.
+# Configurators only. Run Authentication.http first; paste user ids from GET /api/users.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+@aliceId = PASTE_ALICE_USER_ID
+@bobId = PASTE_BOB_USER_ID
+
+### Login: configured-configurator
+# @name configuratorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{
+  "username": "configured-configurator",
+  "password": "{{samplePassword}}"
+}
+
+
+### 1. Create a group (no id = new group; the server generates the id)
+# @name createGroup
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Finance approvers {{$guid}}",
+  "description": "Reviews expense claims",
+  "add_users": ["{{aliceId}}", "{{bobId}}"]
+}
+
+
+### 2. Read it back: the group with its users (id and name)
+# @name readGroup
+GET {{baseUrl}}/api/groups?id={{createGroup.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 3. Edit (with id): new description, remove bob. Adding someone who is already in the group changes nothing.
+# @name editGroup
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createGroup.response.body.$.data.id}}",
+  "name": "{{createGroup.response.body.$.data.name}}",
+  "description": "Reviews expense claims (alice only)",
+  "add_users": ["{{aliceId}}"],
+  "remove_users": ["{{bobId}}"]
+}
+
+
+### 4. EXPECTED 400: every problem is reported at once and nothing is saved
+# messages: the name is taken, the user does not exist, bob is no longer in the group.
+# @expect 400
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createGroup.response.body.$.data.id}}",
+  "name": "configured-alice",
+  "add_users": ["no-such-user"],
+  "remove_users": ["{{bobId}}"]
+}
+
+
+### 5. EXPECTED 400: an id that is not a group
+# @expect 400
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "no-such-group",
+  "name": "Anything"
+}
+
+
+### 6. Soft delete: the group stops granting anything at once and disappears from GET
+# @name deleteGroup
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createGroup.response.body.$.data.id}}",
+  "deleted": true
+}
+
+
+### 7. EXPECTED 404: a deleted group is gone
+# @expect 404
+GET {{baseUrl}}/api/groups?id={{createGroup.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 8. All groups, each with its users
+# @name allGroups
+GET {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}

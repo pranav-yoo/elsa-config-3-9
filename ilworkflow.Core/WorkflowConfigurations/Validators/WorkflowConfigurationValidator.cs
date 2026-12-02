@@ -12,11 +12,11 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     public const string ApproverRole = "Approver";
     private const int MaxRuleConditions = 20;
 
-    private readonly IApproverDirectory _users;
+    private readonly IMemberGroups _groups;
 
-    public WorkflowConfigurationValidator(IApproverDirectory users)
+    public WorkflowConfigurationValidator(IMemberGroups groups)
     {
-        _users = users;
+        _groups = groups;
 
         RuleFor(x => x.Stages).NotEmpty().WithMessage("At least one stage is required.");
         RuleForEach(x => x.Stages).NotNull().WithMessage("Stages cannot be null.");
@@ -28,8 +28,8 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             RuleFor(x => x).Custom(CheckStages);
             RuleFor(x => x).Custom(CheckActions);
             RuleFor(x => x).Custom(CheckForks);
-            RuleFor(x => x).CustomAsync(CheckAssignmentsAsync);
-            RuleFor(x => x).CustomAsync(CheckSupervisorsAsync);
+            RuleFor(x => x).Custom(CheckAssignments);
+            RuleFor(x => x).CustomAsync(CheckGroupsExistAsync);
         });
     }
 
@@ -252,7 +252,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
 
 
 
-    private async Task CheckAssignmentsAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
+    private void CheckAssignments(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
         foreach (var stage in setup.Stages)
         {
@@ -262,28 +262,13 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 context.AddFailure($"Stage '{stage.StageKey}': {MustBeOneOf<AssignmentPolicy>("assignment.policy")}");
                 continue;
             }
-            if (assignment.Members is null)
-            {
-                context.AddFailure($"Stage '{stage.StageKey}' needs an assignment members array.");
-                continue;
-            }
+            if (assignment.Groups is not { Length: > 0 })
+                context.AddFailure($"Stage '{stage.StageKey}' needs at least one group in assignment.groups.");
+            else if (assignment.Groups.Distinct().Count() != assignment.Groups.Length)
+                context.AddFailure($"Stage '{stage.StageKey}' lists a group more than once.");
 
-            if (assignment.Members.Distinct().Count() != assignment.Members.Length)
-                context.AddFailure($"Stage '{stage.StageKey}' lists a member more than once.");
-
-            foreach (var member in assignment.Members)
-                if (string.IsNullOrWhiteSpace(member) || !await _users.HasRoleAsync(member, ApproverRole, ct))
-                    context.AddFailure($"Member '{member}' of '{stage.StageKey}' is unknown or lacks the {ApproverRole} role.");
-
-            var hasRules = assignment.Rules is { Length: > 0 };
-            if (hasRules && assignment.Policy != AssignmentPolicy.Specific)
+            if (assignment.Rules is { Length: > 0 } && assignment.Policy != AssignmentPolicy.Specific)
                 context.AddFailure($"Assignment rules in '{stage.StageKey}' need policy Specific.");
-            if (assignment.Policy == AssignmentPolicy.Specific && !hasRules && assignment.Members.Length != 1)
-                context.AddFailure($"Specific assignment in '{stage.StageKey}' needs exactly one member (or rules, with the members as the fallback pool).");
-            if (assignment.Policy == AssignmentPolicy.Specific && hasRules && assignment.Members.Length == 0)
-                context.AddFailure($"Specific assignment with rules in '{stage.StageKey}' needs at least one member for when no rule matches.");
-            if (assignment.Policy is AssignmentPolicy.RoundRobin or AssignmentPolicy.BestAvailable && assignment.Members.Length < 2)
-                context.AddFailure($"{assignment.Policy} assignment in '{stage.StageKey}' needs at least two members.");
 
             for (var i = 0; i < (assignment.Rules?.Length ?? 0); i++)
             {
@@ -291,19 +276,27 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 var where = $"Assignment rule {i + 1} in '{stage.StageKey}'";
                 if (rule is null) { context.AddFailure($"{where} is empty."); continue; }
                 CheckConditions(rule.Conditions, Declared(setup), where, context);
-                if (string.IsNullOrWhiteSpace(rule.AssignTo) || !await _users.HasRoleAsync(rule.AssignTo, ApproverRole, ct))
-                    context.AddFailure($"{where}: assign_to '{rule.AssignTo}' is unknown or lacks the {ApproverRole} role.");
+                if (string.IsNullOrWhiteSpace(rule.AssignTo))
+                    context.AddFailure($"{where} needs an assign_to group.");
             }
         }
     }
 
-    private async Task CheckSupervisorsAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
+    /// <summary>Every group the setup names (stage groups, rule groups, observer and supervisor groups) must exist.</summary>
+    private async Task CheckGroupsExistAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
-        var supervisors = setup.Supervisors ?? [];
-        if (supervisors.Distinct().Count() != supervisors.Length)
-            context.AddFailure("A supervisor is listed more than once.");
-        foreach (var supervisor in supervisors)
-            if (string.IsNullOrWhiteSpace(supervisor) || !await _users.HasRoleAsync(supervisor, WorkflowSetup.SupervisorRole, ct))
-                context.AddFailure($"Supervisor '{supervisor}' is unknown or lacks the {WorkflowSetup.SupervisorRole} role.");
+        var named = new List<string>();
+        named.AddRange(setup.SupervisorGroups ?? []);
+        named.AddRange(setup.ObserverGroups ?? []);
+        foreach (var stage in setup.Stages)
+        {
+            named.AddRange(stage.Assignment?.Groups ?? []);
+            named.AddRange(stage.Assignment?.Rules?.Where(rule => rule is not null).Select(rule => rule.AssignTo) ?? []);
+            named.AddRange(stage.ObserverGroups ?? []);
+        }
+
+        var ids = named.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
+        foreach (var id in await _groups.UnknownAsync(ids, ct))
+            context.AddFailure($"Group '{id}' does not exist.");
     }
 }

@@ -31,6 +31,6 @@ Workflow output (written through `TicketState`):
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
 2. Global supervisors (`PermissionChecks.IsSupervisor`) → yes.
 3. The requester → yes.
-4. A user listed in the version's `supervisors` → yes.
+4. A member of the version's `supervisor_groups` or `observer_groups` (from the user's `groups` claims) → yes.
 5. Anyone who has, could claim, or once handled one of its tasks → yes. This asks Elsa's task repository with the
    user's own scope and `Limit = 1`; it never loads all tasks.

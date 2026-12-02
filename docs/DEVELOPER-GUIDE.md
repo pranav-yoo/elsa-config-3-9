@@ -48,7 +48,7 @@ Approver token
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
 | ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict native instance reads to requester, participating workers or supervisors. |
+| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, overall supervisors and the workflow's supervisor/observer groups. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
@@ -109,7 +109,7 @@ Native User Tasks still enforce candidate claim rights, current owner completion
 
 Elsa Identity EF persists local users, password hashes, roles and permissions. Native user creation returns a generated ID. Username and email are not interchangeable with that ID.
 
-User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users.
+User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`Application.MemberGroups`, managed through `/api/groups`).
 
 ## PostgreSQL compatibility fixes
 
@@ -128,7 +128,7 @@ Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDef
 
 `ilworkflow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
-`ilworkflow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user IDs from the `configured-*` users and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
+`ilworkflow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
 
 Pending-task restart recovery must be tested after changes to activity types, callback method names, serialization, storage drivers or provider configuration. Keep legacy registered activity types while persisted instances can reference them.
 

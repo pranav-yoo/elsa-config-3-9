@@ -19,7 +19,7 @@ It is the same `TicketReview` activity, with input `correction = true`:
 
 | | Review task | Correction task |
 |---|---|---|
-| Assigned to | Stage members (`AssignmentResolver`) | Always the requester |
+| Assigned to | The stage's groups (`AssignmentResolver`) | Always the requester |
 | Title | Stage title | "Correct and resubmit: " + stage title |
 | Buttons | The stage's actions | Only `RESUBMIT` |
 | Form key | `review:<stage>` | `correction` |

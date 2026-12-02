@@ -3,15 +3,16 @@ using Elsa.Identity.Models;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
 using Elsa.UserTasks.Services;
+using IlWorkflow.Infrastructure.Persistence;
 
 namespace IlWorkflow.Infrastructure.Identity;
 
 /// <summary>
-/// Gives User Tasks the display names of Elsa Identity users. Elsa's default directory knows no one, so candidates and
-/// auto-assigned owners were stored without a name; only a claim filled one in (from the claimer's login token).
-/// Search and group expansion keep Elsa's empty default: this app has no participant picker and no groups.
+/// Gives User Tasks the display names of Elsa Identity users and of our member groups. Elsa's default directory knows
+/// no one, so tasks would show only IDs. Search and group expansion keep Elsa's empty default: tasks use Live groups,
+/// and Elsa expands groups only in Snapshot mode.
 /// </summary>
-public sealed class IdentityParticipantDirectory(IUserProvider users) : IUserTaskParticipantDirectory
+public sealed class IdentityParticipantDirectory(IUserProvider users, ApplicationDbContext db) : IUserTaskParticipantDirectory
 {
     private static readonly EmptyUserTaskParticipantDirectory Empty = new();
 
@@ -19,17 +20,13 @@ public sealed class IdentityParticipantDirectory(IUserProvider users) : IUserTas
     {
         var resolved = new List<ParticipantReference>(participants.Count);
         foreach (var participant in participants)
-        {
-            if (participant.Type != UserTaskParticipantType.User || !string.IsNullOrEmpty(participant.DisplayName))
-            {
-                resolved.Add(participant);
-                continue;
-            }
-            var user = await users.FindAsync(new UserFilter { Id = participant.Id }, cancellationToken);
-            resolved.Add(user is null ? participant : participant with { DisplayName = user.Name });
-        }
+            resolved.Add(string.IsNullOrEmpty(participant.DisplayName) ? participant with { DisplayName = await NameAsync(participant, cancellationToken) } : participant);
         return resolved;
     }
+
+    private async Task<string?> NameAsync(ParticipantReference participant, CancellationToken ct) => participant.Type == UserTaskParticipantType.Group
+        ? (await db.MemberGroups.FindAsync([participant.Id], ct))?.Name
+        : (await users.FindAsync(new UserFilter { Id = participant.Id }, ct))?.Name;
 
     public Task<ParticipantSearchResult> SearchAsync(UserTaskParticipantQuery query, CancellationToken cancellationToken) =>
         Empty.SearchAsync(query, cancellationToken);

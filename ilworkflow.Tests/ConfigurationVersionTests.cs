@@ -21,7 +21,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         LiveSettings.Require();
         using var api = new LiveApi(TimeSpan.FromSeconds(60));
         await api.LoginAsync("admin", "admin", "password");
-        var aliceId = await EnsureApproverAsync(api);
+        var groupId = await EnsureApproverGroupAsync(api);
 
         JsonNode Setup(string name) => Node(new
         {
@@ -31,7 +31,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
                 new
                 {
                     stageKey = "A", stageTitle = name,
-                    assignment = new { policy = "Bucket", members = new[] { aliceId } },
+                    assignment = new { policy = "Bucket", groups = new[] { groupId } },
                     actions = new[]
                     {
                         new { actionKey = "APPROVE", actionLabel = "Approve", kind = "End" },
@@ -127,6 +127,16 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
     }
 
     /// <summary>A local Approver without configuration rights: eligible as a member and used for the 403 checks.</summary>
+    /// <summary>A group with one approver in it (configurations name groups, never users).</summary>
+    private static async Task<string> EnsureApproverGroupAsync(LiveApi api)
+    {
+        var userId = await EnsureApproverAsync(api);
+        const string name = "config-version-approvers";
+        var group = (await api.GetAsync("/api/groups")).AsArray().FirstOrDefault(g => (string)g!["name"]! == name)
+            ?? await api.PostAsync("/api/groups", new { name, addUsers = new[] { userId } });
+        return group["id"]!.ToString();
+    }
+
     private static async Task<string> EnsureApproverAsync(LiveApi api)
     {
         var roles = (await api.GetAsync("/elsa/api/identity/roles"))["roles"]!.AsArray();

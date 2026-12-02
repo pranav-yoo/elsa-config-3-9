@@ -2,24 +2,21 @@ using System.Text.Json.Serialization;
 
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
-/// <summary>Who receives a stage's task.</summary>
+/// <summary>Who receives a stage's task. Always groups (member group ids), never single users.</summary>
 /// <param name="Policy">
-/// Pool: Bucket - every member sees the task and one claims it (a single member gets it directly).
-/// Individual: Specific - one owner; RoundRobin - members in list order, one after another, then from the start again;
-/// BestAvailable - the member with the fewest open tasks right now (across all workflows).
-/// The chosen member owns the task; the other members see it only after the owner releases it.
+/// Bucket: the groups' members see the task and one of them claims it.
+/// Specific: the first matching rule gives the task to its one group; without a match the stage groups get it.
+/// RoundRobin: the members of all the groups together (sorted by user id) take turns; BestAvailable: the member with the
+/// fewest open tasks. Both assign one person directly; if that person releases it, the groups can claim it.
 /// </param>
-/// <param name="Members">User IDs. Each needs the Approver role.</param>
-/// <param name="Rules">
-/// Specific only, optional. Checked in order against the ticket attributes; the first match assigns the task to its
-/// <c>assign_to</c>. When no rule matches, the task goes to the members as a pool (Bucket).
-/// </param>
+/// <param name="Groups">Member group ids whose members review this stage.</param>
+/// <param name="Rules">Specific only, optional. Checked in order against the ticket attributes.</param>
 public sealed record AssignmentDefinition(
     AssignmentPolicy Policy,
-    string[] Members,
+    string[] Groups,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AssignmentRule[]? Rules = null);
 
 public enum AssignmentPolicy { Bucket, Specific, RoundRobin, BestAvailable }
 
-/// <summary>When every condition matches, the task is assigned to <paramref name="AssignTo"/> (a user ID with the Approver role).</summary>
+/// <summary>When every condition matches, the task goes to the group <paramref name="AssignTo"/> (a member group id).</summary>
 public sealed record AssignmentRule(Condition[] Conditions, string AssignTo);

@@ -4,9 +4,15 @@ namespace IlWorkflow.UnitTests.Core;
 
 public class WorkflowConfigurationValidatorTests
 {
-    private static async Task<string[]> ErrorsAsync(WorkflowSetup setup, params string[] approvers)
+    // The groups that exist; the tests name groups after the person in them.
+    private static readonly FakeGroups Existing = new()
     {
-        var result = await new WorkflowConfigurationValidator(new FakeDirectory(approvers.Length == 0 ? ["alice", "bob", "pia", "quinn"] : approvers)).ValidateAsync(setup);
+        ["alice"] = ["alice"], ["bob"] = ["bob"], ["pia"] = ["pia"], ["quinn"] = ["quinn"], ["g-alice"] = ["alice"], ["g-bob"] = ["bob"]
+    };
+
+    private static async Task<string[]> ErrorsAsync(WorkflowSetup setup)
+    {
+        var result = await new WorkflowConfigurationValidator(Existing).ValidateAsync(setup);
         return result.Errors.Select(error => error.ErrorMessage).ToArray();
     }
 
@@ -56,23 +62,19 @@ public class WorkflowConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Members_need_the_approver_role() =>
-        Assert.Contains(await ErrorsAsync(TwoStages(), "alice"), e => e.Contains("'bob'") && e.Contains("Approver"));
-
-    [Fact]
-    public async Task A_specific_stage_needs_exactly_one_member()
+    public async Task Every_group_the_setup_names_must_exist()
     {
-        var setup = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific)] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("exactly one member"));
+        var setup = TwoStages() with { SupervisorGroups = ["ghost-1"], ObserverGroups = ["ghost-2"] };
+        setup = setup with { Stages = [setup.Stages[0] with { ObserverGroups = ["ghost-3"] }, Stage("B", ["ghost-4"], [Action("APPROVE", DestinationKind.End)])] };
+        var errors = await ErrorsAsync(setup);
+        foreach (var ghost in new[] { "ghost-1", "ghost-2", "ghost-3", "ghost-4" })
+            Assert.Contains($"Group '{ghost}' does not exist.", errors);
     }
 
     [Fact]
-    public async Task Supervisors_need_the_supervisor_role()
-    {
-        var errors = await ErrorsAsync(TwoStages() with { Supervisors = ["nobody"] });
-        Assert.Contains(errors, e => e.Contains("Supervisor 'nobody'"));
-        Assert.Empty(await ErrorsAsync(TwoStages() with { Supervisors = ["sam"] }));
-    }
+    public async Task A_stage_needs_at_least_one_group() =>
+        Assert.Contains(await ErrorsAsync(TwoStages() with { Stages = [Stage("A", [], [Action("APPROVE", DestinationKind.End)])] }),
+            e => e.Contains("at least one group"));
 
     /// <summary>A forks to Q and R; both lead to J, which waits for All or Any of them.</summary>
     private static WorkflowSetup ForkSetup(JoinMode? join = JoinMode.All, StageAction[]? branchActions = null)
@@ -134,17 +136,6 @@ public class WorkflowConfigurationValidatorTests
         Assert.Contains(await ErrorsAsync(ForkSetup() with { StartStage = "Q" }), e => e.Contains("start stage cannot be a parallel branch"));
     }
 
-    [Theory]
-    [InlineData(AssignmentPolicy.RoundRobin)]
-    [InlineData(AssignmentPolicy.BestAvailable)]
-    public async Task Automatic_assignment_needs_at_least_two_members(AssignmentPolicy policy)
-    {
-        var setup = TwoStages() with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End)], policy)] };
-        Assert.Contains(await ErrorsAsync(setup), e => e.Contains("at least two members"));
-        var two = TwoStages() with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], policy)] };
-        Assert.Empty(await ErrorsAsync(two));
-    }
-
     [Fact]
     public async Task Unknown_enum_values_list_the_allowed_names()
     {
@@ -166,15 +157,14 @@ public class WorkflowConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Assignment_rules_need_the_specific_policy_and_an_approver()
+    public async Task Assignment_rules_need_the_specific_policy_and_an_existing_group()
     {
         var rule = new AssignmentRule([When("amount", ConditionOperator.GreaterThan, 5000)], "pia");
         var setup = TwoStages();
         var bucket = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], rules: [rule]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(bucket), e => e.Contains("need policy Specific"));
         var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody'"));
-        // With rules, Specific may list several members: they share the task when no rule matches.
+        Assert.Contains("Group 'nobody' does not exist.", await ErrorsAsync(unknownUser));
         var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
     }

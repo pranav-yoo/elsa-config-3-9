@@ -24,16 +24,17 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 ```json
 {
   "start_stage": "A",
-  "supervisors": ["<userId>"],
+  "supervisor_groups": ["<groupId>"],
+  "observer_groups": ["<groupId>"],
   "stages": [
     { "stage_key": "A", "stage_title": "Initial review",
-      "assignment": { "policy": "Bucket", "members": ["<userId>", "<userId>"] },
+      "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
       "actions": [
         { "action_key": "APPROVE", "kind": "Stage", "stage_keys": ["B"] },
         { "action_key": "REJECT", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
       ] },
     { "stage_key": "B", "stage_title": "Final approval",
-      "assignment": { "policy": "Specific", "members": ["<userId>"] },
+      "assignment": { "policy": "Specific", "groups": ["<groupId>"] },
       "actions": [ { "action_key": "APPROVE", "kind": "End" } ] }
   ]
 }
@@ -41,9 +42,9 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 
 | Type | Meaning |
 |---|---|
-| `WorkflowSetup` | Start stage, stages, optional supervisors |
-| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6) |
-| `AssignmentDefinition` | `Bucket` (all members see it, one claims) or `Specific` (one owner: `user_id`, or the only member) |
+| `WorkflowSetup` | Start stage, stages, optional `supervisor_groups` and `observer_groups` |
+| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6), optional `ObserverGroups` |
+| `AssignmentDefinition` | `Groups` (member group ids) and a policy: `Bucket`, `Specific` (rules pick one group), `RoundRobin`, `BestAvailable` |
 | `StageAction` | A button: `action_key`, optional `action_label`, a route (`kind` + `stage_keys`), `require_reason`, optional `rules` (conditional routes). Two or more stage keys = a fork (`IsFork()`) |
 | `Destination` | `Stage` + key, `Correction` + key (back to requester, then that stage), or `End` |
 
@@ -72,10 +73,10 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 | `CheckStageKeys` | Key pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, a title, no duplicates, start stage exists |
 | `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name declared attributes with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
 | `CheckForks` | See stage 6 |
-| `CheckAssignmentsAsync` | Policy and members present; no duplicate members; every member has the `Approver` role; `Specific` has an owner who is a member |
-| `CheckSupervisorsAsync` | No duplicates; each has the `workflow_supervisor` role |
+| `CheckAssignments` | A known policy; at least one group, none twice; rules only with `Specific`, each with conditions and an `assign_to` group |
+| `CheckGroupsExistAsync` | Every group the setup names (stage groups, rule groups, observer and supervisor groups) exists and is not deleted |
 
-Role checks call `IApproverDirectory.HasRoleAsync`, implemented by `ApproverDirectory` (reads Elsa Identity).
+Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `Application.MemberGroups`).
 
 ## How the flowchart is built (`WorkflowDefinitionBuilder`)
 

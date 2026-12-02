@@ -21,7 +21,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next)
         catch (ValidationException exception)
         {
             var errors = exception.Errors.Select(error => new { field = error.PropertyName, message = error.ErrorMessage }).ToArray();
-            await ApiResultHelper.WriteErrorAsync(http, 400, "validation_failed", string.Join(" ", errors.Select(error => error.message)), errors);
+            await ApiResultHelper.WriteErrorAsync(http, 400, "validation_failed", errors.Select(error => error.message).ToArray(), errors);
         }
         catch (ApiException exception)
         {

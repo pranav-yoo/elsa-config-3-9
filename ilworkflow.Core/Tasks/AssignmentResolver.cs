@@ -8,6 +8,16 @@ public interface IApproverDirectory
     Task<bool> HasRoleAsync(string id, string role, CancellationToken ct);
 }
 
+/// <summary>Our member groups (Infrastructure reads the group tables). Deleted groups count as unknown and empty.</summary>
+public interface IMemberGroups
+{
+    /// <summary>The users in these groups together: no duplicates, sorted by user id.</summary>
+    Task<string[]> MembersAsync(IEnumerable<string> groupIds, CancellationToken ct);
+
+    /// <summary>The ids that are not an existing (non-deleted) group.</summary>
+    Task<string[]> UnknownAsync(IEnumerable<string> groupIds, CancellationToken ct);
+}
+
 /// <summary>How many tasks a user has. Infrastructure counts them with Elsa's own task query.</summary>
 public interface IAssignmentLoad
 {
@@ -18,103 +28,72 @@ public interface IAssignmentLoad
     Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct);
 }
 
-/// <param name="Candidates">Users who may see and claim the task.</param>
-/// <param name="Assignee">The owner, when one is known up front.</param>
-/// <param name="Blocked">No eligible user: the task waits for a supervisor to assign it.</param>
-public sealed record ResolvedAssignment(string[] Candidates, string? Assignee, bool Blocked);
+/// <param name="Groups">Groups whose members may claim the task (Elsa checks membership live, when they open their list).</param>
+/// <param name="Assignee">The user who owns the task from the start, when the policy picks one.</param>
+/// <param name="Blocked">Nobody can review it: the task waits for a supervisor to assign it.</param>
+public sealed record ResolvedAssignment(string[] Groups, string? Assignee, bool Blocked);
 
 /// <summary>
-/// Decides who receives a stage's task. Elsa then owns everything after that:
-/// claiming, ownership, reassignment and completion.
-/// <para>
-/// Every policy first keeps only members who still have the Approver role; nobody left = Blocked
-/// (no candidates, no owner, a supervisor assigns it). Then:
-/// </para>
+/// Decides who receives a stage's task. After that Elsa does everything: claiming, releasing, reassigning, completing.
 /// <list type="bullet">
-/// <item><b>Bucket</b> (pool): all eligible members are candidates and one claims the task. A single eligible member is assigned directly.</item>
-/// <item><b>Specific</b>: the one configured member is the owner, or Blocked if they lost the role. With rules, the first rule
-/// matching the ticket attributes assigns the task to its <c>assign_to</c>; when none matches, the members get it as a pool.</item>
-/// <item><b>RoundRobin</b>: members in list order, then from the start again. The turn is the number of tasks Elsa has
-/// already created for this stage (<see cref="IAssignmentLoad.CountStageTasksAsync"/>), so nothing is stored by us.
-/// A member without the role is skipped and the next member takes that turn.</item>
-/// <item><b>BestAvailable</b>: the member with the fewest open tasks (<see cref="IAssignmentLoad.CountOpenTasksAsync"/>);
-/// ties go to the earlier member in the list.</item>
+/// <item><b>Bucket</b>: the stage groups get the task and one member claims it.</item>
+/// <item><b>Specific</b>: the first rule that matches the ticket gives it to its one group; no match = the stage groups.</item>
+/// <item><b>RoundRobin</b>: all members of the stage groups (sorted by id) take turns. The turn number is how many tasks
+/// Elsa has already created for this stage, so we store nothing.</item>
+/// <item><b>BestAvailable</b>: the member with the fewest open tasks; ties go to the lowest user id.</item>
 /// </list>
-/// <para>
-/// With RoundRobin and BestAvailable the chosen member is the assignee and every eligible member is a candidate. While the
-/// task is assigned only the owner has it in their lists (Elsa's "available" list leaves out assigned tasks); once it
-/// is released, Elsa offers it to all candidates and any of them can claim it, like a pool. A release does not change a
-/// turn: RoundRobin counts created tasks, BestAvailable counts the claimer's open tasks.
-/// Counts change only once Elsa saves the new task: two tickets reaching a stage at the same instant can
-/// pick the same member (accepted trade-off). Validation (2+ members, Specific = 1) is in WorkflowConfigurationValidator.
-/// </para>
+/// RoundRobin and BestAvailable assign one person directly, so they only pick members with the Approver role (a person
+/// without it could never complete the task). The groups stay candidates, so a released task goes back to them.
 /// </summary>
-public sealed class AssignmentResolver(IApproverDirectory users, IAssignmentLoad load)
+public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory users, IAssignmentLoad load)
 {
-    /// <param name="attributes">The ticket attributes, for assignment rules.</param>
+    /// <param name="attributes">The ticket attributes, for the Specific rules.</param>
     /// <param name="workflowDefinitionId">With <paramref name="stageKey"/>, identifies the stage whose turn round robin takes.</param>
     public async Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, JsonElement attributes, string workflowDefinitionId,
         string stageKey, CancellationToken ct)
     {
-        // Only members who still have the Approver role are eligible.
-        var eligible = new List<string>();
-        foreach (var member in assignment.Members)
-            if (await users.HasRoleAsync(member, WorkflowConfigurationValidator.ApproverRole, ct))
-                eligible.Add(member);
-
-        if (assignment.Policy == AssignmentPolicy.Specific && assignment.Rules is { Length: > 0 } rules)
+        switch (assignment.Policy)
         {
-            // First matching rule whose user is still an approver owns the task; the members stay candidates for a release.
-            foreach (var rule in rules)
-                if (RuleEvaluator.Matches(rule.Conditions, attributes) && await users.HasRoleAsync(rule.AssignTo, WorkflowConfigurationValidator.ApproverRole, ct))
-                    return new([.. eligible.Prepend(rule.AssignTo).Distinct()], rule.AssignTo, false);
+            case AssignmentPolicy.Specific:
+                var rule = assignment.Rules?.FirstOrDefault(rule => RuleEvaluator.Matches(rule.Conditions, attributes));
+                return new(rule is null ? assignment.Groups : [rule.AssignTo], null, false);
 
-            // No rule matched: the members share it as a pool.
-            return eligible.Count == 0 ? Blocked() : Pool(eligible);
+            case AssignmentPolicy.RoundRobin:
+            case AssignmentPolicy.BestAvailable:
+                var reviewers = await ReviewersAsync(assignment.Groups, ct);
+                if (reviewers.Count == 0)
+                    return new([], null, true); // never treat "nobody can review" as an approval
+
+                var chosen = assignment.Policy == AssignmentPolicy.RoundRobin
+                    ? reviewers[await load.CountStageTasksAsync(workflowDefinitionId, stageKey, ct) % reviewers.Count]
+                    : await FewestOpenTasksAsync(reviewers, ct);
+                return new(assignment.Groups, chosen, false);
+
+            default: // Bucket
+                return new(assignment.Groups, null, false);
         }
-
-        if (eligible.Count == 0)
-            return Blocked();
-
-        if (assignment.Policy == AssignmentPolicy.Specific)
-        {
-            var owner = assignment.Members[0];
-            return eligible.Contains(owner) ? Individual(eligible, owner) : Blocked();
-        }
-
-        if (assignment.Policy == AssignmentPolicy.RoundRobin)
-        {
-            // Strict rotation over the configured list. The turn is the number of tasks Elsa has already created for this
-            // stage: 0 -> first member, 1 -> second, ... then back to the first. No storage of our own.
-            // A member who lost the Approver role is skipped and the next member in the list takes that turn.
-            var members = assignment.Members;
-            var start = await load.CountStageTasksAsync(workflowDefinitionId, stageKey, ct) % members.Length;
-            var chosen = Enumerable.Range(0, members.Length).Select(i => members[(start + i) % members.Length]).First(eligible.Contains);
-            return Individual(eligible, chosen);
-        }
-
-        if (assignment.Policy == AssignmentPolicy.BestAvailable)
-        {
-            // Fewest open tasks wins; ties go to the first member in the list.
-            string? chosen = null;
-            var fewest = int.MaxValue;
-            foreach (var member in eligible)
-            {
-                var count = await load.CountOpenTasksAsync(member, ct);
-                if (count < fewest) (chosen, fewest) = (member, count);
-            }
-            return Individual(eligible, chosen!);
-        }
-
-        return Pool(eligible);
     }
 
-    // Bucket: everyone eligible may claim it. With a single member there is nothing to claim, so assign directly.
-    private static ResolvedAssignment Pool(List<string> eligible) => new([.. eligible], eligible.Count == 1 ? eligible[0] : null, false);
+    // The members of the groups who have the Approver role, sorted by user id.
+    private async Task<List<string>> ReviewersAsync(string[] groupIds, CancellationToken ct)
+    {
+        var reviewers = new List<string>();
+        foreach (var user in await groups.MembersAsync(groupIds, ct))
+            if (await users.HasRoleAsync(user, WorkflowConfigurationValidator.ApproverRole, ct))
+                reviewers.Add(user);
+        return reviewers;
+    }
 
-    // The chosen member owns the task; the other eligible members are candidates so a released task returns to all of them.
-    private static ResolvedAssignment Individual(List<string> eligible, string chosen) => new([.. eligible], chosen, false);
-
-    // Never treat "nobody can approve" as an approval: the task stays open until a supervisor assigns it.
-    private static ResolvedAssignment Blocked() => new([], null, true);
+    // The list is sorted by id and only a strictly smaller count wins, so ties go to the lowest id.
+    private async Task<string> FewestOpenTasksAsync(List<string> reviewers, CancellationToken ct)
+    {
+        var chosen = reviewers[0];
+        var fewest = int.MaxValue;
+        foreach (var user in reviewers)
+        {
+            var count = await load.CountOpenTasksAsync(user, ct);
+            if (count < fewest) (chosen, fewest) = (user, count);
+        }
+        return chosen;
+    }
 }

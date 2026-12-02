@@ -19,15 +19,20 @@ public static class ApiResultHelper
     /// Writes an error from middleware. Under /api/* it is a Result whose data holds a machine-readable code (and field errors);
     /// Elsa's /elsa/api/* endpoints keep Elsa's own { code, message } shape.
     /// </summary>
-    public static Task WriteErrorAsync(HttpContext http, int status, string code, string message, object? errors = null)
+    public static Task WriteErrorAsync(HttpContext http, int status, string code, string message, object? errors = null) =>
+        WriteErrorAsync(http, status, code, [message], errors);
+
+    /// <summary>An error with several messages, each shown as its own entry in <c>messages</c> (validation failures).</summary>
+    public static Task WriteErrorAsync(HttpContext http, int status, string code, string[] messages, object? errors = null)
     {
+        var message = string.Join(" ", messages);
         http.Response.StatusCode = status;
         if (!http.Request.Path.StartsWithSegments("/api"))
             return errors is null ? http.Response.WriteAsJsonAsync(new { code, message }) : http.Response.WriteAsJsonAsync(new { code, errors });
 
         var data = errors is null ? new { code } : (object)new { code, errors };
         // Execute it like a controller result, so it uses the same JSON settings (snake_case) as the controllers.
-        return Create(status, data, message).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
+        return Create(status, data, messages).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
     }
 
     public static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)

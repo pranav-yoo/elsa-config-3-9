@@ -1,0 +1,98 @@
+# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create;
+# with id = edit name, password or roles; "deleted": true = delete (also removes the user from every group).
+# GET returns one user (?id=) or all (?role= filters), never passwords. Configurators only; run Authentication.http first.
+# Two safety rules: nobody can change their own roles, and roles that make someone an overall supervisor cannot be given here.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+
+### Login: configured-configurator
+# @name configuratorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{
+  "username": "configured-configurator",
+  "password": "{{samplePassword}}"
+}
+
+
+### 1. Create a user (no id = new user; the server generates the id)
+# @name createUser
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "sample-user-{{$guid}}",
+  "password": "{{samplePassword}}",
+  "roles": ["Approver"]
+}
+
+
+### 2. Read it back
+# @name readUser
+GET {{baseUrl}}/api/users?id={{createUser.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 3. Edit (with id): give the Requester role as well. Omit password to keep it.
+# @name editUser
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createUser.response.body.$.data.id}}",
+  "name": "{{createUser.response.body.$.data.name}}",
+  "roles": ["Approver", "Requester"]
+}
+
+
+### 4. EXPECTED 400: every problem at once (name taken, unknown role, a role that makes an overall supervisor)
+# @expect 400
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createUser.response.body.$.data.id}}",
+  "name": "configured-alice",
+  "roles": ["NoSuchRole", "Supervisor"]
+}
+
+
+### 5. The configurators (to find your own id for the next request)
+# @name configurators
+GET {{baseUrl}}/api/users?role=Configurator
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 6. EXPECTED 400: you cannot change your own roles
+# @expect 400
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{configurators.response.body.$.data[0].id}}",
+  "name": "configured-configurator",
+  "roles": ["Configurator", "Approver"]
+}
+
+
+### 7. Delete the sample user (and its group memberships)
+# @name deleteUser
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createUser.response.body.$.data.id}}",
+  "deleted": true
+}
+
+
+### 8. EXPECTED 404: the deleted user is gone
+# @expect 404
+GET {{baseUrl}}/api/users?id={{createUser.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}

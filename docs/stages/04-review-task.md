@@ -27,8 +27,10 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 | Property | Value |
 |---|---|
 | `Title` | Stage title (or "Correct and resubmit: …", stage 5) |
-| `CandidateUsers` / `Assignee` | From the resolved assignment |
-| `MembershipResolutionMode` | `Snapshot`: candidates are fixed at creation |
+| `CandidateGroups` | The resolved groups (`AssignmentResolver`); their members may claim the task |
+| `MembershipResolutionMode` | `Live`: Elsa matches the user's `groups` claims (added by `GroupClaims` on every request) |
+| `Assignee` / `CandidateUsers` | The person round robin or best available picked (or the requester, for a correction) |
+| `Tags` | `observe:<group>` and `supervise:<group>`: read by `TaskAccessPolicy` to let observers read and supervisors assign, release and cancel |
 | `Reference` | The ticket's `correlationId` |
 | `TaskData` | The current `attributes` |
 | `ActionDefinitions` | The stage's buttons (key + label), or only `RESUBMIT` for a correction |
@@ -49,7 +51,7 @@ Through `TasksController` (`/api/tasks`, `Result` envelope, snake_case). Elsa's 
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a
-moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors).
+moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
 
 ## 4c. The answer is validated: `TicketFormProvider` → `TaskDecisionValidator`
 

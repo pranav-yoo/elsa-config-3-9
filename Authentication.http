@@ -87,41 +87,6 @@ Content-Type: application/json
 }
 
 
-### Create role workflow_supervisor IF MISSING
-# For users listed in a workflow's "supervisors": they can read instances of THOSE workflows only.
-# No supervise permission, so no global access.
-# @name createRoleWorkflowSupervisor
-POST {{baseUrl}}/elsa/api/identity/roles
-Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "id": "workflow_supervisor",
-  "name": "workflow_supervisor",
-  "permissions": [
-    "user-tasks:view",
-    "user-tasks:assign",
-    "workflows/instances:view"
-  ]
-}
-
-
-### Create supervisor-sam (workflow supervisor) IF MISSING
-# Elsa generates id. Put the returned user id in a workflow's "supervisors" list.
-# @name createUserSam
-POST {{baseUrl}}/elsa/api/identity/users
-Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "name": "supervisor-sam",
-  "password": "{{samplePassword}}",
-  "roles": [
-    "workflow_supervisor"
-  ]
-}
-
-
 ### Create role Supervisor IF MISSING
 # Native Elsa API; run once. Do not recreate an existing role.
 # @name createRoleSupervisor
@@ -142,7 +107,7 @@ Content-Type: application/json
 
 
 ### Create configured-requester IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserRequester
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -158,7 +123,7 @@ Content-Type: application/json
 
 
 ### Create configured-alice IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserAlice
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -174,7 +139,7 @@ Content-Type: application/json
 
 
 ### Create configured-amy IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserAmy
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -206,7 +171,7 @@ Content-Type: application/json
 
 
 ### Create configured-bob IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserBob
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -222,7 +187,7 @@ Content-Type: application/json
 
 
 ### Create configured-clara IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserClara
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -238,7 +203,7 @@ Content-Type: application/json
 
 
 ### Create configured-dan IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserDan
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -254,7 +219,7 @@ Content-Type: application/json
 
 
 ### Create configured-configurator IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserConfigurator
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -270,7 +235,7 @@ Content-Type: application/json
 
 
 ### Create configured-supervisor IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserSupervisor
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -286,7 +251,7 @@ Content-Type: application/json
 
 
 ### Create configured-outsider IF MISSING
-# Elsa generates id. Copy the returned user id into Workflow-Configuration.http; a username is not the user ID.
+# Elsa generates id. Its group (created at the end of this file) is what configurations name.
 # @name createUserOutsider
 POST {{baseUrl}}/elsa/api/identity/users
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
@@ -384,3 +349,85 @@ Content-Type: application/json
   "password": "{{samplePassword}}"
 }
 
+### Create group configured-alice IF MISSING
+# A member group with one person, so the samples can give a stage to "alice". Configurations name GROUP ids, never users.
+# @name createGroupAlice
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-alice",
+  "description": "Sample group with configured-alice",
+  "add_users": ["{{createUserAlice.response.body.$.id}}"]
+}
+
+
+### Create group configured-amy IF MISSING
+# A member group with one person, so the samples can give a stage to "amy". Configurations name GROUP ids, never users.
+# @name createGroupAmy
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-amy",
+  "description": "Sample group with configured-amy",
+  "add_users": ["{{createUserAmy.response.body.$.id}}"]
+}
+
+
+### Create group configured-bella IF MISSING
+# A member group with one person, so the samples can give a stage to "bella". Configurations name GROUP ids, never users.
+# @name createGroupBella
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-bella",
+  "description": "Sample group with configured-bella",
+  "add_users": ["{{createUserBella.response.body.$.id}}"]
+}
+
+
+### Create group configured-bob IF MISSING
+# A member group with one person, so the samples can give a stage to "bob". Configurations name GROUP ids, never users.
+# @name createGroupBob
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-bob",
+  "description": "Sample group with configured-bob",
+  "add_users": ["{{createUserBob.response.body.$.id}}"]
+}
+
+
+### Create group configured-clara IF MISSING
+# A member group with one person, so the samples can give a stage to "clara". Configurations name GROUP ids, never users.
+# @name createGroupClara
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-clara",
+  "description": "Sample group with configured-clara",
+  "add_users": ["{{createUserClara.response.body.$.id}}"]
+}
+
+
+### Create group configured-dan IF MISSING
+# A member group with one person, so the samples can give a stage to "dan". Configurations name GROUP ids, never users.
+# @name createGroupDan
+POST {{baseUrl}}/api/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "configured-dan",
+  "description": "Sample group with configured-dan",
+  "add_users": ["{{createUserDan.response.body.$.id}}"]
+}
