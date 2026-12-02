@@ -5,7 +5,7 @@ namespace IlWorkflow.UnitTests.Core;
 public class AssignmentResolverTests
 {
     // Two groups that share bob: the combined list is alice, bob, carl (no duplicates, sorted by id).
-    private static readonly FakeGroups Groups = new() { ["g-a"] = ["bob", "alice"], ["g-b"] = ["carl", "bob"] };
+    private static readonly FakeGroups Groups = new() { ["g-a"] = ["bob", "alice"], ["g-b"] = ["carl", "bob"], ["g-empty"] = [] };
 
     private static Task<ResolvedAssignment> ResolveAsync(AssignmentDefinition assignment, FakeLoad? load = null, object? ticket = null,
         string[]? approvers = null) =>
@@ -88,5 +88,15 @@ public class AssignmentResolverTests
         var result = await ResolveAsync(new(AssignmentPolicy.RoundRobin, ["g-a"]), approvers: []);
         Assert.True(result.Blocked);
         Assert.Null(result.Assignee);
+    }
+
+    [Theory]
+    [InlineData(AssignmentPolicy.Bucket)]
+    [InlineData(AssignmentPolicy.Specific)]
+    public async Task A_pool_with_nobody_in_its_groups_blocks_the_task(AssignmentPolicy policy)
+    {
+        // For example every member left, or the group was deleted: nobody could ever claim it.
+        var result = await ResolveAsync(new(policy, ["g-empty"]));
+        Assert.True(result.Blocked);
     }
 }

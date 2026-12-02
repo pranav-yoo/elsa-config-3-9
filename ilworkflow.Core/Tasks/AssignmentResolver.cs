@@ -36,7 +36,7 @@ public sealed record ResolvedAssignment(string[] Groups, string? Assignee, bool 
 /// <summary>
 /// Decides who receives a stage's task. After that Elsa does everything: claiming, releasing, reassigning, completing.
 /// <list type="bullet">
-/// <item><b>Bucket</b>: the stage groups get the task and one member claims it.</item>
+/// <item><b>Bucket</b>: the stage groups get the task and one member claims it (blocked if the groups are empty).</item>
 /// <item><b>Specific</b>: the first rule that matches the ticket gives it to its one group; no match = the stage groups.</item>
 /// <item><b>RoundRobin</b>: all members of the stage groups (sorted by id) take turns. The turn number is how many tasks
 /// Elsa has already created for this stage, so we store nothing.</item>
@@ -56,7 +56,7 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
         {
             case AssignmentPolicy.Specific:
                 var rule = assignment.Rules?.FirstOrDefault(rule => RuleEvaluator.Matches(rule.Conditions, attributes));
-                return new(rule is null ? assignment.Groups : [rule.AssignTo], null, false);
+                return await PoolAsync(rule is null ? assignment.Groups : [rule.AssignTo], ct);
 
             case AssignmentPolicy.RoundRobin:
             case AssignmentPolicy.BestAvailable:
@@ -70,9 +70,14 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
                 return new(assignment.Groups, chosen, false);
 
             default: // Bucket
-                return new(assignment.Groups, null, false);
+                return await PoolAsync(assignment.Groups, ct);
         }
     }
+
+    // The groups share the task. If they have nobody in them (everyone left, or the group was deleted), nobody could
+    // ever claim it, so it is blocked and waits for a supervisor instead.
+    private async Task<ResolvedAssignment> PoolAsync(string[] groupIds, CancellationToken ct) =>
+        (await groups.MembersAsync(groupIds, ct)).Length == 0 ? new([], null, true) : new(groupIds, null, false);
 
     // The members of the groups who have the Approver role, sorted by user id.
     private async Task<List<string>> ReviewersAsync(string[] groupIds, CancellationToken ct)

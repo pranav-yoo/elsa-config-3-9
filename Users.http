@@ -1,7 +1,8 @@
 # Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create;
 # with id = edit name, password or roles; "deleted": true = delete (also removes the user from every group).
 # GET returns one user (?id=) or all (?role= filters), never passwords. Configurators only; run Authentication.http first.
-# Two safety rules: nobody can change their own roles, and roles that make someone an overall supervisor cannot be given here.
+# Safety rules: nobody can change their own roles, roles that make someone an overall supervisor cannot be given here,
+# and an existing overall supervisor cannot be edited or deleted here.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 
@@ -77,6 +78,25 @@ Content-Type: application/json
   "id": "{{configurators.response.body.$.data[0].id}}",
   "name": "configured-configurator",
   "roles": ["Configurator", "Approver"]
+}
+
+
+### 6b. Overall supervisors to try the next request with
+# @name supervisors
+GET {{baseUrl}}/api/users?role=Supervisor
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 6c. EXPECTED 400: an overall supervisor cannot be edited here (a new password would let you sign in as them)
+# @expect 400
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{supervisors.response.body.$.data[0].id}}",
+  "name": "configured-supervisor",
+  "password": "my-new-password"
 }
 
 

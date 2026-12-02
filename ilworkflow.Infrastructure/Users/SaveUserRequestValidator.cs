@@ -8,7 +8,9 @@ namespace IlWorkflow.Infrastructure.Users;
 
 /// <summary>
 /// Checks a user save before anything is written. Every problem is reported together (400 validation_failed).
-/// Two safety rules: nobody can change their own roles, and no role that makes someone an overall supervisor can be given here.
+/// Safety rules, so a configurator can never become an overall supervisor: nobody can change their own roles, no role
+/// that makes someone an overall supervisor can be given here, and an existing overall supervisor (admin) cannot be
+/// edited or deleted here (otherwise a new password would let anyone sign in as them).
 /// Create with the caller's id: <c>new SaveUserRequestValidator(users, roles, callerId)</c>.
 /// </summary>
 public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest>
@@ -39,8 +41,16 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
 
     private async Task CheckUserExistsAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
     {
-        if (await _users.FindAsync(new UserFilter { Id = request.Id }, ct) is null)
+        var user = await _users.FindAsync(new UserFilter { Id = request.Id }, ct);
+        if (user is null)
             context.AddFailure($"User '{request.Id}' does not exist.");
+        else
+            foreach (var roleId in user.Roles)
+                if (await IsOverallSupervisorRoleAsync(roleId, ct))
+                {
+                    context.AddFailure($"User '{request.Id}' is an overall supervisor and cannot be changed through this API.");
+                    break;
+                }
     }
 
     private async Task CheckNameIsFreeAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
@@ -50,17 +60,24 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
             context.AddFailure($"A user named '{request.Name!.Trim()}' already exists.");
     }
 
-    // Each role must exist, and none may grant overall supervision (user-tasks:supervise, or the admin roles).
+    // Each role must exist, and none may grant overall supervision.
     private async Task CheckRolesAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
     {
-        var supervise = new Permission("user-tasks", "supervise");
         foreach (var roleId in (request.Roles ?? []).Distinct())
         {
-            var role = await _roles.FindAsync(new RoleFilter { Id = roleId }, ct);
-            if (role is null)
+            if (await _roles.FindAsync(new RoleFilter { Id = roleId }, ct) is null)
                 context.AddFailure($"Role '{roleId}' does not exist.");
-            else if (roleId is "admin" or "Administrator" || role.Permissions.Any(p => Permission.TryParse(p, out var grant) && PermissionMatcher.Satisfies(grant, supervise)))
+            else if (await IsOverallSupervisorRoleAsync(roleId, ct))
                 context.AddFailure($"Role '{roleId}' makes a user an overall supervisor and cannot be given here.");
         }
+    }
+
+    // The admin roles, or any role whose permissions include user-tasks:supervise (wildcards such as "*" count).
+    private async Task<bool> IsOverallSupervisorRoleAsync(string roleId, CancellationToken ct)
+    {
+        if (roleId is "admin" or "Administrator") return true;
+        var role = await _roles.FindAsync(new RoleFilter { Id = roleId }, ct);
+        var supervise = new Permission("user-tasks", "supervise");
+        return role?.Permissions.Any(p => Permission.TryParse(p, out var grant) && PermissionMatcher.Satisfies(grant, supervise)) == true;
     }
 }

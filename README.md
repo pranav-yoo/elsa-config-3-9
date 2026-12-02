@@ -90,8 +90,9 @@ Configurations name **member groups**, never single users. A group is a named se
 | `GET /api/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
-unknown users, users removed who are not in the group, a name already taken, an unknown id. Two safety rules for users: nobody
-can change their own roles, and roles that make someone an overall supervisor cannot be given through this API.
+unknown users, users removed who are not in the group, a name already taken, an unknown id. Safety rules for users, so a configurator
+can never become an overall supervisor: nobody can change their own roles, roles that make someone an overall supervisor
+cannot be given, and an existing overall supervisor cannot be edited or deleted through this API.
 See `Groups.http` and `Users.http`.
 
 ## Requests to try, in order
