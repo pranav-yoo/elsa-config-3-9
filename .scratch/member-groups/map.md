@@ -27,6 +27,8 @@ logic is named and justified.
 
 ## Decisions so far
 
+- [How do Elsa live group candidates behave end to end?](issues/01-elsa-live-group-candidates.md): native via CandidateGroups + Live; only gap is putting group claims on the user
+
 ## Not yet specified
 
 - UI: group pickers in configuration, observer/supervisor inboxes, group management screen.
