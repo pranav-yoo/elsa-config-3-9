@@ -28,11 +28,11 @@ logic is named and justified.
 ## Decisions so far
 
 - [How do Elsa live group candidates behave end to end?](issues/01-elsa-live-group-candidates.md): native via CandidateGroups + Live; only gap is putting group claims on the user
+- [Can Elsa's task access policy be extended per workflow?](issues/02-elsa-access-policy-seam.md): yes, one scoped decorator for per-task grants; lists need one small query method, never a manager scope
 
 ## Not yet specified
 
 - UI: group pickers in configuration, observer/supervisor inboxes, group management screen.
-- How a supervisor/observer *lists* tasks of their workflows (inbox scope), once the access-policy research lands.
 - Migration of existing configurations (`members`, `supervisors`) once the contract shape is decided.
 
 ## Out of scope
