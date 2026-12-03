@@ -58,7 +58,7 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
             case AssignmentPolicy.Specific:
                 // The first matching rule assigns the task to its user, if they are still a reviewer of this stage.
                 var rule = assignment.Rules?.FirstOrDefault(rule => RuleEvaluator.Matches(rule.Conditions, attributes));
-                if (rule is not null && (await ReviewersAsync(assignment.Groups, ct)).Contains(rule.AssignTo))
+                if (rule is not null && await IsReviewerAsync(rule.AssignTo, assignment.Groups, ct))
                     return new(assignment.Groups, rule.AssignTo, false);
                 return await PoolAsync(assignment.Groups, ct);
 
@@ -82,6 +82,10 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
     // ever claim it, so it is blocked and waits for a supervisor instead.
     private async Task<ResolvedAssignment> PoolAsync(string[] groupIds, CancellationToken ct) =>
         (await groups.MembersAsync(groupIds, ct)).Length == 0 ? new([], null, true) : new(groupIds, null, false);
+
+    // In one of the groups and has the Approver role (it may have changed since the configuration was saved).
+    private async Task<bool> IsReviewerAsync(string user, string[] groupIds, CancellationToken ct) =>
+        (await groups.MembersAsync(groupIds, ct)).Contains(user) && await users.HasRoleAsync(user, WorkflowConfigurationValidator.ApproverRole, ct);
 
     // The members of the groups who have the Approver role, sorted by user id.
     private async Task<List<string>> ReviewersAsync(string[] groupIds, CancellationToken ct)

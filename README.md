@@ -180,8 +180,8 @@ Published versions never change; running tickets keep the version they started w
 - **`assignment.policy`**:
   - **Pool:** `Bucket`: every member of the groups sees the task and one claims it; only the claimer completes it.
   - `Specific`: with `assignment.rules` (`[{ "conditions": [...], "assign_to": "<user id>" }]`) the first matching rule
-    assigns the task directly to that user, who must be a member of the stage groups (checked on save) and have the
-    `Approver` role; if they release it, the stage groups can claim it. When no rule matches (or that user has since left
+    assigns the task directly to that user, who must be a member of the stage groups and have the `Approver` role
+    (both checked on save); if they release it, the stage groups can claim it. When no rule matches (or that user has since left
     the groups), the stage groups share the task. Rules are only allowed with `Specific`.
   - **Individual** (assigned to one person; while assigned only they see it, and if they release it the groups can claim it):
     - `RoundRobin`: the members of all the stage groups together, in user-id order, take turns. The turn is the number of

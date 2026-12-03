@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 
-/// <summary>Who receives a stage's task. Always groups (member group ids), never single users.</summary>
+/// <summary>Who receives a stage's task: member groups, plus (Specific only) a rule's assign_to user from those groups.</summary>
 /// <param name="Policy">
 /// Bucket: the groups' members see the task and one of them claims it.
 /// Specific: the first matching rule assigns the task to its user (one of the stage groups' members); without a match

@@ -13,10 +13,11 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     private const int MaxRuleConditions = 20;
 
     private readonly IMemberGroups _groups;
+    private readonly IApproverDirectory _users;
 
-    public WorkflowConfigurationValidator(IMemberGroups groups)
+    public WorkflowConfigurationValidator(IMemberGroups groups, IApproverDirectory users)
     {
-        _groups = groups;
+        (_groups, _users) = (groups, users);
 
         RuleFor(x => x.Stages).NotEmpty().WithMessage("At least one stage is required.");
         RuleForEach(x => x.Stages).NotNull().WithMessage("Stages cannot be null.");
@@ -300,7 +301,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             context.AddFailure($"Group '{id}' does not exist.");
     }
 
-    /// <summary>A rule's assign_to user must be a member of the stage's groups: the rule picks one of the stage's reviewers.</summary>
+    /// <summary>A rule's assign_to user must be one of the stage's reviewers: in the stage's groups, with the Approver role.</summary>
     private async Task CheckRuleUsersAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
         foreach (var stage in setup.Stages.Where(stage => stage.Assignment?.Rules is { Length: > 0 } && stage.Assignment.Groups is not null))
@@ -308,8 +309,13 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             var members = await _groups.MembersAsync(stage.Assignment.Groups, ct);
             var rules = stage.Assignment.Rules!;
             for (var i = 0; i < rules.Length; i++)
-                if (rules[i] is { AssignTo: { Length: > 0 } user } && !members.Contains(user))
-                    context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' is not a member of the stage's groups.");
+                if (rules[i] is { AssignTo: { Length: > 0 } user })
+                {
+                    if (!members.Contains(user))
+                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' is not a member of the stage's groups.");
+                    else if (!await _users.HasRoleAsync(user, ApproverRole, ct))
+                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' lacks the {ApproverRole} role.");
+                }
         }
     }
 }

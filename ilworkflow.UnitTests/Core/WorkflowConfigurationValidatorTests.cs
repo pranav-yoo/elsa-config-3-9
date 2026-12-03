@@ -7,12 +7,13 @@ public class WorkflowConfigurationValidatorTests
     // The groups that exist; the tests name groups after the person in them.
     private static readonly FakeGroups Existing = new()
     {
-        ["alice"] = ["alice"], ["bob"] = ["bob"], ["pia"] = ["pia"], ["quinn"] = ["quinn"], ["g-alice"] = ["alice"], ["g-bob"] = ["bob"]
+        ["alice"] = ["alice"], ["bob"] = ["bob"], ["pia"] = ["pia"], ["quinn"] = ["quinn"], ["g-alice"] = ["alice"], ["g-bob"] = ["bob"],
+        ["g-amy"] = ["amy"] // amy is not an approver
     };
 
     private static async Task<string[]> ErrorsAsync(WorkflowSetup setup)
     {
-        var result = await new WorkflowConfigurationValidator(Existing).ValidateAsync(setup);
+        var result = await new WorkflowConfigurationValidator(Existing, new FakeDirectory("alice", "bob", "pia", "quinn")).ValidateAsync(setup);
         return result.Errors.Select(error => error.ErrorMessage).ToArray();
     }
 
@@ -165,6 +166,8 @@ public class WorkflowConfigurationValidatorTests
         Assert.Contains(await ErrorsAsync(bucket), e => e.Contains("need policy Specific"));
         var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody' is not a member of the stage's groups"));
+        var notApprover = setup with { Stages = [Stage("A", ["g-amy"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "amy" }]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(notApprover), e => e.Contains("assign_to 'amy' lacks the Approver role"));
         var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
     }
