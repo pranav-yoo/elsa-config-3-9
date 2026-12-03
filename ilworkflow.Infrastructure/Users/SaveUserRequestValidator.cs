@@ -1,3 +1,5 @@
+using IlWorkflow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using IlWorkflow.Contracts.Users;
 using Elsa.Authorization;
 using Elsa.Identity.Contracts;
@@ -11,17 +13,18 @@ namespace IlWorkflow.Infrastructure.Users;
 /// Safety rules, so a configurator can never become an overall supervisor: nobody can change their own roles, no role
 /// that makes someone an overall supervisor can be given here, and an existing overall supervisor (admin) cannot be
 /// edited or deleted here (otherwise a new password would let anyone sign in as them).
-/// Create with the caller's id: <c>new SaveUserRequestValidator(users, roles, groups, callerId)</c>.
+/// Create with the caller's id and tenant: <c>new SaveUserRequestValidator(users, roles, db, callerId, tenant)</c>.
 /// </summary>
 public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest>
 {
     private readonly IUserStore _users;
     private readonly IRoleStore _roles;
-    private readonly IMemberGroups _groups;
+    private readonly ApplicationDbContext _db;
+    private readonly string _tenant;
 
-    public SaveUserRequestValidator(IUserStore users, IRoleStore roles, IMemberGroups groups, string? callerId)
+    public SaveUserRequestValidator(IUserStore users, IRoleStore roles, ApplicationDbContext db, string? callerId, string tenant)
     {
-        (_users, _roles, _groups) = (users, roles, groups);
+        (_users, _roles, _db, _tenant) = (users, roles, db, tenant);
         var isNew = (SaveUserRequest x) => string.IsNullOrWhiteSpace(x.Id);
 
         RuleFor(x => x).CustomAsync(CheckUserExistsAsync).When(x => !isNew(x));
@@ -59,7 +62,10 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
 
     private async Task CheckGroupsExistAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
     {
-        foreach (var id in await _groups.UnknownAsync((request.Groups ?? []).Distinct(), ct))
+        var ids = (request.Groups ?? []).Distinct().ToArray();
+        var existing = await _db.MemberGroups.Where(group => ids.Contains(group.Id) && group.TenantId == _tenant && !group.IsDeleted)
+            .Select(group => group.Id).ToListAsync(ct);
+        foreach (var id in ids.Except(existing))
             context.AddFailure($"Group '{id}' does not exist.");
     }
 

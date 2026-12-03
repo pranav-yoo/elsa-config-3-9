@@ -1,5 +1,4 @@
-# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (optionally straight
-# into groups);
+# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (with optional groups);
 # with id = edit name, password or roles; "deleted": true = delete (also removes the user from every group).
 # GET returns one user (?id=) or all (?role= filters), never passwords. Configurators only; run Authentication.http first.
 # Safety rules: nobody can change their own roles, roles that make someone an overall supervisor cannot be given here,
@@ -46,7 +45,7 @@ GET {{baseUrl}}/api/v1/groups?id={{aliceGroupId}}
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
-### 2c. EXPECTED 400: groups only when creating (change membership with POST /api/v1/groups); unknown groups are refused
+### 2c. EXPECTED 400: groups only when creating (change membership with POST /api/v1/groups)
 # @expect 400
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
