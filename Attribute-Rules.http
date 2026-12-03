@@ -10,7 +10,8 @@
 #   a Number or Date attribute. Conditions without or_group must all match; those sharing an or_group match when any one does.
 #
 # The workflow below:
-#   A "Triage"   assignment: Specific + rule region == APAC -> clara; otherwise bob and dan share it as a pool.
+#   A "Triage"   assignment: Specific + rule region == APAC -> assigned to dan (assign_to is a user in the stage groups);
+#                otherwise bob and dan share it as a pool.
 #                APPROVE: claimAmount >= 10000 OR urgent == true -> CFO;  incidentDate < 2026-01-01 -> AUDIT;  otherwise End.
 #                REJECT ends the ticket; RETURN sends it back to the requester (correction) and then to A again.
 #   CFO (clara) and AUDIT (dan) approve or reject.
@@ -20,6 +21,7 @@
 @bobGroupId = PASTE_BOB_GROUP_ID
 @claraGroupId = PASTE_CLARA_GROUP_ID
 @danGroupId = PASTE_DAN_GROUP_ID
+@danId = PASTE_DAN_USER_ID
 
 ### 1. Log in as admin (configurator and requester)
 # @name admin
@@ -64,7 +66,7 @@ Content-Type: application/json
           "policy": "Specific",
           "groups": ["{{bobGroupId}}", "{{danGroupId}}"],
           "rules": [
-            { "conditions": [ { "attribute": "region", "operator": "Equals", "value": "APAC" } ], "assign_to": "{{claraGroupId}}" }
+            { "conditions": [ { "attribute": "region", "operator": "Equals", "value": "APAC" } ], "assign_to": "{{danId}}" }
           ]
         },
         "actions": [
@@ -125,7 +127,7 @@ Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "APAC" } }
 
-### B2. Who got it? (clara, assigned directly)
+### B2. Who got it? (dan, assigned directly)
 GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{apac.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 

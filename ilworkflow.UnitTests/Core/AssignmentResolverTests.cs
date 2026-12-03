@@ -21,23 +21,40 @@ public class AssignmentResolverTests
         Assert.False(result.Blocked);
     }
 
-    // Specific: the first rule that matches the ticket picks one group; otherwise the stage groups get it.
-    private static readonly AssignmentDefinition BigClaims =
-        new(AssignmentPolicy.Specific, ["g-a"], [new([When("amount", ConditionOperator.GreaterThan, 5000)], "g-b")]);
+    // Specific: the first rule that matches the ticket assigns the task to its user (a member of the stage groups);
+    // otherwise the stage groups share it.
+    private static AssignmentDefinition BigClaimsTo(string user) =>
+        new(AssignmentPolicy.Specific, ["g-a"], [new([When("amount", ConditionOperator.GreaterThan, 5000)], user)]);
 
     [Fact]
-    public async Task A_matching_rule_gives_the_task_to_its_group_only()
+    public async Task A_matching_rule_assigns_the_task_to_its_user()
     {
-        var result = await ResolveAsync(BigClaims, ticket: new { amount = 9000 });
-        Assert.Equal(["g-b"], result.Groups);
-        Assert.Null(result.Assignee);
+        var result = await ResolveAsync(BigClaimsTo("alice"), ticket: new { amount = 9000 });
+        Assert.Equal("alice", result.Assignee);
+        Assert.Equal(["g-a"], result.Groups); // if alice releases it, the stage groups can claim it
     }
 
     [Fact]
     public async Task Without_a_matching_rule_the_stage_groups_get_the_task()
     {
-        var result = await ResolveAsync(BigClaims, ticket: new { amount = 10 });
+        var result = await ResolveAsync(BigClaimsTo("alice"), ticket: new { amount = 10 });
         Assert.Equal(["g-a"], result.Groups);
+        Assert.Null(result.Assignee);
+    }
+
+    [Fact]
+    public async Task A_rule_user_who_left_the_stage_groups_falls_back_to_the_pool()
+    {
+        var result = await ResolveAsync(BigClaimsTo("carl"), ticket: new { amount = 9000 }); // carl is only in g-b
+        Assert.Null(result.Assignee);
+        Assert.Equal(["g-a"], result.Groups);
+    }
+
+    [Fact]
+    public async Task A_rule_user_without_the_approver_role_falls_back_to_the_pool()
+    {
+        var result = await ResolveAsync(BigClaimsTo("alice"), ticket: new { amount = 9000 }, approvers: ["bob"]);
+        Assert.Null(result.Assignee);
     }
 
     [Fact]

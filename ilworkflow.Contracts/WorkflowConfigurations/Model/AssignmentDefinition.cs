@@ -5,7 +5,8 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// <summary>Who receives a stage's task. Always groups (member group ids), never single users.</summary>
 /// <param name="Policy">
 /// Bucket: the groups' members see the task and one of them claims it.
-/// Specific: the first matching rule gives the task to its one group; without a match the stage groups get it.
+/// Specific: the first matching rule assigns the task to its user (one of the stage groups' members); without a match
+/// the stage groups share it.
 /// RoundRobin: the members of all the groups together (sorted by user id) take turns; BestAvailable: the member with the
 /// fewest open tasks. Both assign one person directly; if that person releases it, the groups can claim it.
 /// </param>
@@ -18,5 +19,5 @@ public sealed record AssignmentDefinition(
 
 public enum AssignmentPolicy { Bucket, Specific, RoundRobin, BestAvailable }
 
-/// <summary>When every condition matches, the task goes to the group <paramref name="AssignTo"/> (a member group id).</summary>
+/// <summary>When every condition matches, the task is assigned to <paramref name="AssignTo"/>: a user id, who must be a member of the stage's groups.</summary>
 public sealed record AssignmentRule(Condition[] Conditions, string AssignTo);

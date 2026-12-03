@@ -179,8 +179,10 @@ Published versions never change; running tickets keep the version they started w
   group applies to open tasks too.
 - **`assignment.policy`**:
   - **Pool:** `Bucket`: every member of the groups sees the task and one claims it; only the claimer completes it.
-  - `Specific`: with `assignment.rules` (`[{ "conditions": [...], "assign_to": "<group id>" }]`) the first matching rule gives
-    the task to that one group; when none matches, the stage groups get it. Rules are only allowed with `Specific`.
+  - `Specific`: with `assignment.rules` (`[{ "conditions": [...], "assign_to": "<user id>" }]`) the first matching rule
+    assigns the task directly to that user, who must be a member of the stage groups (checked on save) and have the
+    `Approver` role; if they release it, the stage groups can claim it. When no rule matches (or that user has since left
+    the groups), the stage groups share the task. Rules are only allowed with `Specific`.
   - **Individual** (assigned to one person; while assigned only they see it, and if they release it the groups can claim it):
     - `RoundRobin`: the members of all the stage groups together, in user-id order, take turns. The turn is the number of
       review tasks Elsa has already created for that workflow and stage (no storage of our own). Two tickets reaching the
@@ -202,7 +204,7 @@ The target stages (branches) open together. Each branch is a single stage whose 
 or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
 Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.
 
-Every list in a configuration holds group ids (from `POST /api/groups`), never user ids or names.
+Every list in a configuration holds group ids (from `POST /api/groups`); the only user id is a rule's `assign_to`.
 
 ## Responses
 

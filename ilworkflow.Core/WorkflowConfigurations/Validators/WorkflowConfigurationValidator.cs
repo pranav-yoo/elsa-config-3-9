@@ -30,6 +30,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             RuleFor(x => x).Custom(CheckForks);
             RuleFor(x => x).Custom(CheckAssignments);
             RuleFor(x => x).CustomAsync(CheckGroupsExistAsync);
+            RuleFor(x => x).CustomAsync(CheckRuleUsersAsync);
         });
     }
 
@@ -277,12 +278,12 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 if (rule is null) { context.AddFailure($"{where} is empty."); continue; }
                 CheckConditions(rule.Conditions, Declared(setup), where, context);
                 if (string.IsNullOrWhiteSpace(rule.AssignTo))
-                    context.AddFailure($"{where} needs an assign_to group.");
+                    context.AddFailure($"{where} needs an assign_to user.");
             }
         }
     }
 
-    /// <summary>Every group the setup names (stage groups, rule groups, observer and supervisor groups) must exist.</summary>
+    /// <summary>Every group the setup names (stage groups, observer and supervisor groups) must exist.</summary>
     private async Task CheckGroupsExistAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
         var named = new List<string>();
@@ -291,12 +292,24 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         foreach (var stage in setup.Stages)
         {
             named.AddRange(stage.Assignment?.Groups ?? []);
-            named.AddRange(stage.Assignment?.Rules?.Where(rule => rule is not null).Select(rule => rule.AssignTo) ?? []);
             named.AddRange(stage.ObserverGroups ?? []);
         }
 
         var ids = named.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
         foreach (var id in await _groups.UnknownAsync(ids, ct))
             context.AddFailure($"Group '{id}' does not exist.");
+    }
+
+    /// <summary>A rule's assign_to user must be a member of the stage's groups: the rule picks one of the stage's reviewers.</summary>
+    private async Task CheckRuleUsersAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
+    {
+        foreach (var stage in setup.Stages.Where(stage => stage.Assignment?.Rules is { Length: > 0 } && stage.Assignment.Groups is not null))
+        {
+            var members = await _groups.MembersAsync(stage.Assignment.Groups, ct);
+            var rules = stage.Assignment.Rules!;
+            for (var i = 0; i < rules.Length; i++)
+                if (rules[i] is { AssignTo: { Length: > 0 } user } && !members.Contains(user))
+                    context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' is not a member of the stage's groups.");
+        }
     }
 }

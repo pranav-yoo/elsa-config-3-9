@@ -37,13 +37,14 @@ public sealed record ResolvedAssignment(string[] Groups, string? Assignee, bool 
 /// Decides who receives a stage's task. After that Elsa does everything: claiming, releasing, reassigning, completing.
 /// <list type="bullet">
 /// <item><b>Bucket</b>: the stage groups get the task and one member claims it (blocked if the groups are empty).</item>
-/// <item><b>Specific</b>: the first rule that matches the ticket gives it to its one group; no match = the stage groups.</item>
+/// <item><b>Specific</b>: the first rule that matches the ticket assigns it to that rule's user (who must be in the stage
+/// groups and have the Approver role); no match, or that user left the groups = the stage groups share it.</item>
 /// <item><b>RoundRobin</b>: all members of the stage groups (sorted by id) take turns. The turn number is how many tasks
 /// Elsa has already created for this stage, so we store nothing.</item>
 /// <item><b>BestAvailable</b>: the member with the fewest open tasks; ties go to the lowest user id.</item>
 /// </list>
-/// RoundRobin and BestAvailable assign one person directly, so they only pick members with the Approver role (a person
-/// without it could never complete the task). The groups stay candidates, so a released task goes back to them.
+/// RoundRobin, BestAvailable and a Specific rule assign one person directly, so they only pick members with the Approver
+/// role (a person without it could never complete the task). The groups stay candidates, so a released task goes back to them.
 /// </summary>
 public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory users, IAssignmentLoad load)
 {
@@ -55,8 +56,11 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
         switch (assignment.Policy)
         {
             case AssignmentPolicy.Specific:
+                // The first matching rule assigns the task to its user, if they are still a reviewer of this stage.
                 var rule = assignment.Rules?.FirstOrDefault(rule => RuleEvaluator.Matches(rule.Conditions, attributes));
-                return await PoolAsync(rule is null ? assignment.Groups : [rule.AssignTo], ct);
+                if (rule is not null && (await ReviewersAsync(assignment.Groups, ct)).Contains(rule.AssignTo))
+                    return new(assignment.Groups, rule.AssignTo, false);
+                return await PoolAsync(assignment.Groups, ct);
 
             case AssignmentPolicy.RoundRobin:
             case AssignmentPolicy.BestAvailable:

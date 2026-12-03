@@ -44,7 +44,7 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 |---|---|
 | `WorkflowSetup` | Start stage, stages, optional `supervisor_groups` and `observer_groups` |
 | `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6), optional `ObserverGroups` |
-| `AssignmentDefinition` | `Groups` (member group ids) and a policy: `Bucket`, `Specific` (rules pick one group), `RoundRobin`, `BestAvailable` |
+| `AssignmentDefinition` | `Groups` (member group ids) and a policy: `Bucket`, `Specific` (a matching rule assigns its `assign_to` user, a member of the groups), `RoundRobin`, `BestAvailable` |
 | `StageAction` | A button: `action_key`, optional `action_label`, a route (`kind` + `stage_keys`), `require_reason`, optional `rules` (conditional routes). Two or more stage keys = a fork (`IsFork()`) |
 | `Destination` | `Stage` + key, `Correction` + key (back to requester, then that stage), or `End` |
 
@@ -73,8 +73,9 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 | `CheckStageKeys` | Key pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, a title, no duplicates, start stage exists |
 | `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name declared attributes with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
 | `CheckForks` | See stage 6 |
-| `CheckAssignments` | A known policy; at least one group, none twice; rules only with `Specific`, each with conditions and an `assign_to` group |
-| `CheckGroupsExistAsync` | Every group the setup names (stage groups, rule groups, observer and supervisor groups) exists and is not deleted |
+| `CheckAssignments` | A known policy; at least one group, none twice; rules only with `Specific`, each with conditions and an `assign_to` user |
+| `CheckGroupsExistAsync` | Every group the setup names (stage groups, observer and supervisor groups) exists and is not deleted |
+| `CheckRuleUsersAsync` | A rule's `assign_to` user is a member of that stage's groups |
 
 Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `Application.MemberGroups`).
 

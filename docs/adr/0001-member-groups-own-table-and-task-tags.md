@@ -16,7 +16,8 @@ authorization seam (`IUserTaskAccessPolicy.AuthorizeAsync`). Elsa Identity has u
 - An `IClaimsTransformation` adds a `groups` claim per non-deleted group of the signed-in user, so Elsa's own matching
   (`UserTaskActor.Groups`) works for live stage groups.
 - Stage groups become Elsa `CandidateGroups` (Live). RoundRobin and BestAvailable expand the combined stage groups to users
-  only to pick the assignee. Specific puts one rule-chosen group in the pool.
+  only to pick the assignee. Specific: the first matching rule assigns the task to its `assign_to` user, who must be a
+  member of the stage groups (amended 2026-12-03; first version gave the task to a rule-chosen group).
 - Stage/workflow observer groups and workflow supervisor groups are written into each task's `Tags` at creation. One
   scoped decorator around Elsa's sealed `DefaultUserTaskAccessPolicy` grants read (observers) and read/assign/release/cancel
   (supervisors) by comparing `task.Tags` with the actor's groups. The decorator never hands out a manager query scope.

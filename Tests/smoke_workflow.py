@@ -372,16 +372,20 @@ for _ in range(40):
     time.sleep(0.25)
 check("best available picks the member whose work was finished", who == "ll2", who)
 
-# Specific with rules: amount > 5000 goes straight to d2; anything else goes to the d1 + v1 pool.
+# Specific with rules: amount > 5000 is assigned straight to d2 (a member of the stage groups); anything else goes to the pool.
 ar = f"smoke-assign-rules-{run}"
 code, body = save(ar, {"start_stage": "A", "attributes": [{"key": "amount", "type": "Number", "required": True}], "stages": [
-    stage("A", "Specific", ["d1", "v1"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": gid["d2"]}],
+    stage("A", "Specific", ["d1", "v1", "d2"], [action("APPROVE", "End")], rules=[{"conditions": [when("amount", "GreaterThan", 5000)], "assign_to": ids["d2"]}],
           stage_description="Check the receipts.")]})
 check("specific with rules saves", code == 200, body)
 publish(ar, body["data"]["workflow_version"])
 code, body = start(ar, {"amount": 9000}); inst = body["data"]["id"]
-t = wait_task(inst, "d2")
-check("matching assignment rule assigns its user", t is not None)
+t = None
+for _ in range(40):  # d2 must be the assignee without claiming it
+    t = find_task(inst, "d2", "assigned")
+    if t: break
+    time.sleep(0.25)
+check("matching assignment rule assigns its user", t is not None and assigned_to(inst) == "d2", assigned_to(inst))
 check("stage_description is the task summary", t is not None and t.get("summary") == "Check the receipts.", t and t.get("summary"))
 code, body = start(ar, {"amount": 10}); inst = body["data"]["id"]
 check("no matching rule puts the task in the members pool",

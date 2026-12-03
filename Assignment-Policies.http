@@ -4,8 +4,8 @@
 #
 # assignment.policy
 #   Bucket        POOL: every member of the groups sees the task, one claims it, only the claimer completes it.
-#   Specific      with "rules", the first rule matching the ticket attributes gives the task to that rule's "assign_to"
-#                 group; when none matches, the stage groups get it.
+#   Specific      with "rules", the first rule matching the ticket attributes assigns the task to that rule's "assign_to"
+#                 user (a member of the stage groups, role Approver); when none matches, the stage groups share it.
 #   RoundRobin    automatic: the members of all the groups together, in user-id order, take turns.
 #   BestAvailable automatic: the member with the fewest open tasks right now, across all workflows.
 #   With the automatic policies only the chosen person sees the task; if they release it, the groups can claim it.
@@ -31,6 +31,7 @@
 @bobGroupId = PASTE_BOB_GROUP_ID
 @claraGroupId = PASTE_CLARA_GROUP_ID
 @danGroupId = PASTE_DAN_GROUP_ID
+@danId = PASTE_DAN_USER_ID
 
 ### 1. Log in as admin
 # @name admin
@@ -161,7 +162,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
 #####################################################################
-# C. Specific: exactly one member owns every task.
+# C. Specific without rules: the stage groups share the task, like Bucket (clara's group here).
 #####################################################################
 
 ### C1. Create
@@ -205,7 +206,8 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
 #####################################################################
-# D. Specific with rules: claims above 5000 go straight to clara; any other claim goes to the bob + dan pool.
+# D. Specific with rules: claims above 5000 are assigned straight to dan (assign_to is a USER who is a member of the
+#    stage groups); any other claim goes to the bob + dan pool. If dan releases it, bob and dan can claim it.
 #####################################################################
 
 ### D1. Create
@@ -226,7 +228,7 @@ Content-Type: application/json
           "policy": "Specific",
           "groups": ["{{bobGroupId}}", "{{danGroupId}}"],
           "rules": [
-            { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000 } ], "assign_to": "{{claraGroupId}}" }
+            { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000 } ], "assign_to": "{{danId}}" }
           ]
         },
         "actions": [
@@ -250,7 +252,7 @@ Content-Type: application/json
 
 { "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 9000} }
 
-### D4. Who got it? (clara, assigned directly; summary = stage_description)
+### D4. Who got it? (dan, assigned directly; summary = stage_description)
 GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 

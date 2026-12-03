@@ -157,14 +157,14 @@ public class WorkflowConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Assignment_rules_need_the_specific_policy_and_an_existing_group()
+    public async Task Assignment_rules_need_the_specific_policy_and_a_member_of_the_stage_groups()
     {
-        var rule = new AssignmentRule([When("amount", ConditionOperator.GreaterThan, 5000)], "pia");
+        var rule = new AssignmentRule([When("amount", ConditionOperator.GreaterThan, 5000)], "alice"); // alice is in the stage group "alice"
         var setup = TwoStages();
         var bucket = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], rules: [rule]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(bucket), e => e.Contains("need policy Specific"));
         var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
-        Assert.Contains("Group 'nobody' does not exist.", await ErrorsAsync(unknownUser));
+        Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody' is not a member of the stage's groups"));
         var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
     }
