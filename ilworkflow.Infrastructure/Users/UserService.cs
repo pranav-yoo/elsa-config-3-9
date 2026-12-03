@@ -14,14 +14,15 @@ namespace IlWorkflow.Infrastructure.Users;
 /// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.
 /// Configurators manage users; configurators and supervisors may list them.
 /// </summary>
-public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db)
+public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db,
+    IMemberGroups groups)
 {
     /// <summary>Creates (no id) or updates (with id) a user. Returns the saved user, or null when it was deleted.</summary>
     public async Task<UserSummary?> SaveAsync(ClaimsPrincipal caller, SaveUserRequest request, CancellationToken ct)
     {
         if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can manage users.");
         var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
-        await new SaveUserRequestValidator(users, roles, callerId).ValidateAndThrowAsync(request, ct);
+        await new SaveUserRequestValidator(users, roles, groups, callerId).ValidateAndThrowAsync(request, ct);
 
         if (request.Deleted)
         {
@@ -43,6 +44,12 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
         }
 
         await users.SaveAsync(user, ct);
+
+        // A new user can be put in groups in the same call (the groups were checked above). Elsa stores the user and we
+        // store memberships, so this is a second save: if it fails, the user exists in no group and can be added later.
+        foreach (var groupId in (request.Groups ?? []).Distinct())
+            db.MemberGroupUsers.Add(new MemberGroupUser { GroupId = groupId, UserId = user.Id });
+        await db.SaveChangesAsync(ct);
         return ToSummary(user);
     }
 

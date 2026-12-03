@@ -86,7 +86,7 @@ Configurations name **member groups**, never single users. A group is a named se
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
 | `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
-| `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`). With `id`: edit. `"deleted": true`: delete (and leave every group). |
+| `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:

@@ -11,19 +11,23 @@ namespace IlWorkflow.Infrastructure.Users;
 /// Safety rules, so a configurator can never become an overall supervisor: nobody can change their own roles, no role
 /// that makes someone an overall supervisor can be given here, and an existing overall supervisor (admin) cannot be
 /// edited or deleted here (otherwise a new password would let anyone sign in as them).
-/// Create with the caller's id: <c>new SaveUserRequestValidator(users, roles, callerId)</c>.
+/// Create with the caller's id: <c>new SaveUserRequestValidator(users, roles, groups, callerId)</c>.
 /// </summary>
 public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest>
 {
     private readonly IUserStore _users;
     private readonly IRoleStore _roles;
+    private readonly IMemberGroups _groups;
 
-    public SaveUserRequestValidator(IUserStore users, IRoleStore roles, string? callerId)
+    public SaveUserRequestValidator(IUserStore users, IRoleStore roles, IMemberGroups groups, string? callerId)
     {
-        (_users, _roles) = (users, roles);
+        (_users, _roles, _groups) = (users, roles, groups);
         var isNew = (SaveUserRequest x) => string.IsNullOrWhiteSpace(x.Id);
 
         RuleFor(x => x).CustomAsync(CheckUserExistsAsync).When(x => !isNew(x));
+        RuleFor(x => x.Groups).Null().When(x => !isNew(x))
+            .WithMessage("groups can only be given when creating a user; change membership with POST /api/v1/groups.");
+        RuleFor(x => x).CustomAsync(CheckGroupsExistAsync).When(isNew);
 
         When(x => x.Deleted, () =>
         {
@@ -51,6 +55,12 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
                     context.AddFailure($"User '{request.Id}' is an overall supervisor and cannot be changed through this API.");
                     break;
                 }
+    }
+
+    private async Task CheckGroupsExistAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
+    {
+        foreach (var id in await _groups.UnknownAsync((request.Groups ?? []).Distinct(), ct))
+            context.AddFailure($"Group '{id}' does not exist.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)

@@ -1,10 +1,13 @@
-# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create;
+# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (optionally straight
+# into groups);
 # with id = edit name, password or roles; "deleted": true = delete (also removes the user from every group).
 # GET returns one user (?id=) or all (?role= filters), never passwords. Configurators only; run Authentication.http first.
 # Safety rules: nobody can change their own roles, roles that make someone an overall supervisor cannot be given here,
 # and an existing overall supervisor cannot be edited or deleted here.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
+@aliceGroupId = PASTE_ALICE_GROUP_ID
+@bobGroupId = PASTE_BOB_GROUP_ID
 
 ### Login: configured-configurator
 # @name configuratorLogin
@@ -17,7 +20,8 @@ Content-Type: application/json
 }
 
 
-### 1. Create a user (no id = new user; the server generates the id)
+### 1. Create a user (no id = new user; the server generates the id) and put them in two groups at once
+# "groups" is only for creating: each listed group gets the new user. Omit it (or []) for a user in no group.
 # @name createUser
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
@@ -26,7 +30,8 @@ Content-Type: application/json
 {
   "name": "sample-user-{{$guid}}",
   "password": "{{samplePassword}}",
-  "roles": ["Approver"]
+  "roles": ["Approver"],
+  "groups": ["{{aliceGroupId}}", "{{bobGroupId}}", "{{aliceGroupId}}"]
 }
 
 
@@ -34,6 +39,37 @@ Content-Type: application/json
 # @name readUser
 GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 2b. The new user is in alice's group (and bob's)
+GET {{baseUrl}}/api/v1/groups?id={{aliceGroupId}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 2c. EXPECTED 400: groups only when creating (change membership with POST /api/v1/groups); unknown groups are refused
+# @expect 400
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createUser.response.body.$.data.id}}",
+  "name": "{{createUser.response.body.$.data.name}}",
+  "groups": ["{{bobGroupId}}"]
+}
+
+
+### 2d. EXPECTED 400: a new user with a group that does not exist (nothing is created)
+# @expect 400
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "sample-user-{{$guid}}",
+  "password": "{{samplePassword}}",
+  "groups": ["no-such-group"]
+}
 
 
 ### 3. Edit (with id): give the Requester role as well. Omit password to keep it.
