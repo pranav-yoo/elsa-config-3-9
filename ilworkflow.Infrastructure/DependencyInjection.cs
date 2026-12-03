@@ -15,6 +15,7 @@ using IlWorkflow.Infrastructure.Groups;
 using IlWorkflow.Infrastructure.Identity;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Persistence.UserTasks;
+using IlWorkflow.Infrastructure.Roles;
 using IlWorkflow.Infrastructure.Users;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.AspNetCore.Authentication;
@@ -111,6 +112,7 @@ public static class DependencyInjection
         services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<GroupService>();
         services.AddScoped<UserService>();
+        services.AddScoped<RoleService>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();
         services.AddScoped<IAssignmentLoad, AssignmentLoad>();
     }

@@ -88,12 +88,6 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
         }
     }
 
-    // The admin roles, or any role whose permissions include user-tasks:supervise (wildcards such as "*" count).
-    private async Task<bool> IsOverallSupervisorRoleAsync(string roleId, CancellationToken ct)
-    {
-        if (roleId is "admin" or "Administrator") return true;
-        var role = await _roles.FindAsync(new RoleFilter { Id = roleId }, ct);
-        var supervise = new Permission("user-tasks", "supervise");
-        return role?.Permissions.Any(p => Permission.TryParse(p, out var grant) && PermissionMatcher.Satisfies(grant, supervise)) == true;
-    }
+    private async Task<bool> IsOverallSupervisorRoleAsync(string roleId, CancellationToken ct) =>
+        PermissionChecks.IsSupervisorRole(roleId, (await _roles.FindAsync(new RoleFilter { Id = roleId }, ct))?.Permissions ?? []);
 }

@@ -29,6 +29,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Parallel-Approvals.http")]
     [InlineData("Groups.http")]
     [InlineData("Users.http")]
+    [InlineData("Roles.http")]
     [InlineData("Observers-Supervisors.http")]
     public async Task Sample_runs_end_to_end(string files)
     {

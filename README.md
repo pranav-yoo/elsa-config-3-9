@@ -88,12 +88,15 @@ Configurations name **member groups**, never single users. A group is a named se
 | `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
 | `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+| `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
+| `GET /api/v1/roles?id=` | One role, or every role without `id`. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
 unknown users, users removed who are not in the group, a name already taken, an unknown id. Safety rules for users, so a configurator
 can never become an overall supervisor: nobody can change their own roles, roles that make someone an overall supervisor
 cannot be given, and an existing overall supervisor cannot be edited or deleted through this API.
-See `Groups.http` and `Users.http`.
+Roles follow the same rule: permissions that grant overall supervision (`*`, `user-tasks:*`, `user-tasks:supervise`)
+cannot be given, and roles that already grant it cannot be edited here. See `Groups.http`, `Users.http` and `Roles.http`.
 
 ## Requests to try, in order
 
