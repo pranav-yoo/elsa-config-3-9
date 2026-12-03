@@ -8,16 +8,17 @@ namespace IlWorkflow.Infrastructure.Roles;
 
 /// <summary>
 /// Checks a role save before anything is written. Every problem is reported together (400 validation_failed).
-/// Safety rule, so nobody can become an overall supervisor through a role: permissions that grant user-tasks:supervise
-/// cannot be given, and a role that already grants it cannot be edited here.
+/// Safety rules, so nobody raises their own rights through a role: permissions that grant user-tasks:supervise cannot be
+/// given, a role that already grants it cannot be edited here, and nobody can edit a role they hold themselves.
 /// </summary>
 public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest>
 {
     private readonly IRoleStore _roles;
+    private readonly IReadOnlyCollection<string> _callerRoles;
 
-    public SaveRoleRequestValidator(IRoleStore roles)
+    public SaveRoleRequestValidator(IRoleStore roles, IReadOnlyCollection<string> callerRoles)
     {
-        _roles = roles;
+        (_roles, _callerRoles) = (roles, callerRoles);
 
         RuleFor(x => x).CustomAsync(CheckRoleCanBeEditedAsync).When(x => !string.IsNullOrWhiteSpace(x.Id));
         RuleFor(x => x.Name).NotEmpty().WithMessage("name is required.").MaximumLength(200).WithMessage("name can have at most 200 characters.");
@@ -32,6 +33,8 @@ public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest
             context.AddFailure($"Role '{request.Id}' does not exist.");
         else if (PermissionChecks.IsSupervisorRole(role.Id, role.Permissions))
             context.AddFailure($"Role '{request.Id}' makes its users overall supervisors and cannot be changed here.");
+        else if (_callerRoles.Contains(role.Id))
+            context.AddFailure($"You hold role '{request.Id}' and cannot change it yourself.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveRoleRequest request, ValidationContext<SaveRoleRequest> context, CancellationToken ct)

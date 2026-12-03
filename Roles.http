@@ -2,7 +2,8 @@
 # One POST: no id = create (the server generates the id), with id = edit name and permissions. GET returns one role
 # (?id=) or all. Configurators only. Run Authentication.http first.
 # Safety rules, so nobody can become an overall supervisor through a role: permissions that grant it ("*",
-# "user-tasks:*", "user-tasks:supervise") are refused, and roles that already grant it cannot be edited here.
+# "user-tasks:*", "user-tasks:supervise") are refused, roles that already grant it cannot be edited here, and nobody
+# can edit a role they hold themselves.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 
@@ -70,6 +71,19 @@ Content-Type: application/json
   "id": "Supervisor",
   "name": "Supervisor",
   "permissions": ["user-tasks:view"]
+}
+
+
+### 5b. EXPECTED 400: you cannot change a role you hold yourself (here: Configurator)
+# @expect 400
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "Configurator",
+  "name": "Configurator",
+  "permissions": ["workflows/definitions:*", "workflows/instances:*", "identity/users:*"]
 }
 
 

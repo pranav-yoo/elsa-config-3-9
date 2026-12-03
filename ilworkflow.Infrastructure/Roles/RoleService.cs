@@ -15,11 +15,12 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
     public async Task<RoleResponse> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
     {
         RequireConfigurator(caller);
-        await new SaveRoleRequestValidator(roles).ValidateAndThrowAsync(request, ct);
+        var callerRoles = caller.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToArray();
+        await new SaveRoleRequestValidator(roles, callerRoles).ValidateAndThrowAsync(request, ct);
 
         var role = request.Id is { Length: > 0 }
             ? (await roles.FindAsync(new RoleFilter { Id = request.Id }, ct))!
-            : new Role { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") };
+            : new Role { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") ?? "" };
         role.Name = request.Name!.Trim();
         role.Permissions = [.. (request.Permissions ?? []).Distinct()];
 
