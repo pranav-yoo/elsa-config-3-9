@@ -16,7 +16,7 @@ Configurator token
   -> native Elsa draft / publish services
 
 Requester token
-  -> POST /api/tickets
+  -> POST /api/v1/tickets
   -> TicketService: authenticate, validate, pin version, requester from the token
   -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
@@ -58,7 +58,7 @@ Approver token
 - Application `id`: numeric configuration record ID. Omitted/null/zero creates; positive updates a draft.
 - `definitionId`: stable Elsa workflow family ID; use this in native execute URLs.
 - `definitionVersionId`: exact native definition version linked to a configuration snapshot.
-- `definitionVersion`: native numeric version that `POST /api/tickets` starts.
+- `definitionVersion`: native numeric version that `POST /api/v1/tickets` starts.
 - `workflowState.id`: the submitted ticket/workflow instance ID.
 - Task `id`: one stage visit's human task. Returning to A creates another task, not a reset of the old task.
 - `operationId`: one native task command UUID. Reuse the original command body for a retry.
@@ -71,7 +71,7 @@ Approver token
 
 `PublishAsync` takes a PostgreSQL advisory transaction lock per workflow family. This serializes saves, new versions and publishes across application processes. It does not serialize unrelated workflows.
 
-Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
+Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/v1/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/v1/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
 
 Elsa normalizes serialized drafts. Hash the representation read back from its native store, not the pre-save JSON text. The hash is an integrity check against accidental raw edits, not an authorization secret. Trusted administrators/SDK callers must still follow the configuration boundary.
 
@@ -109,7 +109,7 @@ Native User Tasks still enforce candidate claim rights, current owner completion
 
 Elsa Identity EF persists local users, password hashes, roles and permissions. Native user creation returns a generated ID. Username and email are not interchangeable with that ID.
 
-User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`Application.MemberGroups`, managed through `/api/groups`).
+User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`Application.MemberGroups`, managed through `/api/v1/groups`).
 
 ## PostgreSQL compatibility fixes
 

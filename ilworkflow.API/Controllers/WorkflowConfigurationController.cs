@@ -6,7 +6,15 @@ namespace IlWorkflow.API.Controllers;
 
 /// <summary>Configuration is application-owned; execution, tasks and history use Elsa's native APIs.</summary>
 [ApiController]
-[Route("api/workflow-configurations")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/workflow-configurations")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
 [Authorize(Policy = "WorkflowConfigurator")]
 public sealed class WorkflowConfigurationController(IWorkflowConfigurationService service) : ControllerBase
 {
@@ -15,11 +23,13 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
     /// it creates that definition (409 if it exists). With both IDs it updates that draft version.
     /// </summary>
     [HttpPost]
+    [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveConfigurationRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.SaveAsync(request, ct)));
 
     /// <summary>Read one configuration version. workflow_version is optional: without it the latest version is returned.</summary>
     [HttpPost("get")]
+    [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromBody] GetConfigurationRequest request, CancellationToken ct)
     {
         await new GetConfigurationRequestValidator().ValidateAndThrowAsync(request, ct);
@@ -28,6 +38,7 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
 
     /// <summary>Run FluentValidation without changing or publishing the configuration.</summary>
     [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/validate")]
+    [ProducesResponseType(typeof(Result<ValidateConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Validate(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
     {
         await service.ValidateAsync(workflowDefinitionId, workflowVersion, ct);
@@ -36,6 +47,7 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
 
     /// <summary>Publish through Elsa; the bound snapshot becomes immutable only when publication succeeds.</summary>
     [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/publish")]
+    [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Publish(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.PublishAsync(workflowDefinitionId, workflowVersion, ct)));
 

@@ -1,5 +1,5 @@
 # Run requests one at a time. Change definitionId before creating another demo definition.
-# Each stage names member groups (Authentication.http creates one per sample person; copy the ids from GET /api/groups).
+# Each stage names member groups (Authentication.http creates one per sample person; copy the ids from GET /api/v1/groups).
 # A group's members see the stage's task as available and one of them claims it before completing it.
 @baseUrl = http://localhost:5000
 @definitionId = parallel-claim-v1
@@ -48,7 +48,7 @@ Content-Type: application/json
 # B's APPROVE lists two stage_keys, so C and D open together. E sets "join": "Any": the first approval opens E and the other task is cancelled.
 # Use "join": "All" to open E only after both approve. A REJECT that goes to End finishes the ticket at once and cancels the other task.
 # @name parallelDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -94,12 +94,12 @@ Content-Type: application/json
 }
 
 ### 3. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{parallelDraft.response.body.$.data.workflow_definition_id}}/versions/{{parallelDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{parallelDraft.response.body.$.data.workflow_definition_id}}/versions/{{parallelDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 
 ### 4. Start a fresh instance for each scenario
 # @name parallelRun
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -107,20 +107,20 @@ Content-Type: application/json
 
 ### 5. Bob finds B
 # @name bParallelTask
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
 # @name bParallelClaim
-POST {{baseUrl}}/api/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {"expected_revision": {{bParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 6. Bob approves B
-POST {{baseUrl}}/api/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -128,13 +128,13 @@ Content-Type: application/json
 
 ### 7. Clara finds C
 # @name cParallelTask
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
 # @name cParallelClaim
-POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -142,13 +142,13 @@ Content-Type: application/json
 
 ### 8. Dan finds D
 # @name dParallelTask
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
 # @name dParallelClaim
-POST {{baseUrl}}/api/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -156,7 +156,7 @@ Content-Type: application/json
 
 ### 9A. C approves first
 # D is cancelled: only the first approval counts (join "Any").
-POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -164,25 +164,25 @@ Content-Type: application/json
 
 ### 9B. OPTIONAL, on a fresh instance instead of 9A: C rejects
 # The ticket ends immediately (REJECT goes to End) and D is cancelled. Remove the leading "# " to run it.
-# POST {{baseUrl}}/api/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
+# POST {{baseUrl}}/api/v1/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/complete
 # Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
 # { "expected_revision": {{cParallelClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Needs supporting evidence" } }
 
 ### 10. Inspect all task statuses as admin
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
 
 ### 11. Alice finds E after either approval
 # @name eParallelTask
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
 # @name eParallelClaim
-POST {{baseUrl}}/api/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -191,14 +191,14 @@ Content-Type: application/json
 ### 11B. EXPECTED 409: D approves too late (D was cancelled when C approved, before E opened)
 # On a fresh instance D can win instead: run this before 9A.
 # @expect 409
-POST {{baseUrl}}/api/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{dParallelClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 12. Alice approves E
-POST {{baseUrl}}/api/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -206,5 +206,5 @@ Content-Type: application/json
 
 ### 13. Read the result
 # data.status Finished; data.last_decision is the last action pressed (APPROVE or REJECT).
-GET {{baseUrl}}/api/tickets/{{parallelRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{parallelRun.response.body.$.data.id}}
 Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}

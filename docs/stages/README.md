@@ -21,23 +21,23 @@ Read them in order the first time; later, jump to the stage you are changing.
 ```
 Configurator                         Requester                 Approvers                    Anyone involved
     │                                    │                         │                              │
-    │ 1 POST /api/workflow-configurations│                         │                              │
+    │ 1 POST /api/v1/workflow-configurations│                         │                              │
     │   (setup JSON) ──► validate ──► compile to Elsa flowchart ──► Elsa draft                    │
     │ 2 POST .../publish ──► Elsa publishes, row Frozen + Ready     │                              │
     │                                    │                         │                              │
-    │                 3 POST /api/tickets                                                         │
+    │                 3 POST /api/v1/tickets                                                         │
     │                   checks ──► IWorkflowStarter runs: InitializeTicket ──► stage_A            │
     │                                    │                         │                              │
     │                                    │      4 TicketReview creates a UserTask, workflow SLEEPS (saved in DB)
-    │                                    │                         │ GET /api/tasks               │
-    │                                    │                         │ POST /api/tasks/{id}/complete│
+    │                                    │                         │ GET /api/v1/tasks               │
+    │                                    │                         │ POST /api/v1/tasks/{id}/complete│
     │                                    │      Elsa wakes the workflow, follows the port named after the button
     │                                    │                         │                              │
     │              5 Correction ◄────────┤ (button → Correction)   │                              │
     │                RESUBMIT ──────────►│                         │                              │
     │                                    │      6 Fork: several stages at once, join All / Any    │
     │                                    │      7 End node: workflow Finished                     │
-    │                                    │                                   GET /api/tickets/{id}
+    │                                    │                                   GET /api/v1/tickets/{id}
 ```
 
 ## Where every file fits

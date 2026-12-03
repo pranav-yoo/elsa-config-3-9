@@ -29,7 +29,7 @@ Content-Type: application/json
 ### Create configuration + Elsa draft
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one. Attributes are not configurable for now: the API stores an empty attributes list.
 # @name createConfiguration
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -111,7 +111,7 @@ Content-Type: application/json
 ### Read draft
 # POST so both keys travel in the body. workflow_version is optional: omit it to read the latest version.
 # @name readConfiguration
-POST {{baseUrl}}/api/workflow-configurations/get
+POST {{baseUrl}}/api/v1/workflow-configurations/get
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -124,7 +124,7 @@ Content-Type: application/json
 ### Update same draft using POST
 # Same endpoint as create. Pass BOTH workflow_definition_id and workflow_version to update that draft; the response revision grows on every save and is never sent. An unknown version number returns 404; editing a published version returns 409. Object references are intentionally unquoted JSON.
 # @name updateConfiguration
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -142,14 +142,14 @@ Content-Type: application/json
 ### Validate without publishing
 # 200 valid=true; FluentValidation failures return 400 with field/message errors.
 # @name validateConfiguration
-POST {{baseUrl}}/api/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/validate
+POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/validate
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### Publish exact Elsa version
 # Copy workflow_definition_id into Ticket-Workflow.http. This version is now immutable.
 # @name publishConfiguration
-POST {{baseUrl}}/api/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 # END MAIN SEQUENCE

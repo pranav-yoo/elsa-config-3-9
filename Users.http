@@ -19,7 +19,7 @@ Content-Type: application/json
 
 ### 1. Create a user (no id = new user; the server generates the id)
 # @name createUser
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -32,13 +32,13 @@ Content-Type: application/json
 
 ### 2. Read it back
 # @name readUser
-GET {{baseUrl}}/api/users?id={{createUser.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### 3. Edit (with id): give the Requester role as well. Omit password to keep it.
 # @name editUser
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -51,7 +51,7 @@ Content-Type: application/json
 
 ### 4. EXPECTED 400: every problem at once (name taken, unknown role, a role that makes an overall supervisor)
 # @expect 400
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -64,13 +64,13 @@ Content-Type: application/json
 
 ### 5. The configurators (to find your own id for the next request)
 # @name configurators
-GET {{baseUrl}}/api/users?role=Configurator
+GET {{baseUrl}}/api/v1/users?role=Configurator
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### 6. EXPECTED 400: you cannot change your own roles
 # @expect 400
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -83,13 +83,13 @@ Content-Type: application/json
 
 ### 6b. Overall supervisors to try the next request with
 # @name supervisors
-GET {{baseUrl}}/api/users?role=Supervisor
+GET {{baseUrl}}/api/v1/users?role=Supervisor
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### 6c. EXPECTED 400: an overall supervisor cannot be edited here (a new password would let you sign in as them)
 # @expect 400
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -102,7 +102,7 @@ Content-Type: application/json
 
 ### 7. Delete the sample user (and its group memberships)
 # @name deleteUser
-POST {{baseUrl}}/api/users
+POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -114,5 +114,5 @@ Content-Type: application/json
 
 ### 8. EXPECTED 404: the deleted user is gone
 # @expect 404
-GET {{baseUrl}}/api/users?id={{createUser.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}

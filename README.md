@@ -61,12 +61,12 @@ Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --l
 ## How a ticket flows
 
 ```
-1. Configurator  POST /api/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
-2. Configurator  POST /api/workflow-configurations/{id}/versions/{v}/publish
-3. Requester     POST /api/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
-4. Approver      GET  /api/tasks?scope=assigned                       the task shows the stage's buttons
-5. Approver      POST /api/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Participant   GET  /api/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
+1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
+2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
+3. Requester     POST /api/v1/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
+4. Approver      GET  /api/v1/tasks?scope=assigned                       the task shows the stage's buttons
+5. Approver      POST /api/v1/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
+6. Participant   GET  /api/v1/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
 ```
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
@@ -76,7 +76,7 @@ is the action key that ended it (for example `APPROVE` or `REJECT`).
 Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
 `appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
 from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
-Pickers read `GET /api/users?role=Approver` and `GET /api/groups` (configurators; supervisors may also list users).
+Pickers read `GET /api/v1/users?role=Approver` and `GET /api/v1/groups` (configurators; supervisors may also list users).
 
 ## Groups and users
 
@@ -84,10 +84,10 @@ Configurations name **member groups**, never single users. A group is a named se
 
 | Request | What it does |
 | --- | --- |
-| `POST /api/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
-| `GET /api/groups?id=` | One group, or every group without `id`, each with its users. |
-| `POST /api/users` | No `id`: create (`name`, `password`, `roles`). With `id`: edit. `"deleted": true`: delete (and leave every group). |
-| `GET /api/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+| `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
+| `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
+| `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`). With `id`: edit. `"deleted": true`: delete (and leave every group). |
+| `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
 unknown users, users removed who are not in the group, a name already taken, an unknown id. Safety rules for users, so a configurator
@@ -109,7 +109,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 
 ## The configuration request
 
-`POST /api/workflow-configurations` is the only write endpoint. All `/api/*` JSON names are snake_case.
+`POST /api/v1/workflow-configurations` is the only write endpoint. All `/api/*` JSON names are snake_case.
 
 | Body contains | Result |
 |---|---|
@@ -150,8 +150,8 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 }
 ```
 
-Read a version with `POST /api/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
-(omit the version for the latest). Validate and publish: `POST /api/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
+Read a version with `POST /api/v1/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
+(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
 Published versions never change; running tickets keep the version they started with.
 
 ### Fields
@@ -204,7 +204,7 @@ The target stages (branches) open together. Each branch is a single stage whose 
 or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
 Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.
 
-Every list in a configuration holds group ids (from `POST /api/groups`); the only user id is a rule's `assign_to`.
+Every list in a configuration holds group ids (from `POST /api/v1/groups`); the only user id is a rule's `assign_to`.
 
 ## Responses
 

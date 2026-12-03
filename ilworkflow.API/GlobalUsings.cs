@@ -19,3 +19,4 @@ global using IlWorkflow.Contracts.WorkflowConfigurations.Requests;
 global using IlWorkflow.Contracts.WorkflowConfigurations.Responses;
 global using IlWorkflow.Core.Groups;
 global using IlWorkflow.Contracts.Groups;
+global using Asp.Versioning;

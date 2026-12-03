@@ -60,7 +60,7 @@ gid = {}
 
 
 def new_group(name):
-    code, body = call("POST", "/api/groups", tok["configurator"], {"name": f"smoke-{name}-{run}", "add_users": [ids[name]]}, expect=200)
+    code, body = call("POST", "/api/v1/groups", tok["configurator"], {"name": f"smoke-{name}-{run}", "add_users": [ids[name]]}, expect=200)
     gid[name] = body["data"]["id"]
 
 
@@ -96,17 +96,17 @@ def when(attribute, operator, value, or_group=None):
 
 
 def save(defn, setup, token=None, expect=200):
-    code, body = call("POST", "/api/workflow-configurations", token or tok["configurator"],
+    code, body = call("POST", "/api/v1/workflow-configurations", token or tok["configurator"],
                       {"workflow_definition_id": defn, "configuration": setup}, expect=expect)
     return code, body
 
 
 def publish(defn, version):
-    return call("POST", f"/api/workflow-configurations/{defn}/versions/{version}/publish", tok["configurator"], expect=200)
+    return call("POST", f"/api/v1/workflow-configurations/{defn}/versions/{version}/publish", tok["configurator"], expect=200)
 
 
 def find_task(instance, user, scope):
-    code, body = call("GET", f"/api/tasks?scope={scope}&workflow_instance_id={instance}", tok[user])
+    code, body = call("GET", f"/api/v1/tasks?scope={scope}&workflow_instance_id={instance}", tok[user])
     items = [t for t in ((body.get("data") or {}).get("items", []) if isinstance(body, dict) else []) if t["status"] in ("Assigned", "Available", "Unassigned")]
     return items[0] if items else None
 
@@ -127,26 +127,26 @@ def wait_task(instance, user, scope="assigned", tries=40):
 
 
 def detail(task_id, user):
-    body = call("GET", f"/api/tasks/{task_id}", tok[user])[1]
+    body = call("GET", f"/api/v1/tasks/{task_id}", tok[user])[1]
     return (body.get("data") or {}) if isinstance(body, dict) else {}
 
 
 def complete(task_id, user, key, data=None, expect=None):
     d = detail(task_id, user)
-    return call("POST", f"/api/tasks/{task_id}/complete", tok[user],
+    return call("POST", f"/api/v1/tasks/{task_id}/complete", tok[user],
                 {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4()), "action_key": key, "data": data or {}}, expect=expect)
 
 
 def claim(task_id, user):
     d = detail(task_id, user)
-    return call("POST", f"/api/tasks/{task_id}/claim", tok[user],
+    return call("POST", f"/api/v1/tasks/{task_id}/claim", tok[user],
                 {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())}, expect=None)
 
 
 def finished(instance, tries=40):
     """Waits until the workflow instance is Finished and returns the ticket (last_decision is the result)."""
     for _ in range(tries):
-        code, body = call("GET", f"/api/tickets/{instance}", tok["requester"])
+        code, body = call("GET", f"/api/v1/tickets/{instance}", tok["requester"])
         ticket = (body.get("data") or {}) if isinstance(body, dict) else {}
         if ticket.get("status") == "Finished":
             return ticket
@@ -159,7 +159,7 @@ def task_status(task_id, user):
 
 
 def start(defn, attributes=None, expect=200):
-    code, body = call("POST", "/api/tickets", tok["requester"],
+    code, body = call("POST", "/api/v1/tickets", tok["requester"],
                       {"workflow_definition_id": defn, "correlation_id": "SMOKE-" + uuid.uuid4().hex[:8], "attributes": attributes or {}}, expect=expect)
     return code, body
 
@@ -284,7 +284,7 @@ def new_user(name):
 def assigned_to(instance):
     """The user (by short name) the instance's open task is assigned to."""
     for u in ("rr1", "rr2", "rr3", "rr4", "ll1", "ll2", "d1", "d2", "v1"):
-        code, body = call("GET", f"/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={instance}", tok[u])
+        code, body = call("GET", f"/api/v1/tasks?scope=assigned&status=Assigned&workflow_instance_id={instance}", tok[u])
         if isinstance(body, dict) and (body.get("data") or {}).get("items"):
             return u
     return None
@@ -318,13 +318,13 @@ t = wait_task(inst, owner)
 check("assigned round-robin task is not offered to other members", wait_task(inst, other, "available", tries=4) is None)
 d = detail(t["id"], owner)
 check("auto-assigned owner has a display name", (d.get("assignee") or {}).get("display_name") == f"smoke-{owner}-{run}", d.get("assignee"))
-code, _ = call("POST", f"/api/tasks/{t['id']}/release", tok[owner], {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
+code, _ = call("POST", f"/api/v1/tasks/{t['id']}/release", tok[owner], {"expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
 check("owner can release an auto-assigned task", code in (200, 202), code)
 check("released task is offered to the other members", wait_task(inst, other, "available") is not None)
 claim(t["id"], other)
 check("another member can claim the released task", assigned_to(inst) == other, assigned_to(inst))
 d = detail(t["id"], other)
-call("POST", f"/api/tasks/{t['id']}/assign", admin, {"user_id": ids["rr1"], "reason": "rebalance", "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
+call("POST", f"/api/v1/tasks/{t['id']}/assign", admin, {"user_id": ids["rr1"], "reason": "rebalance", "expected_revision": d["revision"], "operation_id": str(uuid.uuid4())})
 check("reassigned owner has a display name", (detail(t["id"], "rr1").get("assignee") or {}).get("display_name") == f"smoke-rr1-{run}", detail(t["id"], "rr1").get("assignee"))
 
 # Six tickets at the same moment: each is assigned to a member (same-instant tickets may share a member; accepted trade-off).
@@ -424,23 +424,23 @@ code, body = save(f"smoke-enum2-{run}", {"start_stage": "A", "stages": [stage("A
 check("numeric kind is refused", code == 400 and "actions[0].kind" in json.dumps(body), body)
 
 # Ticket reads: the requester and task participants only; anyone else gets 404.
-check("requester reads the ticket", call("GET", f"/api/tickets/{inst}", tok["requester"])[0] == 200)
-check("an unrelated user cannot read the ticket", call("GET", f"/api/tickets/{inst}", tok["v1"])[0] == 404)
-check("unknown ticket -> 404", call("GET", "/api/tickets/nope", tok["requester"])[0] == 404)
-code, body = call("GET", f"/api/tickets/{inst}/journal?take=500", tok["requester"])
+check("requester reads the ticket", call("GET", f"/api/v1/tickets/{inst}", tok["requester"])[0] == 200)
+check("an unrelated user cannot read the ticket", call("GET", f"/api/v1/tickets/{inst}", tok["v1"])[0] == 404)
+check("unknown ticket -> 404", call("GET", "/api/v1/tickets/nope", tok["requester"])[0] == 404)
+code, body = call("GET", f"/api/v1/tickets/{inst}/journal?take=500", tok["requester"])
 steps = (body.get("data") or {}).get("items", []) if isinstance(body, dict) else []
 check("journal lists the ticket's steps, oldest first", code == 200 and len(steps) > 1 and steps[0]["timestamp"] <= steps[-1]["timestamp"], body)
-check("an unrelated user cannot read the journal", call("GET", f"/api/tickets/{inst}/journal", tok["v1"])[0] == 404)
-code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": "no-such-workflow"})
+check("an unrelated user cannot read the journal", call("GET", f"/api/v1/tickets/{inst}/journal", tok["v1"])[0] == 404)
+code, body = call("POST", "/api/v1/tickets", tok["requester"], {"workflow_definition_id": "no-such-workflow"})
 check("unknown workflow -> 404", code == 404, body)
-code, body = call("POST", "/api/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})
+code, body = call("POST", "/api/v1/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})
 check("attributes must be an object", code == 400, body)
 
 # User list for pickers: configurators and supervisors only.
-code, body = call("GET", "/api/users?role=Approver", tok["configurator"])
+code, body = call("GET", "/api/v1/users?role=Approver", tok["configurator"])
 names = [u["name"] for u in (body.get("data") or [])] if isinstance(body, dict) else []
 check("configurator lists approvers", code == 200 and f"smoke-alice-{run}" in names and all("Approver" in u["roles"] for u in body["data"]), body)
-check("an approver cannot list users", call("GET", "/api/users", tok["alice"])[0] == 403)
+check("an approver cannot list users", call("GET", "/api/v1/users", tok["alice"])[0] == 403)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

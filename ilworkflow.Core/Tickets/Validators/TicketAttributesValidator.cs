@@ -6,7 +6,7 @@ namespace IlWorkflow.Core.Tickets.Validators;
 
 /// <summary>
 /// A ticket's "attributes" object against the workflow's declared attributes: only declared keys, each of its type,
-/// every required one present. Used on submit (POST /api/tickets) and on RESUBMIT of a correction.
+/// every required one present. Used on submit (POST /api/v1/tickets) and on RESUBMIT of a correction.
 /// </summary>
 public sealed class TicketAttributesValidator : AbstractValidator<JsonElement>
 {

@@ -7,18 +7,28 @@ namespace IlWorkflow.API.Controllers;
 
 /// <summary>Elsa Identity users: for group membership and pickers. The rules live in <see cref="UserService"/>; never returns credentials.</summary>
 [ApiController]
-[Route("api/users")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/users")]
+[Produces("application/json")]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
 [Authorize]
 public sealed class UsersController(UserService users) : ControllerBase
 {
     /// <summary>Create a user (no id), or edit or delete one (with id). Configurators only.</summary>
     [HttpPost]
+    [ProducesResponseType(typeof(Result<UserSummary>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveUserRequest request, CancellationToken ct) =>
         await users.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "User deleted.");
 
     /// <param name="id">Optional: one user.</param>
     /// <param name="role">Optional: only users with this role, for example "Approver".</param>
     [HttpGet]
+    [ProducesResponseType(typeof(Result<UserSummary[]>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] string? id, [FromQuery] string? role, CancellationToken ct) =>
         ApiResultHelper.Ok(await users.GetAsync(User, id, role, ct));
 }

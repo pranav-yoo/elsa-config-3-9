@@ -1,9 +1,9 @@
 # Stage 3: Submit a ticket
 
-The requester calls `POST /api/tickets` (`TicketsController` → `TicketService.StartAsync`). Try it with [Ticket-Workflow.http](../../Ticket-Workflow.http).
+The requester calls `POST /api/v1/tickets` (`TicketsController` → `TicketService.StartAsync`). Try it with [Ticket-Workflow.http](../../Ticket-Workflow.http).
 
 ```http
-POST /api/tickets
+POST /api/v1/tickets
 { "workflow_definition_id": "claims-v1", "correlation_id": "CLAIM-123", "attributes": { "claimAmount": 6000 } }
 ```
 
@@ -17,7 +17,7 @@ POST /api/tickets
 | `StartTicketRequestValidator`: definition ID format, `attributes` is an object; body ≤ 1 MB | 400 / 413 |
 | Permission `workflows/definitions:execute` | 403 |
 | A **published** Elsa definition with this ID exists | 404 |
-| It was created through `/api/workflow-configurations` | 403 |
+| It was created through `/api/v1/workflow-configurations` | 403 |
 | Our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 409 |
 | `TicketAttributesValidator`: only the version's declared attributes, each of its type, required ones present | 400 |
 

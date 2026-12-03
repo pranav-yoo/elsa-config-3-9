@@ -66,7 +66,7 @@ Content-Type: application/json
 
 ### Create the group "Claim watchers" (amy: workflow observer)
 # @name watchers
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -74,7 +74,7 @@ Content-Type: application/json
 
 ### Create the group "Triage watchers" (bella: observes stage A only)
 # @name triageWatchers
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -82,7 +82,7 @@ Content-Type: application/json
 
 ### Create the group "Claim leads" (dan: workflow supervisor)
 # @name leads
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -90,7 +90,7 @@ Content-Type: application/json
 
 ### 1. Create the workflow: A (alice) -> B (bob) -> End, with the three groups above
 # @name draft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -117,12 +117,12 @@ Content-Type: application/json
 }
 
 ### 2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
 
 ### 3. The requester submits a ticket
 # @name startTicket
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -130,38 +130,38 @@ Content-Type: application/json
 
 ### 4. Admin finds task A (repeat until items is not empty)
 # @name taskA
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
 
 ### 5. Amy (workflow observer) reads the ticket
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 
 ### 6. Amy reads task A
-GET {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 
 ### 7. Bella (observer of stage A) reads task A
-GET {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 
 ### 8. Bella cannot read the whole ticket (EXPECTED 404)
 # @expect 404
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 
 ### 9. An outsider cannot read task A (EXPECTED 404)
 # @expect 404
-GET {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}
 Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
 
 ### 10. Dan (workflow supervisor) reads the ticket
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 ### 11. Dan assigns task A to alice
 # @name assignToAlice
-POST {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}/assign
+POST {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}/assign
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -169,7 +169,7 @@ Content-Type: application/json
 
 ### 12. Dan cannot approve it himself: only a reviewer completes a task (EXPECTED 403)
 # @expect 403
-POST {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -177,14 +177,14 @@ Content-Type: application/json
 
 ### 13. Dan releases it: the task goes back to alice's group
 # @name release
-POST {{baseUrl}}/api/tasks/{{taskA.response.body.$.data.items[0].id}}/release
+POST {{baseUrl}}/api/v1/tasks/{{taskA.response.body.$.data.items[0].id}}/release
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{assignToAlice.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### 14. Delete the watchers group: amy loses access at once
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -192,5 +192,5 @@ Content-Type: application/json
 
 ### 15. Amy can no longer read the ticket (EXPECTED 404)
 # @expect 404
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}

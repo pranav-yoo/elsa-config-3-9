@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace IlWorkflow.Infrastructure.Users;
 
 /// <summary>
-/// Create, edit, delete and read Elsa users (POST and GET /api/users). Elsa stores them; this class only adds our rules.
+/// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.
 /// Configurators manage users; configurators and supervisors may list them.
 /// </summary>
 public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db)

@@ -85,7 +85,7 @@ Content-Type: application/json
 ### Submit a ticket
 # Expect data.sub_status=Suspended. The requester is always the caller (from the token). attributes is the ticket's business data; it is stored as sent.
 # @name startTicket
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -95,14 +95,14 @@ Content-Type: application/json
 ### A: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name aTasks
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 
 ### A: claim ownership
 # Elsa enforces one owner and revision conflicts.
 # @name aClaim
-POST {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{aTasks.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -111,14 +111,14 @@ Content-Type: application/json
 
 ### A: read latest revision
 # @name aDetail
-GET {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{aTasks.response.body.$.data.items[0].id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 
 ### A: approve
 # May return 202 accepted/completing. Elsa validates the data through our form provider.
 # @name aApprove
-POST {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{aTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -128,13 +128,13 @@ Content-Type: application/json
 ### B: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name bTasks
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
 ### B: claim it (the stage's group shares the task; one member claims it)
 # @name bClaim
-POST {{baseUrl}}/api/tasks/{{bTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{bTasks.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -143,14 +143,14 @@ Content-Type: application/json
 
 ### B: read latest revision
 # @name bDetail
-GET {{baseUrl}}/api/tasks/{{bTasks.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{bTasks.response.body.$.data.items[0].id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
 ### B: refer to underwriting (custom action -> C)
 # REFER_UW requires a reason. May return 202 accepted/completing. Elsa validates the data through our form provider.
 # @name bApprove
-POST {{baseUrl}}/api/tasks/{{bTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{bTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -160,13 +160,13 @@ Content-Type: application/json
 ### C: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name cTasks
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 
 ### C: claim it (the stage's group shares the task; one member claims it)
 # @name cClaim
-POST {{baseUrl}}/api/tasks/{{cTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{cTasks.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -175,14 +175,14 @@ Content-Type: application/json
 
 ### C: read latest revision
 # @name cDetail
-GET {{baseUrl}}/api/tasks/{{cTasks.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{cTasks.response.body.$.data.items[0].id}}
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
 
 ### C: approve
 # May return 202 accepted/completing. Elsa validates the data through our form provider.
 # @name cApprove
-POST {{baseUrl}}/api/tasks/{{cTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{cTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -192,13 +192,13 @@ Content-Type: application/json
 ### D: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name dTasks
-GET {{baseUrl}}/api/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 
 ### D: claim it (the stage's group shares the task; one member claims it)
 # @name dClaim
-POST {{baseUrl}}/api/tasks/{{dTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{dTasks.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -207,14 +207,14 @@ Content-Type: application/json
 
 ### D: read latest revision
 # @name dDetail
-GET {{baseUrl}}/api/tasks/{{dTasks.response.body.$.data.items[0].id}}
+GET {{baseUrl}}/api/v1/tasks/{{dTasks.response.body.$.data.items[0].id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 
 
 ### D: approve
 # May return 202 accepted/completing. Elsa validates the data through our form provider.
 # @name dApprove
-POST {{baseUrl}}/api/tasks/{{dTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{dTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -224,19 +224,19 @@ Content-Type: application/json
 ### Read final instance
 # Poll until data.status is Finished. data.last_decision=APPROVE. Faulted/Cancelled are technical states, not rejection.
 # @name finishedInstance
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 
 ### Read the ticket's journey (every step Elsa recorded, oldest first; skip/take page it)
 # @name journey
-GET {{baseUrl}}/api/tickets/{{startTicket.response.body.$.data.id}}/journal
+GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}/journal
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 
 ### Read stage A task audit
 # @name taskEvents
-GET {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}/events
+GET {{baseUrl}}/api/v1/tasks/{{aTasks.response.body.$.data.items[0].id}}/events
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
 # END MAIN SEQUENCE
@@ -245,7 +245,7 @@ Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 ### INSTEAD reject A -> correction then A
 # Read current revision first. A nonblank reason is mandatory. Earlier decisions remain in history.
 # @name rejectA
-POST {{baseUrl}}/api/tasks/{{aTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{aTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -255,7 +255,7 @@ Content-Type: application/json
 ### INSTEAD reject B -> new A task
 # Read current revision first. A nonblank reason is mandatory. Earlier decisions remain in history.
 # @name rejectB
-POST {{baseUrl}}/api/tasks/{{bTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{bTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -265,7 +265,7 @@ Content-Type: application/json
 ### INSTEAD reject C -> terminal Rejected
 # Read current revision first. A nonblank reason is mandatory. Earlier decisions remain in history.
 # @name rejectC
-POST {{baseUrl}}/api/tasks/{{cTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{cTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -275,7 +275,7 @@ Content-Type: application/json
 ### INSTEAD reject D -> correction then D
 # Read current revision first. A nonblank reason is mandatory. Earlier decisions remain in history.
 # @name rejectD
-POST {{baseUrl}}/api/tasks/{{dTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{dTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -284,14 +284,14 @@ Content-Type: application/json
 
 ### After A/D rejection: find requester correction
 # @name correctionTasks
-GET {{baseUrl}}/api/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 
 
 ### Resubmit corrected attributes
 # Same instance; attributeRevision increments. Supply the COMPLETE object. This fixture returns A to A and D to D. Repeat the applicable stage requests.
 # @name resubmit
-POST {{baseUrl}}/api/tasks/{{correctionTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{correctionTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -310,14 +310,14 @@ Content-Type: application/json
 
 ### Supervisor finds unassigned work
 # @name blockedTasks
-GET {{baseUrl}}/api/tasks?scope=all&status=Unassigned
+GET {{baseUrl}}/api/v1/tasks?scope=all&status=Unassigned
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 
 
 ### Supervisor assigns work
 # Read task detail for the current revision. Requires supervisor and assignment permissions.
 # @name reassign
-POST {{baseUrl}}/api/tasks/{{blockedTaskId}}/assign
+POST {{baseUrl}}/api/v1/tasks/{{blockedTaskId}}/assign
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 

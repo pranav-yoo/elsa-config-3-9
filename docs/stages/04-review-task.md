@@ -38,16 +38,16 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 
 ## 4b. People work on the task
 
-Through `TasksController` (`/api/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
+Through `TasksController` (`/api/v1/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
 
 | Request | Purpose |
 |---|---|
-| `GET /api/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
-| `GET /api/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
-| `GET /api/tasks/{id}/events` | Audit trail |
-| `POST /api/tasks/{id}/claim` / `release` | Take or give back a bucket task |
-| `POST /api/tasks/{id}/assign` | Reassign (owner or supervisor) |
-| `POST /api/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
+| `GET /api/v1/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
+| `GET /api/v1/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
+| `GET /api/v1/tasks/{id}/events` | Audit trail |
+| `POST /api/v1/tasks/{id}/claim` / `release` | Take or give back a bucket task |
+| `POST /api/v1/tasks/{id}/assign` | Reassign (owner or supervisor) |
+| `POST /api/v1/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a

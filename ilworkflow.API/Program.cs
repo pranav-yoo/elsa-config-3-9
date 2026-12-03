@@ -57,7 +57,7 @@ if (app.Environment.IsDevelopment())
 }
 app.MapControllers();
 // Elsa's own REST API (/elsa/api: login, users, engine admin) is off unless ElsaApi:Enabled. It has no ticket rules, so
-// keep it off in production; tickets and tasks go through /api/tickets and /api/tasks.
+// keep it off in production; tickets and tasks go through /api/v1/tickets and /api/v1/tasks.
 if (configuration.GetValue<bool>("ElsaApi:Enabled"))
 {
     if (!app.Environment.IsDevelopment()) app.Logger.LogWarning("ElsaApi:Enabled is on outside Development: Elsa's whole REST API is exposed.");

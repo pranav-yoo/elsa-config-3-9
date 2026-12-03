@@ -4,6 +4,8 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="Asp.Versioning.Mvc" Version="10.2.1" />
+    <PackageVersion Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageVersion Include="Elsa" Version="3.10.3" />
     <PackageVersion Include="Elsa.Http" Version="3.10.3" />
     <PackageVersion Include="Elsa.Identity" Version="3.10.3" />

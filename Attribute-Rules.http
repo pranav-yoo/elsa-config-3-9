@@ -1,6 +1,6 @@
 # Ticket attributes and the rules that use them. Run requests one at a time, top to bottom.
 # Definition IDs must be new: change @definitionId to run again. Stages name the member groups
-# Authentication.http creates (group ids, from GET /api/groups). The admin submits the tickets, so the admin is the requester (and gets corrections).
+# Authentication.http creates (group ids, from GET /api/v1/groups). The admin submits the tickets, so the admin is the requester (and gets corrections).
 #
 # configuration.attributes: the ticket attributes this workflow accepts.
 #   { "key", "type", "required", "choices" }   type: String, Number, Boolean, Date ("yyyy-MM-dd"), Choice (needs "choices")
@@ -44,7 +44,7 @@ Content-Type: application/json
 
 ### A1. Create
 # @name draft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -111,7 +111,7 @@ Content-Type: application/json
 }
 
 ### A2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -121,26 +121,26 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B1. APAC claim (the rule matches)
 # @name apac
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "APAC" } }
 
 ### B2. Who got it? (dan, assigned directly)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{apac.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{apac.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B3. EU claim (no rule matches)
 # @name eu
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "EU", "note": "Taxi receipts" } }
 
 ### B4. Bob sees it as available: no owner, bob and dan share it
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{eu.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{eu.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
@@ -150,7 +150,7 @@ Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### C1. A 15000 EU claim
 # @name big
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -158,31 +158,31 @@ Content-Type: application/json
 
 ### C2. Bob finds the triage task
 # @name bigTriage
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{big.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{big.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### C3. Bob claims it
 # @name bigClaim
-POST {{baseUrl}}/api/tasks/{{bigTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{bigTriage.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{bigTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C4. Bob approves: claimAmount >= 10000 matches the first rule
-POST {{baseUrl}}/api/tasks/{{bigTriage.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{bigTriage.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "APPROVE", "data": {}, "expected_revision": {{bigClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### C5. Where is it now? (CFO, clara)
-GET {{baseUrl}}/api/tickets/{{big.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{big.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### C6. A small claim for an incident in 2025
 # @name late
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -190,26 +190,26 @@ Content-Type: application/json
 
 ### C7. Bob finds the triage task
 # @name lateTriage
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{late.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{late.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### C8. Bob claims it
 # @name lateClaim
-POST {{baseUrl}}/api/tasks/{{lateTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{lateTriage.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{lateTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C9. Bob approves: not big, not urgent, but the incident date is before 2026, so the second rule matches
-POST {{baseUrl}}/api/tasks/{{lateTriage.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{lateTriage.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "APPROVE", "data": {}, "expected_revision": {{lateClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### C10. Where is it now? (AUDIT, dan)
-GET {{baseUrl}}/api/tickets/{{late.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{late.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -219,7 +219,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### D1. EXPECTED 400: "Attribute 'claimAmmount' is not declared for this workflow." (and claimAmount is required)
 # @expect 400
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -227,7 +227,7 @@ Content-Type: application/json
 
 ### D2. EXPECTED 400: "'claimAmount' must be a number."
 # @expect 400
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -235,7 +235,7 @@ Content-Type: application/json
 
 ### D3. EXPECTED 400: "'region' must be one of: EU, US, APAC."
 # @expect 400
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -243,7 +243,7 @@ Content-Type: application/json
 
 ### D4. EXPECTED 400: "'incidentDate' must be a date (yyyy-MM-dd)." and "'urgent' must be true or false."
 # @expect 400
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -256,7 +256,7 @@ Content-Type: application/json
 
 ### E1. A claim bob will return
 # @name fix
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -264,19 +264,19 @@ Content-Type: application/json
 
 ### E2. Bob finds the triage task
 # @name fixTriage
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{fix.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{fix.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### E3. Bob claims it
 # @name fixClaim
-POST {{baseUrl}}/api/tasks/{{fixTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{fixTriage.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{fixTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### E4. Bob returns it to the requester
-POST {{baseUrl}}/api/tasks/{{fixTriage.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{fixTriage.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -284,26 +284,26 @@ Content-Type: application/json
 
 ### E5. The requester's correction task
 # @name correction
-GET {{baseUrl}}/api/tasks?scope=assigned&workflow_instance_id={{fix.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=assigned&workflow_instance_id={{fix.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### E6. EXPECTED 400: the new attributes replace the old ones, so a required one cannot be dropped ("'region' is required.")
 # @expect 400
-POST {{baseUrl}}/api/tasks/{{correction.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{correction.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "RESUBMIT", "data": { "attributes": { "claimAmount": 900, "incidentDate": "2026-02-10" } }, "expected_revision": {{correction.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### E7. Resubmit the full, valid set (202); triage opens again with attribute revision 2
-POST {{baseUrl}}/api/tasks/{{correction.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{correction.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "RESUBMIT", "data": { "attributes": { "claimAmount": 900, "region": "EU", "incidentDate": "2026-02-10" } }, "expected_revision": {{correction.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### E8. The ticket: attributes, attribute_revision 2 and attribute_history
-GET {{baseUrl}}/api/tickets/{{fix.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tickets/{{fix.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -314,7 +314,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 ### F1. EXPECTED 400: a condition on an undeclared attribute, an ordered operator on a String, a value of the wrong type
 #     and a Choice without choices, all in one save
 # @expect 400
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 

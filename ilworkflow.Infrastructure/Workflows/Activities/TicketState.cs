@@ -47,7 +47,7 @@ public static class TicketState
     {
         var requester = context.GetWorkflowInput<string>(Requester);
         if (string.IsNullOrWhiteSpace(requester))
-            throw new InvalidOperationException("requesterId must be set by POST /api/tickets.");
+            throw new InvalidOperationException("requesterId must be set by POST /api/v1/tickets.");
         var output = context.WorkflowExecutionContext.Output;
         output[Requester] = requester;
         AddAttributeRevision(output, JsonSerializer.SerializeToElement(context.GetWorkflowInput<Dictionary<string, JsonElement>>(Attributes) ?? []));
@@ -74,7 +74,7 @@ public static class TicketState
         output[AttributeHistory] = JsonSerializer.SerializeToElement(history);
     }
 
-    /// <summary>The ticket as GET /api/tickets/{id} returns it.</summary>
+    /// <summary>The ticket as GET /api/v1/tickets/{id} returns it.</summary>
     public static TicketResponse ToResponse(WorkflowInstance instance)
     {
         var output = instance.WorkflowState.Output;

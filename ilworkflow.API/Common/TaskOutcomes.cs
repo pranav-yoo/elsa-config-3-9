@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace IlWorkflow.API.Common;
 
 /// <summary>
-/// Every way a task command (claim, release, assign, complete) can end, as /api/tasks answers it:
+/// Every way a task command (claim, release, assign, complete) can end, as /api/v1/tasks answers it:
 /// <list type="bullet">
 /// <item>202: accepted; the next task may take a moment to appear.</item>
 /// <item>400 <c>validation_failed</c>: the decision data broke the stage's rules (from TicketFormProvider, with the messages).</item>

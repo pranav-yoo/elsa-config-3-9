@@ -3,7 +3,7 @@ using FluentValidation;
 
 namespace IlWorkflow.Core.Tickets.Validators;
 
-/// <summary>Body of POST /api/tickets. The attributes are stored as sent; this API does not interpret them.</summary>
+/// <summary>Body of POST /api/v1/tickets. The attributes are stored as sent; this API does not interpret them.</summary>
 public sealed class StartTicketRequestValidator : AbstractValidator<StartTicketRequest>
 {
     public StartTicketRequestValidator()

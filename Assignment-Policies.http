@@ -54,7 +54,7 @@ Content-Type: application/json
 
 ### A1. Create
 # @name rrDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -76,12 +76,12 @@ Content-Type: application/json
 }
 
 ### A2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{rrDraft.response.body.$.data.workflow_definition_id}}/versions/{{rrDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{rrDraft.response.body.$.data.workflow_definition_id}}/versions/{{rrDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### A3. Ticket 1 (goes to alice)
 # @name rrRun1
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -89,7 +89,7 @@ Content-Type: application/json
 
 ### A4. Ticket 2 (goes to amy)
 # @name rrRun2
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -97,22 +97,22 @@ Content-Type: application/json
 
 ### A5. Ticket 3 (goes to bella)
 # @name rrRun3
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
 
 ### A6. Who got ticket 1? (alice)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun1.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun1.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### A7. Who got ticket 2? (amy)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun2.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun2.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### A8. Who got ticket 3? (bella)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rrRun3.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun3.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -123,7 +123,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B1. Create
 # @name baDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -145,19 +145,19 @@ Content-Type: application/json
 }
 
 ### B2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{baDraft.response.body.$.data.workflow_definition_id}}/versions/{{baDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{baDraft.response.body.$.data.workflow_definition_id}}/versions/{{baDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B3. Ticket
 # @name baRun
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{bestAvailableDefinitionId}}", "correlation_id": "BA-{{$guid}}" }
 
 ### B4. Who got it? (the member with the fewest open tasks; ties go to the first in the list)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{baRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{baRun.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -167,7 +167,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### C1. Create
 # @name specificDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -189,19 +189,19 @@ Content-Type: application/json
 }
 
 ### C2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{specificDraft.response.body.$.data.workflow_definition_id}}/versions/{{specificDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{specificDraft.response.body.$.data.workflow_definition_id}}/versions/{{specificDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### C3. Ticket
 # @name specificRun
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{specificDefinitionId}}", "correlation_id": "SP-{{$guid}}" }
 
 ### C4. Who got it? (clara)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{specificRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{specificRun.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -212,7 +212,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### D1. Create
 # @name rulesDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -241,24 +241,24 @@ Content-Type: application/json
 }
 
 ### D2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{rulesDraft.response.body.$.data.workflow_definition_id}}/versions/{{rulesDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{rulesDraft.response.body.$.data.workflow_definition_id}}/versions/{{rulesDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### D3. A 9000 claim (the rule matches)
 # @name rulesHigh
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 9000} }
 
 ### D4. Who got it? (dan, assigned directly; summary = stage_description)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### D5. A 1200 claim (no rule matches)
 # @name rulesLow
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -266,19 +266,19 @@ Content-Type: application/json
 
 ### D6. Bob sees it in his available list: no owner, bob and dan share it as a pool
 # @name bobAvailable
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{rulesLow.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{rulesLow.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 ### D7. Bob claims it (now only bob can complete it)
 # @name bobClaim
-POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{bobAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### D8. Bob approves (202 Accepted)
-POST {{baseUrl}}/api/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -291,7 +291,7 @@ Content-Type: application/json
 
 ### E1. Create
 # @name routingDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -327,12 +327,12 @@ Content-Type: application/json
 }
 
 ### E2. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{routingDraft.response.body.$.data.workflow_definition_id}}/versions/{{routingDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{routingDraft.response.body.$.data.workflow_definition_id}}/versions/{{routingDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### E3. A 12000 claim
 # @name routingRun
-POST {{baseUrl}}/api/tickets
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -340,27 +340,27 @@ Content-Type: application/json
 
 ### E4. Bob's task
 # @name managerTasks
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{routingRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{routingRun.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
 # @name managerClaim
-POST {{baseUrl}}/api/tasks/{{managerTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/tasks/{{managerTasks.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {"expected_revision": {{managerTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### E5. Bob approves: the rule matches, so the ticket goes to CFO instead of ending
-POST {{baseUrl}}/api/tasks/{{managerTasks.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{managerTasks.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "action_key": "APPROVE", "data": {}, "expected_revision": {{managerClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### E6. Who has it now? (clara, stage CFO)
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{routingRun.response.body.$.data.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{routingRun.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 
@@ -370,7 +370,7 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### F1. "policy": "Pool" -> 400 with the error under "$.configuration.stages[0].assignment.policy"
 # @expect 400
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 

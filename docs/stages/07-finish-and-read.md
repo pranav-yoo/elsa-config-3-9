@@ -8,9 +8,9 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 ## Reading
 
 ```http
-GET  /api/tickets/{ticketId}          → status, sub_status and the ticket output below (`TicketService`, mapped by `TicketState.ToResponse`)
-GET  /api/tickets/{ticketId}/journal  → every step Elsa recorded (IWorkflowExecutionLogStore), oldest first; skip/take
-GET  /api/tasks/{taskId}/events       → the audit trail of one task
+GET  /api/v1/tickets/{ticketId}          → status, sub_status and the ticket output below (`TicketService`, mapped by `TicketState.ToResponse`)
+GET  /api/v1/tickets/{ticketId}/journal  → every step Elsa recorded (IWorkflowExecutionLogStore), oldest first; skip/take
+GET  /api/v1/tasks/{taskId}/events       → the audit trail of one task
 ```
 
 Workflow output (written through `TicketState`):
@@ -26,7 +26,7 @@ Workflow output (written through `TicketState`):
 
 ## Who may read an instance: `WorkflowAccessService.CanReadInstanceAsync`
 
-`GET /api/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
+`GET /api/v1/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
 
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
 2. Global supervisors (`PermissionChecks.IsSupervisor`) → yes.

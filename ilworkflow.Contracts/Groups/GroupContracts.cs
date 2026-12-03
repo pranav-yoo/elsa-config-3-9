@@ -13,7 +13,7 @@ public sealed record SaveGroupRequest(
     string[]? RemoveUsers = null,
     bool Deleted = false);
 
-/// <summary>A member group with its users, as GET /api/groups returns it.</summary>
+/// <summary>A member group with its users, as GET /api/v1/groups returns it.</summary>
 public sealed record GroupResponse(string Id, string Name, string? Description, GroupUser[] Users);
 
 /// <summary>An Elsa user in a group.</summary>

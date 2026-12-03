@@ -352,7 +352,7 @@ Content-Type: application/json
 ### Create group configured-alice IF MISSING
 # A member group with one person, so the samples can give a stage to "alice". Configurations name GROUP ids, never users.
 # @name createGroupAlice
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -366,7 +366,7 @@ Content-Type: application/json
 ### Create group configured-amy IF MISSING
 # A member group with one person, so the samples can give a stage to "amy". Configurations name GROUP ids, never users.
 # @name createGroupAmy
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -380,7 +380,7 @@ Content-Type: application/json
 ### Create group configured-bella IF MISSING
 # A member group with one person, so the samples can give a stage to "bella". Configurations name GROUP ids, never users.
 # @name createGroupBella
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -394,7 +394,7 @@ Content-Type: application/json
 ### Create group configured-bob IF MISSING
 # A member group with one person, so the samples can give a stage to "bob". Configurations name GROUP ids, never users.
 # @name createGroupBob
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -408,7 +408,7 @@ Content-Type: application/json
 ### Create group configured-clara IF MISSING
 # A member group with one person, so the samples can give a stage to "clara". Configurations name GROUP ids, never users.
 # @name createGroupClara
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -422,7 +422,7 @@ Content-Type: application/json
 ### Create group configured-dan IF MISSING
 # A member group with one person, so the samples can give a stage to "dan". Configurations name GROUP ids, never users.
 # @name createGroupDan
-POST {{baseUrl}}/api/groups
+POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 

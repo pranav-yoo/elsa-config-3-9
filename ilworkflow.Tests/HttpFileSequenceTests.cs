@@ -37,7 +37,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
         foreach (var user in (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray())
             if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
-        foreach (var group in (await api.GetAsync("/api/groups")).AsArray())
+        foreach (var group in (await api.GetAsync("/api/v1/groups")).AsArray())
             if (((string)group!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)group["name"]!)["configured-".Length..] + "GroupId"] = (string)group["id"]!;
         var count = await RunAsync(files.Split('+'));
@@ -68,7 +68,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 Assert.False(sent.Contains("PASTE_", StringComparison.Ordinal),
                     $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users and groups.");
                 // Tasks and finished states appear a moment after the command that causes them: retry until they do.
-                var isTaskList = method == "GET" && url.Contains("/api/tasks?", StringComparison.Ordinal);
+                var isTaskList = method == "GET" && url.Contains("/api/v1/tasks?", StringComparison.Ordinal);
                 JsonNode? result = null;
                 var status = 0;
                 var waiting = true;

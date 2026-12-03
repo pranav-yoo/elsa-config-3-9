@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IlWorkflow.Infrastructure.Groups;
 
-/// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/groups). Configurators only.</summary>
+/// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only.</summary>
 public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIdentityGenerator ids)
 {
     /// <summary>Creates (no id) or updates (with id) a group. Returns the saved group, or null when it was deleted.</summary>

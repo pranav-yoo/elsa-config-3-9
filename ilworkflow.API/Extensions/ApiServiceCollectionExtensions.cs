@@ -20,6 +20,19 @@ public static class ApiServiceCollectionExtensions
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
         });
 
+        // API versioning: every controller says which version it serves ([ApiVersion("1.0")]) and the version is part of
+        // the URL (/api/v1/...). A v2 controller can live next to v1 later without breaking v1 callers.
+        services.AddApiVersioning(options =>
+        {
+            options.DefaultApiVersion = new ApiVersion(1, 0);
+            options.ReportApiVersions = true; // responses list the supported versions in the "api-supported-versions" header
+            options.ApiVersionReader = new UrlSegmentApiVersionReader();
+        }).AddMvc().AddApiExplorer(options =>
+        {
+            options.GroupNameFormat = "'v'VVV";
+            options.SubstituteApiVersionInUrl = true; // Swagger shows /api/v1/... instead of a {version} parameter
+        });
+
         services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
             policy.RequireAuthenticatedUser().RequireAssertion(context => PermissionChecks.IsConfigurator(context.User))));
         return services;

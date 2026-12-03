@@ -15,10 +15,10 @@ export type Scope = 'assigned' | 'available' | 'history' | 'all';
 @Injectable({ providedIn: 'root' })
 export class ElsaService {
   private http = inject(HttpClient);
-  /** GET /api/users, as the admin (identified by name: the admin's ID is not known before the list). */
+  /** GET /api/v1/users, as the admin (identified by name: the admin's ID is not known before the list). */
   async getUsers(): Promise<ElsaUser[]> {
     const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser });
-    return camel(unwrap(await firstValueFrom(this.http.get<any>('/api/users', { headers: this.auth(token) })))) ?? [];
+    return camel(unwrap(await firstValueFrom(this.http.get<any>('/api/v1/users', { headers: this.auth(token) })))) ?? [];
   }
 
   /** Builds the HS256 token that UserTokenAuthentication accepts: "uid" when known, else "name". */
@@ -33,25 +33,25 @@ export class ElsaService {
     return `${unsigned}.${b64url(new Uint8Array(sig))}`;
   }
 
-  /** GET /api/tasks — scope: assigned | available | history | all. */
+  /** GET /api/v1/tasks — scope: assigned | available | history | all. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
     // "assigned" also returns completed history (paged); show only open work for the inbox tabs.
     // A chosen status chip overrides that default.
     const status = statusFilter ? '&status=' + statusFilter
       : scope === 'assigned' ? '&status=Assigned' : scope === 'available' ? '&status=Available' : '';
     const res = await firstValueFrom(this.http.get<any>(
-      `/api/tasks?scope=${scope}${status}&include_total_count=true`, { headers: this.auth(token) }));
+      `/api/v1/tasks?scope=${scope}${status}&include_total_count=true`, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
-  /** GET /api/tasks/{id} — detail with actions, allowed_actions, revision and data. */
+  /** GET /api/v1/tasks/{id} — detail with actions, allowed_actions, revision and data. */
   async getTask(token: string, id: string): Promise<any> {
-    return camel(unwrap(await firstValueFrom(this.http.get<any>(`/api/tasks/${id}`, { headers: this.auth(token) }))));
+    return camel(unwrap(await firstValueFrom(this.http.get<any>(`/api/v1/tasks/${id}`, { headers: this.auth(token) }))));
   }
 
-  /** GET /api/tasks/{id}/events — task history. */
+  /** GET /api/v1/tasks/{id}/events — task history. */
   async getEvents(token: string, id: string): Promise<any[]> {
-    const res = await firstValueFrom(this.http.get<any>(`/api/tasks/${id}/events?limit=50`, { headers: this.auth(token) }));
+    const res = await firstValueFrom(this.http.get<any>(`/api/v1/tasks/${id}/events?limit=50`, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
@@ -68,7 +68,7 @@ export class ElsaService {
 
   /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */
   private command(token: string, task: any, name: string, body: object = {}): Promise<any> {
-    return firstValueFrom(this.http.post(`/api/tasks/${task.id}/${name}`,
+    return firstValueFrom(this.http.post(`/api/v1/tasks/${task.id}/${name}`,
       { expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));
   }
 

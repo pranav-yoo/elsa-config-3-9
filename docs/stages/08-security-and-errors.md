@@ -29,7 +29,7 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 
 `Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
 login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
-`/api/workflow-configurations`, `/api/tickets`, `/api/tasks` and `/api/users` and `/api/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
+`/api/v1/workflow-configurations`, `/api/v1/tickets`, `/api/v1/tasks` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
 groups, not roles: `supervisor_groups` and `observer_groups` in the configuration (`TaskAccessPolicy`, `WorkflowAccessService`).
 
 `WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
