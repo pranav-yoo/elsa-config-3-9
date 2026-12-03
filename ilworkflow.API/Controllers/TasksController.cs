@@ -16,7 +16,7 @@ namespace IlWorkflow.API.Controllers;
 [Route("api/v{version:apiVersion}/tasks")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
@@ -54,17 +54,20 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
 
     [HttpPost("{taskId}/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Claim(string taskId, TaskCommandRequest request, CancellationToken ct) =>
         TaskOutcomes.From(await manager.ClaimAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
     [HttpPost("{taskId}/release")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Release(string taskId, TaskCommandRequest request, CancellationToken ct) =>
         TaskOutcomes.From(await manager.ReleaseAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId), await ActorAsync(ct), ct));
 
     /// <summary>Reassign (owner or supervisor). Elsa stores the new owner as given, so the display name is looked up first.</summary>
     [HttpPost("{taskId}/assign")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct)
     {
         var assignee = (await people.ResolveDisplayNamesAsync([TicketState.User(request.UserId)], ct)).Single();
@@ -75,6 +78,7 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
     [HttpPost("{taskId}/complete")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct) =>
         TaskOutcomes.From(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
             await ActorAsync(ct), ct));

@@ -44,7 +44,7 @@ if (!swaggerPreview)
 }
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
-app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns thrown errors into 4xx responses
+app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();

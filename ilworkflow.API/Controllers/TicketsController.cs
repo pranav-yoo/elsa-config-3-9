@@ -10,7 +10,7 @@ namespace IlWorkflow.API.Controllers;
 [Route("api/v{version:apiVersion}/tickets")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
@@ -21,6 +21,7 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     /// <summary>Start a ticket on the published version. The requester is always the caller; it is never read from the body.</summary>
     [HttpPost]
     [ProducesResponseType(typeof(Result<TicketResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     [RequestSizeLimit(1024 * 1024)]
     public async Task<IActionResult> Start([FromBody] StartTicketRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await tickets.StartAsync(User, request, ct));

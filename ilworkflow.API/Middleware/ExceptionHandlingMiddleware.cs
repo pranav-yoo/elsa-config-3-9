@@ -48,7 +48,8 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         {
             await ApiResultHelper.WriteErrorAsync(http, 400, "invalid_json", "Check JSON types, enum names and required objects.");
         }
-        catch (Exception exception) when (!http.Response.HasStarted && !http.RequestAborted.IsCancellationRequested)
+        // A cancelled operation (caller gone, timeout) is not a server error: let it end the request quietly.
+        catch (Exception exception) when (exception is not OperationCanceledException && !http.Response.HasStarted)
         {
             logger.LogError(exception, "Unhandled error on {Method} {Path}", http.Request.Method, http.Request.Path);
             await ApiResultHelper.WriteErrorAsync(http, 500, "server_error", "Something went wrong. Quote the trace_id when you report it.");
