@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -34,7 +33,6 @@ public static class ApiServiceCollectionExtensions
             options.SubstituteApiVersionInUrl = true; // Swagger shows /api/v1/... instead of a {version} parameter
         });
 
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ResultAuthorizationHandler>();
         services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
             policy.RequireAuthenticatedUser().RequireAssertion(context => PermissionChecks.IsConfigurator(context.User))));
         return services;
