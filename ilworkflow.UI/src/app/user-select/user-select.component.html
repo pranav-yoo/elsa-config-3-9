@@ -2,6 +2,6 @@
 <select [ngModel]="selectedId()" (ngModelChange)="userChange.emit($event)">
   <option value="">— select Elsa user —</option>
   @for (u of users(); track u.id) {
-    <option [value]="u.id">{{ u.name }}{{ u.roles?.length ? ' (' + u.roles!.join(', ') + ')' : '' }}</option>
+    <option [value]="u.id">{{ u.name }}{{ u.role ? ' (' + u.role + ')' : '' }}</option>
   }
 </select>

@@ -51,7 +51,7 @@ public class AssignmentResolverTests
     }
 
     [Fact]
-    public async Task A_rule_user_without_the_approver_role_falls_back_to_the_pool()
+    public async Task A_rule_user_who_cannot_complete_tasks_falls_back_to_the_pool()
     {
         var result = await ResolveAsync(BigClaimsTo("alice"), ticket: new { amount = 9000 }, approvers: ["bob"]);
         Assert.Null(result.Assignee);

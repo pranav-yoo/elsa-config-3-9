@@ -36,22 +36,26 @@ def login(user, pw=PW):
 
 
 admin = login("admin", os.environ.get("ILWORKFLOW_ADMIN_PASSWORD", "password"))
+# The five roles (a user has exactly one); created through our roles API if missing. rid[name] = the role's id.
 roles = {
-    "Approver": ["user-tasks:view", "user-tasks:claim", "user-tasks:complete", "workflows/instances:view"],
-    "Requester": ["user-tasks:view", "user-tasks:complete", "workflows/definitions:view", "workflows/definitions:execute", "workflows/instances:view"],
-    "Configurator": ["workflows/definitions:*", "workflows/instances:view"],
-    "workflow_supervisor": ["user-tasks:view", "user-tasks:assign", "workflows/instances:view"],
+    "Requester": ["workflows/definitions:view", "workflows/definitions:execute", "workflows/instances:view", "user-tasks:view", "user-tasks:complete"],
+    "Viewer": ["workflows/instances:view", "user-tasks:view"],
+    "Agent": ["workflows/definitions:view", "workflows/definitions:execute", "workflows/instances:view", "user-tasks:view", "user-tasks:claim", "user-tasks:complete"],
+    "Supervisor": ["workflows/instances:view", "user-tasks:view", "user-tasks:assign", "user-tasks:cancel", "user-tasks:update"],
+    "Configurator": ["*"],
 }
-for rid, perms in roles.items():
-    call("POST", "/elsa/api/identity/roles", admin, {"id": rid, "name": rid, "permissions": perms})
+existing = {r["name"]: r["id"] for r in (call("GET", "/api/v1/roles", admin)[1].get("data") or [])}
+rid = {}
+for name, perms in roles.items():
+    rid[name] = existing.get(name) or call("POST", "/api/v1/roles", admin, {"name": name, "permissions": perms}, expect=200)[1]["data"]["id"]
 
 run = uuid.uuid4().hex[:6]
 ids = {}
-for name, role in [("requester", "Requester"), ("configurator", "Configurator"), ("alice", "Approver"), ("amy", "Approver"),
-                   ("bob", "Approver"), ("clara", "Approver"), ("dan", "Approver"), ("pia", "Approver"), ("quinn", "Approver"),
-                   ("sam", "Requester")]:
+for name, role in [("requester", "Requester"), ("configurator", "Configurator"), ("alice", "Agent"), ("amy", "Agent"),
+                   ("bob", "Agent"), ("clara", "Agent"), ("dan", "Agent"), ("pia", "Agent"), ("quinn", "Agent"),
+                   ("sam", "Supervisor")]:
     uname = f"smoke-{name}-{run}"
-    code, body = call("POST", "/elsa/api/identity/users", admin, {"name": uname, "password": PW, "roles": [role]}, expect=200)
+    code, body = call("POST", "/elsa/api/identity/users", admin, {"name": uname, "password": PW, "roles": [rid[role]]}, expect=200)
     ids[name] = body["id"]
 tok = {n: login(f"smoke-{n}-{run}") for n in ids}
 
@@ -169,7 +173,7 @@ defn = f"smoke-expense-{run}"
 setup = {
     "start_stage": "A",
     "attributes": [{"key": "claimAmount", "type": "Number"}],
-    "supervisor_groups": [gid["sam"]],
+    "monitor_groups": [gid["sam"]],
     "stages": [
         stage("A", "Bucket", ["alice", "amy"], [action("APPROVE", "Stage:B"), action("REJECT", "Correction:A", reason=True)]),
         stage("B", "Bucket", ["bob"], [action("APPROVE", "Stage:D"), action("REJECT", "Stage:A", reason=True),
@@ -276,7 +280,7 @@ check("wait ANY: ticket finished", finished(inst).get("last_decision") == "APPRO
 
 # ---------- assignment policies and per-action deny ----------
 def new_user(name):
-    code, body = call("POST", "/elsa/api/identity/users", admin, {"name": f"smoke-{name}-{run}", "password": PW, "roles": ["Approver"]}, expect=200)
+    code, body = call("POST", "/elsa/api/identity/users", admin, {"name": f"smoke-{name}-{run}", "password": PW, "roles": [rid["Agent"]]}, expect=200)
     ids[name] = body["id"]; tok[name] = login(f"smoke-{name}-{run}")
     new_group(name)
 
@@ -436,11 +440,11 @@ check("unknown workflow -> 404", code == 404, body)
 code, body = call("POST", "/api/v1/tickets", tok["requester"], {"workflow_definition_id": defn, "attributes": [1]})
 check("attributes must be an object", code == 400, body)
 
-# User list for pickers: configurators and supervisors only.
-code, body = call("GET", "/api/v1/users?role=Approver", tok["configurator"])
+# User list for pickers: configurators only (a user has one role).
+code, body = call("GET", f"/api/v1/users?role={rid['Agent']}", tok["configurator"])
 names = [u["name"] for u in (body.get("data") or [])] if isinstance(body, dict) else []
-check("configurator lists approvers", code == 200 and f"smoke-alice-{run}" in names and all("Approver" in u["roles"] for u in body["data"]), body)
-check("an approver cannot list users", call("GET", "/api/v1/users", tok["alice"])[0] == 403)
+check("configurator lists agents", code == 200 and f"smoke-alice-{run}" in names and all(u["role"] == rid["Agent"] for u in body["data"]), body)
+check("an agent cannot list users", call("GET", "/api/v1/users", tok["alice"])[0] == 403)
 
 failed = [n for n, ok in results if not ok]
 print(f"\n{len(results) - len(failed)}/{len(results)} passed")

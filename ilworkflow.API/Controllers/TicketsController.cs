@@ -26,7 +26,19 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     public async Task<IActionResult> Start([FromBody] StartTicketRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await tickets.StartAsync(User, request, ct));
 
-    /// <summary>Read a ticket: supervisors, the requester, listed workflow supervisors and task participants only.</summary>
+    /// <summary>Tickets, newest first. scope: monitored (workflows whose monitor_groups include you) or all (configurators).</summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(Result<TicketPage>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromQuery] string scope = "monitored", [FromQuery] int skip = 0, [FromQuery] int take = 50,
+        CancellationToken ct = default) =>
+        ApiResultHelper.Ok(await tickets.ListAsync(User, scope, skip, take, ct));
+
+    /// <summary>Every task of a ticket, oldest first. Same read rule as the ticket itself.</summary>
+    [HttpGet("{id}/tasks")]
+    [ProducesResponseType(typeof(Result<IReadOnlyList<TicketTask>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Tasks(string id, CancellationToken ct) => ApiResultHelper.Ok(await tickets.GetTasksAsync(User, id, ct));
+
+    /// <summary>Read a ticket: configurators, the requester, the workflow's monitors and task participants only.</summary>
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(Result<TicketResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(string id, CancellationToken ct) => ApiResultHelper.Ok(await tickets.GetAsync(User, id, ct));

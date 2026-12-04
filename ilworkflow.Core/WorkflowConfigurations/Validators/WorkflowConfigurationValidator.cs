@@ -9,13 +9,12 @@ namespace IlWorkflow.Core.WorkflowConfigurations.Validators;
 /// </summary>
 public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowSetup>
 {
-    public const string ApproverRole = "Approver";
     private const int MaxRuleConditions = 20;
 
     private readonly IMemberGroups _groups;
-    private readonly IApproverDirectory _users;
+    private readonly ITaskPermissions _users;
 
-    public WorkflowConfigurationValidator(IMemberGroups groups, IApproverDirectory users)
+    public WorkflowConfigurationValidator(IMemberGroups groups, ITaskPermissions users)
     {
         (_groups, _users) = (groups, users);
 
@@ -284,16 +283,15 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         }
     }
 
-    /// <summary>Every group the setup names (stage groups, observer and supervisor groups) must exist.</summary>
+    /// <summary>Every group the setup names (stage groups, monitor and requester groups) must exist.</summary>
     private async Task CheckGroupsExistAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
         var named = new List<string>();
-        named.AddRange(setup.SupervisorGroups ?? []);
-        named.AddRange(setup.ObserverGroups ?? []);
+        named.AddRange(setup.MonitorGroups ?? []);
+        named.AddRange(setup.RequesterGroups ?? []);
         foreach (var stage in setup.Stages)
         {
             named.AddRange(stage.Assignment?.Groups ?? []);
-            named.AddRange(stage.ObserverGroups ?? []);
         }
 
         var ids = named.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToArray();
@@ -301,7 +299,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             context.AddFailure($"Group '{id}' does not exist.");
     }
 
-    /// <summary>A rule's assign_to user must be one of the stage's reviewers: in the stage's groups, with the Approver role.</summary>
+    /// <summary>A rule's assign_to user must be one of the stage's reviewers: in the stage's groups, able to complete tasks.</summary>
     private async Task CheckRuleUsersAsync(WorkflowSetup setup, ValidationContext<WorkflowSetup> context, CancellationToken ct)
     {
         foreach (var stage in setup.Stages.Where(stage => stage.Assignment?.Rules is { Length: > 0 } && stage.Assignment.Groups is not null))
@@ -313,8 +311,8 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 {
                     if (!members.Contains(user))
                         context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' is not a member of the stage's groups.");
-                    else if (!await _users.HasRoleAsync(user, ApproverRole, ct))
-                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' lacks the {ApproverRole} role.");
+                    else if (!await _users.CanCompleteTasksAsync(user, ct))
+                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' cannot complete tasks (needs user-tasks:complete).");
                 }
         }
     }

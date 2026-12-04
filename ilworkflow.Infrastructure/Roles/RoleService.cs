@@ -15,8 +15,7 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
     public async Task<RoleResponse> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
     {
         RequireConfigurator(caller);
-        var callerRoles = caller.FindAll(ClaimTypes.Role).Select(claim => claim.Value).ToArray();
-        await new SaveRoleRequestValidator(roles, callerRoles).ValidateAndThrowAsync(request, ct);
+        await new SaveRoleRequestValidator(roles).ValidateAndThrowAsync(request, ct);
 
         var role = request.Id is { Length: > 0 }
             ? (await roles.FindAsync(new RoleFilter { Id = request.Id }, ct))!

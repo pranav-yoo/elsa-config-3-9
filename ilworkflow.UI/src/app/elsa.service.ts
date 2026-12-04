@@ -9,7 +9,7 @@ export const DEV_CONFIG = {
   signingKey: 'dev-only-user-token-signing-key-change-me-0123456789',
 };
 
-export interface ElsaUser { id: string; name: string; roles?: string[]; }
+export interface ElsaUser { id: string; name: string; role?: string; }
 export type Scope = 'assigned' | 'available' | 'history' | 'all';
 
 @Injectable({ providedIn: 'root' })

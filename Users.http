@@ -1,10 +1,11 @@
 # Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (with optional groups);
-# with id = edit name, password or roles; "deleted": true = delete (also removes the user from every group).
-# GET returns one user (?id=) or all (?role= filters), never passwords. Configurators only; run Authentication.http first.
-# Safety rules: nobody can change their own roles, roles that make someone an overall supervisor cannot be given here,
-# and an existing overall supervisor cannot be edited or deleted here.
+# with id = edit name, password or role; "deleted": true = delete (also removes the user from every group).
+# A user has exactly ONE role (a role id from GET /api/v1/roles). GET returns one user (?id=) or all (?role= filters),
+# never passwords. Configurators only; run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
+@agentRoleId = PASTE_AGENT_ROLE_ID
+@requesterRoleId = PASTE_REQUESTER_ROLE_ID
 @aliceGroupId = PASTE_ALICE_GROUP_ID
 @bobGroupId = PASTE_BOB_GROUP_ID
 
@@ -29,7 +30,7 @@ Content-Type: application/json
 {
   "name": "sample-user-{{$guid}}",
   "password": "{{samplePassword}}",
-  "roles": ["Approver"],
+  "role": "{{agentRoleId}}",
   "groups": ["{{aliceGroupId}}", "{{bobGroupId}}", "{{aliceGroupId}}"]
 }
 
@@ -71,7 +72,7 @@ Content-Type: application/json
 }
 
 
-### 3. Edit (with id): give the Requester role as well. Omit password to keep it.
+### 3. Edit (with id): change the role to Requester. Omit password to keep it.
 # @name editUser
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
@@ -80,11 +81,11 @@ Content-Type: application/json
 {
   "id": "{{createUser.response.body.$.data.id}}",
   "name": "{{createUser.response.body.$.data.name}}",
-  "roles": ["Approver", "Requester"]
+  "role": "{{requesterRoleId}}"
 }
 
 
-### 4. EXPECTED 400: every problem at once (name taken, unknown role, a role that makes an overall supervisor)
+### 4. EXPECTED 400: every problem at once (name taken, unknown role)
 # @expect 400
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
@@ -93,45 +94,7 @@ Content-Type: application/json
 {
   "id": "{{createUser.response.body.$.data.id}}",
   "name": "configured-alice",
-  "roles": ["NoSuchRole", "Supervisor"]
-}
-
-
-### 5. The configurators (to find your own id for the next request)
-# @name configurators
-GET {{baseUrl}}/api/v1/users?role=Configurator
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-
-
-### 6. EXPECTED 400: you cannot change your own roles
-# @expect 400
-POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "id": "{{configurators.response.body.$.data[0].id}}",
-  "name": "configured-configurator",
-  "roles": ["Configurator", "Approver"]
-}
-
-
-### 6b. Overall supervisors to try the next request with
-# @name supervisors
-GET {{baseUrl}}/api/v1/users?role=Supervisor
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-
-
-### 6c. EXPECTED 400: an overall supervisor cannot be edited here (a new password would let you sign in as them)
-# @expect 400
-POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "id": "{{supervisors.response.body.$.data[0].id}}",
-  "name": "configured-supervisor",
-  "password": "my-new-password"
+  "role": "NoSuchRole"
 }
 
 

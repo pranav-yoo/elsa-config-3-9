@@ -30,7 +30,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Groups.http")]
     [InlineData("Users.http")]
     [InlineData("Roles.http")]
-    [InlineData("Observers-Supervisors.http")]
+    [InlineData("Monitors.http")]
     public async Task Sample_runs_end_to_end(string files)
     {
         LiveSettings.Require();
@@ -38,6 +38,9 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
         foreach (var user in (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray())
             if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
+        // Role ids are generated: "Agent" -> agentRoleId.
+        foreach (var role in (await api.GetAsync("/api/v1/roles")).AsArray())
+            variables[char.ToLowerInvariant(((string)role!["name"]!)[0]) + ((string)role["name"]!)[1..] + "RoleId"] = (string)role["id"]!;
         foreach (var group in (await api.GetAsync("/api/v1/groups")).AsArray())
             if (((string)group!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)group["name"]!)["configured-".Length..] + "GroupId"] = (string)group["id"]!;
@@ -70,6 +73,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                     $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users and groups.");
                 // Tasks and finished states appear a moment after the command that causes them: retry until they do.
                 var isTaskList = method == "GET" && url.Contains("/api/v1/tasks?", StringComparison.Ordinal);
+                var isTicketTasks = method == "GET" && url.EndsWith("/tasks", StringComparison.Ordinal);
                 JsonNode? result = null;
                 var status = 0;
                 var waiting = true;
@@ -77,6 +81,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 {
                     (status, result) = await RawAsync(method, url, headers, body, request.Expected);
                     waiting = (isTaskList && result?["data"]?["items"]?.AsArray().Count == 0)
+                        || (isTicketTasks && result?["data"]?.AsArray().Count == 0)
                         || (FinishedNames.Contains(name) && (string?)result?["data"]?["status"] != "Finished");
                     if (waiting) await Task.Delay(100, TestContext.Current.CancellationToken);
                 }

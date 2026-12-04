@@ -24,8 +24,8 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 ```json
 {
   "start_stage": "A",
-  "supervisor_groups": ["<groupId>"],
-  "observer_groups": ["<groupId>"],
+  "monitor_groups": ["<groupId>"],
+  "requester_groups": ["<groupId>"],
   "stages": [
     { "stage_key": "A", "stage_title": "Initial review",
       "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
@@ -42,8 +42,8 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 
 | Type | Meaning |
 |---|---|
-| `WorkflowSetup` | Start stage, stages, optional `supervisor_groups` and `observer_groups` |
-| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6), optional `ObserverGroups` |
+| `WorkflowSetup` | Start stage, stages, optional `monitor_groups` and `requester_groups` |
+| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6) |
 | `AssignmentDefinition` | `Groups` (member group ids) and a policy: `Bucket`, `Specific` (a matching rule assigns its `assign_to` user, a member of the groups), `RoundRobin`, `BestAvailable` |
 | `StageAction` | A button: `action_key`, optional `action_label`, a route (`kind` + `stage_keys`), `require_reason`, optional `rules` (conditional routes). Two or more stage keys = a fork (`IsFork()`) |
 | `Destination` | `Stage` + key, `Correction` + key (back to requester, then that stage), or `End` |

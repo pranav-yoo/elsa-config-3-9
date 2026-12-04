@@ -106,7 +106,7 @@ public static class DependencyInjection
     {
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
-        services.AddScoped<IApproverDirectory, ApproverDirectory>();
+        services.AddScoped<ITaskPermissions, TaskPermissions>();
         // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
         services.AddScoped<IMemberGroups, MemberGroups>();
         services.AddScoped<IClaimsTransformation, GroupClaims>();

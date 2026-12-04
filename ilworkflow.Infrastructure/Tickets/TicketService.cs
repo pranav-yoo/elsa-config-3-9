@@ -9,7 +9,10 @@ using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Filters;
 using Elsa.Workflows.Runtime.OrderDefinitions;
 using FluentValidation;
+using Elsa.UserTasks.Contracts;
+using Elsa.UserTasks.Models;
 using IlWorkflow.Infrastructure.Configuration;
+using IlWorkflow.Infrastructure.Groups;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +25,7 @@ namespace IlWorkflow.Infrastructure.Tickets;
 /// Errors are thrown (<see cref="ApiException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
 /// </summary>
 public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflowInstanceStore instances, IWorkflowStarter starter,
-    IWorkflowExecutionLogStore journal, ApplicationDbContext db, WorkflowAccessService access)
+    IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, ApplicationDbContext db, WorkflowAccessService access)
 {
     /// <summary>Start a ticket on the published version. The requester is always <paramref name="caller"/>, never the request.</summary>
     public async Task<TicketResponse> StartAsync(ClaimsPrincipal caller, StartTicketRequest request, CancellationToken ct)
@@ -39,9 +42,14 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         if (!row.Ready || !row.Frozen || WorkflowConfigurationService.Hash(definition.StringData) != row.DefinitionHash)
             throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
 
+        var setup = ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson);
+        // requester_groups: when given, only their members (and configurators) may raise tickets for this workflow.
+        if (setup.RequesterGroups is { Length: > 0 } allowed && !PermissionChecks.IsConfigurator(caller) && !allowed.Any(GroupClaims.Of(caller).Contains))
+            throw new ApiException(403, "Only members of this workflow's requester groups can raise tickets for it.");
+
         // Only the attributes this version declares, each of its type.
         var sent = request.Attributes is { ValueKind: JsonValueKind.Object } a ? a : JsonSerializer.SerializeToElement(new { });
-        await new TicketAttributesValidator(ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson).Attributes).ValidateAndThrowAsync(sent, ct);
+        await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(sent, ct);
 
         var started = await starter.StartWorkflowAsync(new StartWorkflowRequest
         {
@@ -54,7 +62,7 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         return await ReadAsync(started.WorkflowInstanceId!, ct);
     }
 
-    /// <summary>Read a ticket: supervisors, the requester, listed workflow supervisors and task participants only (else 404).</summary>
+    /// <summary>Read a ticket: configurators, the requester, the workflow's monitors and task participants only (else 404).</summary>
     public async Task<TicketResponse> GetAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
@@ -70,6 +78,52 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
             new WorkflowExecutionLogRecordOrder<long>(x => x.Sequence, OrderDirection.Ascending), ct);
         var items = page.Items.Select(x => new TicketJournalEntry(x.Timestamp, x.ActivityId, x.ActivityType, x.ActivityName, x.EventName, x.Message)).ToList();
         return new(items, page.TotalCount);
+    }
+
+    /// <summary>
+    /// A page of tickets, newest first. scope "monitored": tickets of workflow versions whose monitor_groups include one of
+    /// the caller's groups. scope "all": every ticket (overall supervisors and configurators only).
+    /// </summary>
+    public async Task<TicketPage> ListAsync(ClaimsPrincipal caller, string scope, int skip, int take, CancellationToken ct)
+    {
+        var tenant = caller.FindFirstValue("tenant") ?? "";
+        // shortcut: reads every configuration row of the tenant (one per version); fine for hundreds of versions, index monitor groups if that grows.
+        var versions = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == tenant)
+            .Select(x => new { x.DefinitionVersionId, x.ConfigurationJson }).ToListAsync(ct);
+
+        string[] versionIds;
+        if (scope == "all")
+        {
+            if (!PermissionChecks.IsSupervisor(caller)) throw new ApiException(403, "Only configurators can list every ticket.");
+            versionIds = versions.Select(x => x.DefinitionVersionId).ToArray();
+        }
+        else if (scope == "monitored")
+        {
+            var groups = GroupClaims.Of(caller);
+            versionIds = versions.Where(x => (ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).MonitorGroups ?? []).Any(groups.Contains))
+                .Select(x => x.DefinitionVersionId).ToArray();
+        }
+        else throw new ApiException(400, "scope must be monitored or all.");
+
+        if (versionIds.Length == 0) return new([], 0);
+        // Elsa's own store does the filtering, paging and counting.
+        var page = await instances.FindManyAsync(new WorkflowInstanceFilter { DefinitionVersionIds = versionIds },
+            PageArgs.FromRange(Math.Max(skip, 0), Math.Clamp(take, 1, 100)),
+            new WorkflowInstanceOrder<DateTimeOffset>(x => x.CreatedAt, OrderDirection.Descending), ct);
+        return new(page.Items.Select(TicketState.ToResponse).ToList(), page.TotalCount);
+    }
+
+    /// <summary>Every task of a ticket, oldest first, for anyone who may read the ticket.</summary>
+    public async Task<IReadOnlyList<TicketTask>> GetTasksAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
+    {
+        await EnsureCanReadAsync(caller, id, ct);
+        var tenant = caller.FindFirstValue("tenant") ?? "";
+        var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub") ?? "";
+        // The caller may read this ticket (checked above), so all of its tasks are listed: a manager scope, limited to this one ticket.
+        var scope = new UserTaskQueryScope(tenant, TicketState.User(callerId), [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
+        var result = await tasks.QueryAsync(new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowInstanceId = id, Limit = 100, Sort = "created" }, ct);
+        return result.Items.Select(task => new TicketTask(task.Id, task.Title, task.Status.ToString(), task.Revision, task.Assignee?.Id, task.Assignee?.DisplayName,
+            task.CreatedAt, task.CompletedAt, task.CompletionActionKey)).ToList();
     }
 
     private async Task EnsureCanReadAsync(ClaimsPrincipal caller, string id, CancellationToken ct)

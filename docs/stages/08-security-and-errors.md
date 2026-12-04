@@ -18,19 +18,24 @@
 Permissions come from Elsa roles and are read by `PermissionChecks` (`Infrastructure/Authorization/PermissionChecks.cs`).
 The sample roles are created by [Authentication.http](../../Authentication.http):
 
-| Role | Permissions | Can |
-|---|---|---|
-| `Configurator` | `workflows/definitions:*` | Save, validate and publish configurations (`IsConfigurator`: definitions `write`) |
-| `Requester` | `workflows/definitions:execute`, `user-tasks:view/complete` | Submit tickets, resubmit corrections |
-| `Approver` | `user-tasks:view/claim/complete` | Review the tasks of their groups (round robin and best available pick only approvers) |
-| `Supervisor` / `admin` | `user-tasks:supervise` / `*` | Everything (`IsSupervisor`) |
+| Role | Elsa permissions | In a stage's `groups` | In `monitor_groups` |
+|---|---|---|---|
+| `Requester` | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/complete` | — | read the workflow's tickets and tasks |
+| `Viewer` | `workflows/instances:view`, `user-tasks:view` | read that stage's tasks | read the workflow's tickets and tasks |
+| `Agent` | Requester's + `user-tasks:claim` | claim and complete | read the workflow's tickets and tasks |
+| `Supervisor` | `workflows/instances:view`, `user-tasks:view/assign/cancel/update` (never `supervise`) | read that stage's tasks | read + assign, release, cancel (never complete) |
+| `Configurator` | `*` (administrator) | everything, in every workflow | everything |
+
+One role per user. The code checks permissions, never role names (`TaskPermissions`, `TaskAccessPolicy`). Elsa's own
+`user-tasks:supervise` (all workflows) belongs to no role but the Configurator's `*`.
 
 ## Elsa's REST API is off by default
 
 `Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
 login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
 `/api/v1/workflow-configurations`, `/api/v1/tickets`, `/api/v1/tasks` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
-groups, not roles: `supervisor_groups` and `observer_groups` in the configuration (`TaskAccessPolicy`, `WorkflowAccessService`).
+groups, not roles: `monitor_groups` and `requester_groups` in the configuration (`TaskAccessPolicy`, `WorkflowAccessService`,
+`TicketService`).
 
 `WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
 default organization only), and in Swagger preview every write except login returns 503.

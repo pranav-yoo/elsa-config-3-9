@@ -34,9 +34,9 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
 
         var user = request.Id is { Length: > 0 }
             ? (await users.FindAsync(new UserFilter { Id = request.Id }, ct))!
-            : new User { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") };
+            : new User { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") ?? "" };
         user.Name = request.Name!.Trim();
-        if (request.Roles is not null) user.Roles = [.. request.Roles.Distinct()];
+        if (!string.IsNullOrWhiteSpace(request.Role)) user.Roles = [request.Role]; // Elsa stores a list; ours always has one
         if (!string.IsNullOrEmpty(request.Password))
         {
             var hashed = hasher.HashSecret(request.Password);
@@ -68,5 +68,5 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
             .ToArray();
     }
 
-    private static UserSummary ToSummary(User user) => new(user.Id, user.Name, [.. user.Roles]);
+    private static UserSummary ToSummary(User user) => new(user.Id, user.Name, user.Roles.FirstOrDefault());
 }

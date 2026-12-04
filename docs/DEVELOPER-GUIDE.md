@@ -50,7 +50,7 @@ Approver token
 | ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, overall supervisors and the workflow's supervisor/observer groups. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
-| ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
+| ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanCompleteTasksAsync | Whether a user's Elsa role grants user-tasks:complete (round robin, rule users). |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
