@@ -25,7 +25,8 @@ namespace IlWorkflow.Infrastructure.Tickets;
 /// Errors are thrown (<see cref="ApiException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
 /// </summary>
 public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflowInstanceStore instances, IWorkflowStarter starter,
-    IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, ApplicationDbContext db, WorkflowAccessService access)
+    IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, IUserTaskIdentityResolver identities, IUserTaskAccessPolicy taskAccess,
+    ApplicationDbContext db, WorkflowAccessService access)
 {
     /// <summary>Start a ticket on the published version. The requester is always <paramref name="caller"/>, never the request.</summary>
     public async Task<TicketResponse> StartAsync(ClaimsPrincipal caller, StartTicketRequest request, CancellationToken ct)
@@ -82,7 +83,7 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
 
     /// <summary>
     /// A page of tickets, newest first. scope "monitored": tickets of workflow versions whose monitor_groups include one of
-    /// the caller's groups. scope "all": every ticket (overall supervisors and configurators only).
+    /// the caller's groups. scope "all": every ticket (configurators only).
     /// </summary>
     public async Task<TicketPage> ListAsync(ClaimsPrincipal caller, string scope, int skip, int take, CancellationToken ct)
     {
@@ -94,7 +95,7 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         string[] versionIds;
         if (scope == "all")
         {
-            if (!PermissionChecks.IsSupervisor(caller)) throw new ApiException(403, "Only configurators can list every ticket.");
+            if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can list every ticket.");
             versionIds = versions.Select(x => x.DefinitionVersionId).ToArray();
         }
         else if (scope == "monitored")
@@ -113,16 +114,21 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         return new(page.Items.Select(TicketState.ToResponse).ToList(), page.TotalCount);
     }
 
-    /// <summary>Every task of a ticket, oldest first, for anyone who may read the ticket.</summary>
+    /// <summary>The tasks of a ticket that the caller may read (the same rule as opening each task), oldest first.</summary>
     public async Task<IReadOnlyList<TicketTask>> GetTasksAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
         var tenant = caller.FindFirstValue("tenant") ?? "";
-        var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub") ?? "";
-        // The caller may read this ticket (checked above), so all of its tasks are listed: a manager scope, limited to this one ticket.
-        var scope = new UserTaskQueryScope(tenant, TicketState.User(callerId), [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
+        var actor = await identities.ResolveAsync(caller, ct) ?? throw new ApiException(403, "Unknown task user.");
+        // Elsa's list cannot be scoped to "tasks I may read", so read the ticket's tasks and keep only those the caller could open
+        // (Elsa's own rules plus the monitor grant, see TaskAccessPolicy).
+        // shortcut: at most 100 tasks per ticket; page this if tickets ever get that many tasks.
+        var scope = new UserTaskQueryScope(tenant, actor.Subject, [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
         var result = await tasks.QueryAsync(new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowInstanceId = id, Limit = 100, Sort = "created" }, ct);
-        return result.Items.Select(task => new TicketTask(task.Id, task.Title, task.Status.ToString(), task.Revision, task.Assignee?.Id, task.Assignee?.DisplayName,
+        var readable = new List<Elsa.UserTasks.Models.UserTask>();
+        foreach (var task in result.Items)
+            if (await taskAccess.AuthorizeAsync(task, actor, UserTaskAccessOperation.ReadSummary, ct)) readable.Add(task);
+        return readable.Select(task => new TicketTask(task.Id, task.Title, task.Status.ToString(), task.Revision, task.Assignee?.Id, task.Assignee?.DisplayName,
             task.CreatedAt, task.CompletedAt, task.CompletionActionKey)).ToList();
     }
 

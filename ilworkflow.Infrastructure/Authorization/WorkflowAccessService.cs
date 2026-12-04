@@ -12,7 +12,7 @@ namespace IlWorkflow.Infrastructure.Authorization;
 
 /// <summary>
 /// Decides whether a user may read one workflow instance (a ticket). Elsa's own instance permission is all-or-nothing;
-/// this allows: overall supervisors, the requester, members of the workflow's monitor groups, and anyone who
+/// this allows: configurators, the requester, members of the workflow's monitor groups, and anyone who
 /// has (or had) one of its tasks.
 /// </summary>
 public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUserTaskRepository tasks,
@@ -26,8 +26,8 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         var tenant = user.FindFirstValue("tenant") ?? "";
         if ((instance.TenantId ?? "") != tenant) return false;
 
-        // 2. Global supervisors and the requester may always read it.
-        if (PermissionChecks.IsSupervisor(user)) return true;
+        // 2. Configurators and the requester may always read it.
+        if (PermissionChecks.IsConfigurator(user)) return true;
         var subject = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
         if (subject is not null && TicketState.GetRequester(instance.WorkflowState.Output) == subject) return true;
 

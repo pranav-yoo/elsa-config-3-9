@@ -167,7 +167,7 @@ public class WorkflowConfigurationValidatorTests
         var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody' is not a member of the stage's groups"));
         var notApprover = setup with { Stages = [Stage("A", ["g-amy"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "amy" }]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(notApprover), e => e.Contains("assign_to 'amy' cannot complete tasks (needs user-tasks:complete)"));
+        Assert.Contains(await ErrorsAsync(notApprover), e => e.Contains("assign_to 'amy' cannot review tasks (needs user-tasks:claim and user-tasks:complete)"));
         var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
     }

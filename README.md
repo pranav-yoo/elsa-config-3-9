@@ -200,7 +200,7 @@ Published versions never change; running tickets keep the version they started w
       review tasks Elsa has already created for that workflow and stage (no storage of our own). Two tickets reaching the
       stage at the same instant can go to the same person.
     - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; ties go to the lowest user id.
-    - Both only pick members whose role grants `user-tasks:complete`; with nobody left the task waits for a supervisor.
+    - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
 - **`monitor_groups`** (workflow): members read every ticket and task of the workflow; their role decides what else (a role

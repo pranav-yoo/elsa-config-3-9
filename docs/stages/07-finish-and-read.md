@@ -29,7 +29,7 @@ Workflow output (written through `TicketState`):
 `GET /api/v1/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
 
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
-2. Global supervisors (`PermissionChecks.IsSupervisor`) → yes.
+2. Configurators (`PermissionChecks.IsConfigurator`) → yes.
 3. The requester → yes.
 4. A member of the version's `monitor_groups` (from the user's `groups` claims) → yes.
 5. Anyone who has, could claim, or once handled one of its tasks → yes. This asks Elsa's task repository with the

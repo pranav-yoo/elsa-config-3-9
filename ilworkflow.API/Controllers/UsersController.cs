@@ -26,7 +26,7 @@ public sealed class UsersController(UserService users) : ControllerBase
         await users.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "User deleted.");
 
     /// <param name="id">Optional: one user.</param>
-    /// <param name="role">Optional: only users with this role, for example "Approver".</param>
+    /// <param name="role">Optional: only users with this role, a role id from GET /api/v1/roles.</param>
     [HttpGet]
     [ProducesResponseType(typeof(Result<UserSummary[]>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromQuery] string? id, [FromQuery] string? role, CancellationToken ct) =>

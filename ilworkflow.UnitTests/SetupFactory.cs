@@ -37,10 +37,10 @@ public static class SetupFactory
     ], Attributes: TestAttributes);
 }
 
-/// <summary>Stands in for Elsa Identity: only the listed users' roles grant user-tasks:complete.</summary>
+/// <summary>Stands in for Elsa Identity: only the listed users' roles grant user-tasks:claim and complete (reviewers).</summary>
 public sealed class FakeDirectory(params string[] canComplete) : ITaskPermissions
 {
-    public Task<bool> CanCompleteTasksAsync(string userId, CancellationToken ct) => Task.FromResult(canComplete.Contains(userId));
+    public Task<bool> CanReviewTasksAsync(string userId, CancellationToken ct) => Task.FromResult(canComplete.Contains(userId));
 }
 
 /// <summary>Stands in for our group tables: group id -> user ids. Groups not listed do not exist.</summary>

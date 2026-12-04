@@ -12,7 +12,7 @@ namespace IlWorkflow.Infrastructure.Users;
 
 /// <summary>
 /// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.
-/// Configurators manage users; configurators and supervisors may list them.
+/// Configurators manage users; configurators and anyone who may assign tasks (user-tasks:assign) may list them.
 /// </summary>
 public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db)
 {
@@ -56,8 +56,8 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>. Never returns passwords.</summary>
     public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, CancellationToken ct)
     {
-        if (!PermissionChecks.IsConfigurator(caller) && !PermissionChecks.IsSupervisor(caller))
-            throw new ApiException(403, "Only configurators and supervisors can list users.");
+        if (!PermissionChecks.IsConfigurator(caller) && !PermissionChecks.HasPermission(caller, "user-tasks", "assign"))
+            throw new ApiException(403, "Only configurators and users who may assign tasks can list users.");
 
         // shortcut: loads every user and filters in memory; page it in the store if the directory grows past a few thousand.
         var all = id is null ? await users.FindManyAsync(new UserFilter(), ct) : [.. new[] { await users.FindAsync(new UserFilter { Id = id }, ct) }.OfType<User>()];

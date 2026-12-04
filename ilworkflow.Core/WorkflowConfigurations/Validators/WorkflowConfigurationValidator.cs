@@ -311,8 +311,8 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 {
                     if (!members.Contains(user))
                         context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' is not a member of the stage's groups.");
-                    else if (!await _users.CanCompleteTasksAsync(user, ct))
-                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' cannot complete tasks (needs user-tasks:complete).");
+                    else if (!await _users.CanReviewTasksAsync(user, ct))
+                        context.AddFailure($"Assignment rule {i + 1} in '{stage.StageKey}': assign_to '{user}' cannot review tasks (needs user-tasks:claim and user-tasks:complete).");
                 }
         }
     }
