@@ -28,8 +28,10 @@ public sealed class UsersController(UserService users) : ControllerBase
     /// <param name="id">Optional: one user.</param>
     /// <param name="role">Optional: only users with this role, a role id from GET /api/v1/roles.</param>
     /// <param name="search">Optional: only users whose name contains this text (any case).</param>
+    /// <param name="includeGroups">Optional: also return each user's groups (one extra query for the whole list).</param>
     [HttpGet]
     [ProducesResponseType(typeof(Result<UserSummary[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] string? id, [FromQuery] string? role, [FromQuery] string? search, CancellationToken ct) =>
-        ApiResultHelper.Ok(await users.GetAsync(User, id, role, search, ct));
+    public async Task<IActionResult> List([FromQuery] string? id, [FromQuery] string? role, [FromQuery] string? search, [FromQuery(Name = "include_groups")] bool includeGroups = false,
+        CancellationToken ct = default) =>
+        ApiResultHelper.Ok(await users.GetAsync(User, id, role, search, includeGroups, ct));
 }

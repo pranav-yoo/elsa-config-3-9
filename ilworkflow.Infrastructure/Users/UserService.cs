@@ -50,12 +50,15 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
         foreach (var groupId in (request.Groups ?? []).Distinct())
             db.MemberGroupUsers.Add(new MemberGroupUser { GroupId = groupId, UserId = user.Id });
         await db.SaveChangesAsync(ct);
-        return ToSummary(user);
+        if (request.Groups is null) return ToSummary(user);
+        var groups = await GroupsOfAsync([user.Id], ct);
+        return ToSummary(user) with { Groups = groups.GetValueOrDefault(user.Id, []) };
     }
 
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
-    /// and whose name contains <paramref name="search"/> (any case). Never returns passwords.</summary>
-    public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, CancellationToken ct)
+    /// and whose name contains <paramref name="search"/> (any case). <paramref name="includeGroups"/> adds each user's groups
+    /// (one extra query for the whole page; none when false). Never returns passwords.</summary>
+    public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, bool includeGroups, CancellationToken ct)
     {
         if (!PermissionChecks.IsConfigurator(caller) && !PermissionChecks.HasPermission(caller, "user-tasks", "assign"))
             throw new ApiException(403, "Only configurators and users who may assign tasks can list users.");
@@ -63,11 +66,27 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
         // shortcut: loads every user and filters in memory; page it in the store if the directory grows past a few thousand.
         var all = id is null ? await users.FindManyAsync(new UserFilter(), ct) : [.. new[] { await users.FindAsync(new UserFilter { Id = id }, ct) }.OfType<User>()];
         if (id is not null && !all.Any()) throw new ApiException(404, $"User '{id}' does not exist.");
-        return all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
+        var found = all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
             .Where(user => string.IsNullOrWhiteSpace(search) || user.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(user => user.Name)
             .Select(ToSummary)
             .ToArray();
+        if (!includeGroups || found.Length == 0) return found;
+
+        var groups = await GroupsOfAsync(found.Select(user => user.Id).ToArray(), ct);
+        return found.Select(user => user with { Groups = groups.GetValueOrDefault(user.Id, []) }).ToArray();
+    }
+
+    // The non-deleted groups of these users, in ONE query (the UserId index on MemberGroupUsers), never one per user.
+    private async Task<Dictionary<string, UserGroup[]>> GroupsOfAsync(string[] userIds, CancellationToken ct)
+    {
+        var rows = await db.MemberGroupUsers.AsNoTracking()
+            .Where(member => userIds.Contains(member.UserId))
+            .Join(db.MemberGroups.Where(group => !group.IsDeleted), member => member.GroupId, group => group.Id,
+                (member, group) => new { member.UserId, group.Id, group.Name })
+            .ToListAsync(ct);
+        return rows.GroupBy(row => row.UserId)
+            .ToDictionary(user => user.Key, user => user.OrderBy(row => row.Name).Select(row => new UserGroup(row.Id, row.Name)).ToArray());
     }
 
     private static UserSummary ToSummary(User user) => new(user.Id, user.Name, user.Roles.FirstOrDefault());
