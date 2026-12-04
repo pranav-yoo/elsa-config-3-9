@@ -83,10 +83,12 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
 
     /// <summary>
     /// A page of tickets, newest first. scope "monitored": tickets of workflow versions whose monitor_groups include one of
-    /// the caller's groups. scope "all": every ticket (configurators only).
+    /// the caller's groups. scope "all": every ticket (configurators only). attributes: only tickets whose attributes have
+    /// every one of these values (exact JSON match).
     /// </summary>
-    public async Task<TicketPage> ListAsync(ClaimsPrincipal caller, string scope, int skip, int take, CancellationToken ct)
+    public async Task<TicketPage> ListAsync(ClaimsPrincipal caller, TicketListRequest request, CancellationToken ct)
     {
+        var scope = request.Scope;
         var tenant = caller.FindFirstValue("tenant") ?? "";
         // shortcut: reads every configuration row of the tenant (one per version); fine for hundreds of versions, index monitor groups if that grows.
         var versions = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == tenant)
@@ -106,12 +108,29 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         }
         else throw new ApiException(400, "scope must be monitored or all.");
 
+        if (request.Attributes is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined) })
+            throw new ApiException(400, "attributes must be an object.");
         if (versionIds.Length == 0) return new([], 0);
-        // Elsa's own store does the filtering, paging and counting.
-        var page = await instances.FindManyAsync(new WorkflowInstanceFilter { DefinitionVersionIds = versionIds },
-            PageArgs.FromRange(Math.Max(skip, 0), Math.Clamp(take, 1, 100)),
-            new WorkflowInstanceOrder<DateTimeOffset>(x => x.CreatedAt, OrderDirection.Descending), ct);
-        return new(page.Items.Select(TicketState.ToResponse).ToList(), page.TotalCount);
+
+        var filter = new WorkflowInstanceFilter { DefinitionVersionIds = versionIds };
+        var newestFirst = new WorkflowInstanceOrder<DateTimeOffset>(x => x.CreatedAt, OrderDirection.Descending);
+        var skip = Math.Max(request.Skip, 0);
+        var take = Math.Clamp(request.Take, 1, 100);
+        var wanted = request.Attributes is { ValueKind: JsonValueKind.Object } w ? w.EnumerateObject().ToList() : [];
+        if (wanted.Count == 0)
+        {
+            // Elsa's own store does the filtering, paging and counting.
+            var page = await instances.FindManyAsync(filter, PageArgs.FromRange(skip, take), newestFirst, ct);
+            return new(page.Items.Select(TicketState.ToResponse).ToList(), page.TotalCount);
+        }
+
+        // Attributes live inside Elsa's serialized workflow state, which its store cannot query: filter in memory.
+        // shortcut: loads every ticket of these versions; fine for thousands, add an indexed attributes table if that grows.
+        var matching = (await instances.FindManyAsync(filter, newestFirst, ct)).Select(TicketState.ToResponse)
+            .Where(ticket => ticket.Attributes is { ValueKind: JsonValueKind.Object } has && wanted.All(pair =>
+                has.TryGetProperty(pair.Name, out var value) && JsonElement.DeepEquals(value, pair.Value)))
+            .ToList();
+        return new(matching.Skip(skip).Take(take).ToList(), matching.Count);
     }
 
     /// <summary>The tasks of a ticket that the caller may read (the same rule as opening each task), oldest first.</summary>

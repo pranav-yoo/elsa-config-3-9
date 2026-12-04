@@ -26,12 +26,12 @@ public sealed class TicketsController(TicketService tickets) : ControllerBase
     public async Task<IActionResult> Start([FromBody] StartTicketRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await tickets.StartAsync(User, request, ct));
 
-    /// <summary>Tickets, newest first. scope: monitored (workflows whose monitor_groups include you) or all (configurators).</summary>
-    [HttpGet]
+    /// <summary>Tickets, newest first. scope: monitored (workflows whose monitor_groups include you) or all (configurators);
+    /// attributes: only tickets with all these attribute values.</summary>
+    [HttpPost("search")]
     [ProducesResponseType(typeof(Result<TicketPage>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] string scope = "monitored", [FromQuery] int skip = 0, [FromQuery] int take = 50,
-        CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await tickets.ListAsync(User, scope, skip, take, ct));
+    public async Task<IActionResult> List([FromBody] TicketListRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await tickets.ListAsync(User, request, ct));
 
     /// <summary>Every task of a ticket, oldest first. Same read rule as the ticket itself.</summary>
     [HttpGet("{id}/tasks")]

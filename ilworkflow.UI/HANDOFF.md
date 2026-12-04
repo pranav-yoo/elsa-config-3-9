@@ -98,6 +98,6 @@ npm.cmd start        # http://localhost:4200, API must be running in Development
 
 Configurations now name member groups instead of users: `assignment.groups`, `monitor_groups` and `requester_groups`
 (see the README, "Groups and users"). Users have exactly one role (`role`); monitors can list tickets with
-`GET /api/v1/tickets?scope=monitored` and a ticket's tasks with `GET /api/v1/tickets/{id}/tasks`. This UI does not edit configurations,
+`POST /api/v1/tickets/search` (`{ "scope": "monitored", "attributes": {...} }`) and a ticket's tasks with `GET /api/v1/tickets/{id}/tasks`. This UI does not edit configurations,
 so nothing breaks; group and user management screens (`GET`/`POST /api/v1/groups`, `GET`/`POST /api/v1/users`) are still to
 be built. Task inboxes are unchanged: group members see a group's tasks under "available" and claim them.

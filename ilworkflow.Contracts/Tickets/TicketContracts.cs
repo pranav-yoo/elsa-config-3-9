@@ -25,6 +25,10 @@ public sealed record TicketJournalEntry(DateTimeOffset Timestamp, string? Activi
 
 public sealed record TicketJournal(IReadOnlyList<TicketJournalEntry> Items, long TotalCount);
 
+/// <summary>Which tickets to list. scope: monitored (workflows whose monitor_groups include you) or all (configurators).
+/// attributes: only tickets whose attributes have every one of these values, for example { "region": "EU" }.</summary>
+public sealed record TicketListRequest(string Scope = "monitored", JsonElement? Attributes = null, int Skip = 0, int Take = 50);
+
 /// <summary>One page of tickets, newest first, with the total for the whole list.</summary>
 public sealed record TicketPage(IReadOnlyList<TicketResponse> Items, long TotalCount);
 

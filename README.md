@@ -207,8 +207,9 @@ Published versions never change; running tickets keep the version they started w
   with `user-tasks:assign`, such as Supervisor, may also assign, release and cancel; nobody completes through this list).
 - **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise tickets for this
   workflow; omitted, anyone whose role may submit. See `Monitors.http`.
-- **Ticket lists:** `GET /api/v1/tickets?scope=monitored` (workflows you monitor) or `scope=all` (configurators), newest
-  first with `total_count`; `GET /api/v1/tickets/{id}/tasks` lists a ticket's tasks for anyone who may read the ticket.
+- **Ticket lists:** `POST /api/v1/tickets/search` with `{ "scope": "monitored" | "all", "attributes": {...}, "skip", "take" }`:
+  workflows you monitor, or every ticket (configurators), newest first with `total_count`; `attributes` keeps only tickets
+  with all those values (exact match, filtered in memory because Elsa stores them inside the workflow state); `GET /api/v1/tickets/{id}/tasks` lists a ticket's tasks for anyone who may read the ticket.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
   returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 

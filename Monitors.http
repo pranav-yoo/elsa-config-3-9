@@ -83,6 +83,7 @@ Content-Type: application/json
     "start_stage": "A",
     "monitor_groups": ["{{monitors.response.body.$.data.id}}"],
     "requester_groups": ["{{requesters.response.body.$.data.id}}"],
+    "attributes": [ { "key": "region", "type": "Choice", "choices": ["EU", "US"] } ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Triage",
@@ -116,12 +117,30 @@ POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "MON-{{$guid}}" }
+{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "MON-{{$guid}}", "attributes": { "region": "EU" } }
 
 ### 5. The Supervisor lists the tickets of the workflows they monitor (newest first, with total_count)
 # @name monitored
-GET {{baseUrl}}/api/v1/tickets?scope=monitored&take=10
+POST {{baseUrl}}/api/v1/tickets/search
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "monitored", "take": 10 }
+
+### 5b. Only the monitored tickets with region EU (every attribute sent must match exactly)
+POST {{baseUrl}}/api/v1/tickets/search
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "monitored", "attributes": { "region": "EU" }, "take": 10 }
+
+### 5c. EXPECTED 400: attributes must be an object
+# @expect 400
+POST {{baseUrl}}/api/v1/tickets/search
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "monitored", "attributes": ["EU"] }
 
 ### 6. The ticket's tasks (repeat until the list is not empty)
 # @name ticketTasks
@@ -184,9 +203,15 @@ Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
 
 ### 15. EXPECTED 403: only configurators may list every ticket
 # @expect 403
-GET {{baseUrl}}/api/v1/tickets?scope=all
+POST {{baseUrl}}/api/v1/tickets/search
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all" }
 
 ### 16. A configurator lists every ticket
-GET {{baseUrl}}/api/v1/tickets?scope=all&take=10
+POST {{baseUrl}}/api/v1/tickets/search
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "take": 10 }
