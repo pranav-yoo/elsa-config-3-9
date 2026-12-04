@@ -138,4 +138,4 @@ Native completion is asynchronous: 202 is acceptance, not proof the next task ex
 
 ## Named definitions
 
-Pass workflow_definition_id in the configuration POST to set the native Elsa family ID. The attribute catalog and conditional routing were removed; migration 202611260001_DropWorkflowAttributes drops the old table. `Tests/smoke_workflow.py` is the current end-to-end check; the C# live tests still reference the removed features.
+Pass workflow_definition_id in the configuration POST to set the native Elsa family ID. The attribute catalog and conditional routing were removed; migration 202611260001_DropWorkflowAttributes drops the old table.

@@ -230,13 +230,6 @@ or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 42
 
 ## Verify
 
-`Tests/smoke_workflow.py` runs the full flow against a live API (configuration, publish, custom action, correction, rejection,
-parallel fork with wait all / wait any):
-
-```powershell
-python Tests/smoke_workflow.py --attributes
-```
-
 `dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
 `dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
 the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
