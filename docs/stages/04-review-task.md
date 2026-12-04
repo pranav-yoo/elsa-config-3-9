@@ -17,7 +17,8 @@ It creates an Elsa **user task** (an inbox item with buttons), waits, and contin
    | `Bucket` with several | Unassigned; every eligible member can claim it |
 
    "Blocked" never means "approved": the task waits until a supervisor assigns it.
-3. Saves what the task needs on the activity's property bag: setup JSON, stage key, assignment, correction flag, title.
+3. Saves one `TaskSnapshot` on the activity's context: setup version, stage key, correction flag, assignment and display names.
+   The `UserTask` inputs read it, and it is the task form's binding, so `TicketFormProvider` validates the decision against it.
 4. Sets workflow output `currentStage`.
 5. Schedules its child `UserTask`. **The workflow now suspends**: Elsa saves it to PostgreSQL with a bookmark. No thread waits.
 
@@ -26,8 +27,10 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 | Property | Value |
 |---|---|
 | `Title` | Stage title (or "Correct and resubmit: …", stage 5) |
-| `CandidateUsers` / `Assignee` | From the resolved assignment |
-| `MembershipResolutionMode` | `Snapshot`: candidates are fixed at creation |
+| `CandidateGroups` | The resolved groups (`AssignmentResolver`); their members may claim the task |
+| `MembershipResolutionMode` | `Live`: Elsa matches the user's `groups` claims (added by `GroupClaims` on every request) |
+| `Assignee` / `CandidateUsers` | The person round robin or best available picked (or the requester, for a correction) |
+| `Tags` | `observe:<group>` and `supervise:<group>`: read by `TaskAccessPolicy` to let observers read and supervisors assign, release and cancel |
 | `Reference` | The ticket's `correlationId` |
 | `TaskData` | The current `attributes` |
 | `ActionDefinitions` | The stage's buttons (key + label), or only `RESUBMIT` for a correction |
@@ -35,20 +38,20 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 
 ## 4b. People work on the task
 
-Through our wrapper `TasksController` (`/api/tasks`, `Result` envelope, snake_case) or Elsa's native `/elsa/api/user-tasks`.
+Through `TasksController` (`/api/v1/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
 
 | Request | Purpose |
 |---|---|
-| `GET /api/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
-| `GET /api/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
-| `GET /api/tasks/{id}/events` | Audit trail |
-| `POST /api/tasks/{id}/claim` / `release` | Take or give back a bucket task |
-| `POST /api/tasks/{id}/assign` | Reassign (owner or supervisor) |
-| `POST /api/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
+| `GET /api/v1/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
+| `GET /api/v1/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
+| `GET /api/v1/tasks/{id}/events` | Audit trail |
+| `POST /api/v1/tasks/{id}/claim` / `release` | Take or give back a bucket task |
+| `POST /api/v1/tasks/{id}/assign` | Reassign (owner or supervisor) |
+| `POST /api/v1/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a
-moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors).
+moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
 
 ## 4c. The answer is validated: `TicketFormProvider` → `TaskDecisionValidator`
 
@@ -67,5 +70,5 @@ Elsa resumes the workflow through `SiblingTaskFinalizer` (which wraps Elsa's res
 
 1. Finds the pressed action, using the **configured** key whatever casing the client sent.
 2. Sets workflow output `lastDecision` to that key.
-3. Completes with an **outcome named after the key**, for example `APPROVE`.
+3. Completes with an **outcome named after the key**, for example `APPROVE`, or `APPROVE:rule1` when one of the action's rules matches the ticket attributes (`RuleEvaluator.ChooseRoute`).
 4. The flowchart follows the connection whose port has that name (built in stage 1) to the next stage, a correction, a fork or `end`.

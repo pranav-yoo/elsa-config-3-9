@@ -16,9 +16,9 @@ Configurator token
   -> native Elsa draft / publish services
 
 Requester token
-  -> POST /elsa/api/workflow-definitions/{id}/execute
-  -> WorkflowRequestGuard: authenticate, validate, pin version, inject requester
-  -> Elsa creates an instance
+  -> POST /api/v1/tickets
+  -> TicketService: authenticate, validate, pin version, requester from the token
+  -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
   -> generated flowchart
   -> TicketReview -> native UserTask -> bookmark / persisted wait
@@ -48,7 +48,7 @@ Approver token
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
 | ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict native instance reads to requester, participating workers or supervisors. |
+| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, overall supervisors and the workflow's supervisor/observer groups. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
@@ -58,7 +58,7 @@ Approver token
 - Application `id`: numeric configuration record ID. Omitted/null/zero creates; positive updates a draft.
 - `definitionId`: stable Elsa workflow family ID; use this in native execute URLs.
 - `definitionVersionId`: exact native definition version linked to a configuration snapshot.
-- `definitionVersion`: native numeric version selected by the request guard.
+- `definitionVersion`: native numeric version that `POST /api/v1/tickets` starts.
 - `workflowState.id`: the submitted ticket/workflow instance ID.
 - Task `id`: one stage visit's human task. Returning to A creates another task, not a reset of the old task.
 - `operationId`: one native task command UUID. Reuse the original command body for a retry.
@@ -71,7 +71,7 @@ Approver token
 
 `PublishAsync` takes a PostgreSQL advisory transaction lock per workflow family. This serializes saves, new versions and publishes across application processes. It does not serialize unrelated workflows.
 
-Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. Native execute refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through the guarded execute route. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
+Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/v1/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/v1/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
 
 Elsa normalizes serialized drafts. Hash the representation read back from its native store, not the pre-save JSON text. The hash is an integrity check against accidental raw edits, not an authorization secret. Trusted administrators/SDK callers must still follow the configuration boundary.
 
@@ -85,9 +85,9 @@ Custom action labels represented as nested `Input<string>` inside literal JSON f
 
 ## Attributes, revisions and correction
 
-`input.attributes` is the ticket's business data. The API stores it but does not interpret it: there is no attribute schema and no conditional routing for now. `InitializeTicket` saves it as revision 1 in workflow output (`attributes`, `attributeRevision`, `attributeHistory`). Completed activity contexts can be pruned, so final outcome/history must not live only in `ActivityExecutionContext.Properties`.
+`attributes` is the ticket's business data, checked against the version's declared `attributes`; rules route and assign on it. `TicketState` (the ticket record, the only module that knows the output keys) saves it as revision 1 in workflow output (`attributes`, `attributeRevision`, `attributeHistory`). Completed activity contexts can be pruned, so final outcome/history must not live only in `ActivityExecutionContext.Properties`.
 
-Pending review tasks have a snapshot of their task data and form binding. Form validation must use that binding, not the latest editable database configuration. Review accepts string `reason`/`comment` only; attributes are frozen. An action with `require_reason` needs a nonblank reason. Elsa itself rejects action keys the task does not offer (422 `invalid-action`).
+Pending review tasks carry a `TaskSnapshot` (their stage, kind, assignment and names), which is also their form binding. Form validation must use that binding, not the latest editable database configuration. Review accepts string `reason`/`comment` only; attributes are frozen. An action with `require_reason` needs a nonblank reason. Elsa itself rejects action keys the task does not offer (422 `invalid-action`).
 
 Correction creates an assigned task for the original requester. Resubmit supplies a new `attributes` object, appends a revision and completes with the `Resubmit` outcome. The graph fixes the return stage using the correction destination's `stageKey`. D -> correction -> D intentionally does not rerun earlier stages.
 
@@ -95,13 +95,13 @@ Correction creates an assigned task for the original requester. Resubmit supplie
 
 Middleware runs after authentication/authorization and before native Elsa handlers. The configuration controller does not own native execute URLs; therefore endpoint validation alone would be bypassable if placed only there.
 
-`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for configuration and business mutations; login remains available for browsing authorized endpoints.
+`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
-The guard validates before an instance is created, injects the real requester, pins the published version, rejects alternate activity starts/custom variables, and prevents ordinary users from dispatch/import/administrative paths. Native execute is synchronous for this phase; no HTTP identity is read from a later background workflow callback.
+`TicketService.StartAsync` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 
-Request and action keys use the documented casing. Resource/action route names are normalized because ASP.NET routes are case-insensitive. Do not expose an alternative route/prefix without applying the same guards. Configuration/directory tenancy is limited to the default organization in this version.
+Request and action keys use the documented casing. Keep `ElsaApi:Enabled` off in production: Elsa's endpoints carry none of the ticket rules. Configuration/directory tenancy is limited to the default organization in this version.
 
 Native User Tasks still enforce candidate claim rights, current owner completion, manager permissions, task revisions and operation idempotency. Do not replace these with application booleans or state columns.
 
@@ -109,7 +109,7 @@ Native User Tasks still enforce candidate claim rights, current owner completion
 
 Elsa Identity EF persists local users, password hashes, roles and permissions. Native user creation returns a generated ID. Username and email are not interchangeable with that ID.
 
-User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users.
+User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`Application.MemberGroups`, managed through `/api/v1/groups`).
 
 ## PostgreSQL compatibility fixes
 
@@ -128,7 +128,7 @@ Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDef
 
 `ilworkflow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
-`ilworkflow.Tests/HttpFileSequenceTests.cs` executes the actual main HTTP-file requests, resolving their response variables and filters. Optional reject/update branches are deliberately excluded from a happy-path Send All.
+`ilworkflow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
 
 Pending-task restart recovery must be tested after changes to activity types, callback method names, serialization, storage drivers or provider configuration. Keep legacy registered activity types while persisted instances can reference them.
 

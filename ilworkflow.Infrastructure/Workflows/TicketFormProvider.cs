@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using FluentValidation;
 using System.Text.Json;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
@@ -6,10 +6,10 @@ using Elsa.UserTasks.Models;
 namespace IlWorkflow.Infrastructure.Workflows;
 
 /// <summary>
-/// Elsa calls this provider for EVERY task completion (through /api/tasks or the native /elsa/api/user-tasks),
+/// Elsa calls this provider for EVERY task completion (through /api/v1/tasks, or /elsa/api/user-tasks when ElsaApi:Enabled),
 /// so the business rules in <see cref="TaskDecisionValidator"/> can never be skipped.
 /// </summary>
-public sealed class TicketFormProvider(IHttpContextAccessor http) : IUserTaskFormProvider
+public sealed class TicketFormProvider : IUserTaskFormProvider
 {
     public const string ProviderName = "configured-ticket";
     public const string CorrectionFormKey = "correction";
@@ -31,22 +31,14 @@ public sealed class TicketFormProvider(IHttpContextAccessor http) : IUserTaskFor
     public async Task<UserTaskFormValidationResult> ValidateAndNormalizeAsync(ResolvedUserTaskForm form, string actionKey, JsonElement data,
         CancellationToken cancellationToken = default)
     {
-        // Binding is the setup snapshot saved when the task was created, so rules cannot change for a pending task.
-        var setup = ConfigurationJson.Read<WorkflowSetup>(form.Requested.Binding!);
-        var key = form.Requested.Key;
-        var stage = key.StartsWith(ReviewPrefix, StringComparison.Ordinal) ? setup.FindStage(key[ReviewPrefix.Length..]) : null;
+        // Binding is the task snapshot saved when the task was created, so rules cannot change for a pending task.
+        var snapshot = TaskSnapshot.Read(form.Requested.Binding!);
+        if (!snapshot.Correction && snapshot.Stage is null)
+            return new(false, Errors: ["This task's workflow snapshot is from an older version of this application. Start a new ticket."]);
 
-        // Every completion, through /api/tasks or Elsa's native endpoint, passes here, so one check covers both.
-        // System completions (timeouts) have no signed-in user and are not checked.
-        var user = http.HttpContext?.User;
-        var userId = user?.FindFirst("sub")?.Value ?? user?.FindFirst(ClaimTypes.NameIdentifier)?.Value; // same lookup as Elsa's identity resolver
-        var action = stage?.Actions?.FirstOrDefault(x => string.Equals(x.Key, actionKey, StringComparison.OrdinalIgnoreCase));
-        if (userId is not null && action?.DeniedMembers?.Contains(userId) == true)
-            throw new ApiException(403, "You are not allowed to use this action.");
-
-        var result = await new TaskDecisionValidator(stage).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
-        return result.IsValid
-            ? new(true, data.Clone())
-            : new(false, Errors: result.Errors.Select(error => error.ErrorMessage).ToArray());
+        var result = await new TaskDecisionValidator(snapshot.Correction ? null : snapshot.Stage, snapshot.Setup.Attributes).ValidateAsync(new DecisionData(actionKey, data), cancellationToken);
+        // Elsa keeps only a "form-invalid" code, so the messages would never reach the caller: report them as a normal 400.
+        if (!result.IsValid) throw new ValidationException(result.Errors);
+        return new(true, data.Clone());
     }
 }

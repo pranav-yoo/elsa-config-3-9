@@ -1,23 +1,23 @@
 # Stage 6: Parallel fork and join
 
-A button with **two or more** `Stage` destinations is a **fork**: all those stages (the **branches**) open at the same time.
+A route (an action's own or a rule's) with `kind: Stage` and **two or more** `stage_keys` is a **fork**: all those stages (the **branches**) open at the same time.
 Every branch leads to one **join** stage, which says whether to wait for `All` branches or `Any` one.
 Try it with [Fork-Join-Example.http](../../Fork-Join-Example.http) or [Parallel-Approvals.http](../../Parallel-Approvals.http).
 
 ```json
-{ "key": "P", "actions": [ { "key": "SEND", "destinations": [ { "kind": "Stage", "stage_key": "Q" }, { "kind": "Stage", "stage_key": "R" } ] } ] },
-{ "key": "Q", "actions": [ { "key": "APPROVE", "destinations": [ { "kind": "Stage", "stage_key": "J" } ] },
-                          { "key": "REJECT",  "destinations": [ { "kind": "End" } ] } ] },
-{ "key": "R", "actions": [ ...same shape... ] },
-{ "key": "J", "join": "All", "actions": [ ... ] }
+{ "action_key": "P", "actions": [ { "action_key": "SEND", "kind": "Stage", "stage_keys": ["Q", "R"] } ] },
+{ "action_key": "Q", "actions": [ { "action_key": "APPROVE", "kind": "Stage", "stage_keys": ["J"] },
+                          { "action_key": "REJECT",  "kind": "End" } ] },
+{ "action_key": "R", "actions": [ ...same shape... ] },
+{ "action_key": "J", "join": "All", "actions": [ ... ] }
 ```
 
 ## Validation: `WorkflowConfigurationValidator.CheckForks`
 
 | Step | Rule |
 |---|---|
-| `CheckActions` | A fork's destinations are all `Stage` |
-| `CheckForkShapes` | A stage is a branch of only one fork. A branch's buttons each have one destination, go only to the join stage or `End` (never Correction), and all branches reach the **same** join stage. That join stage must set `join` |
+| `CheckActions` | A fork is a `Stage` route; `Correction` takes exactly one stage key |
+| `CheckForkShapes` (uses `ForkTopology`, shared with the builder) | A stage is a branch of only one fork. A branch's routes each have one stage key, go only to the join stage or `End` (never Correction), and all branches reach the **same** join stage. That join stage must set `join` |
 | `CheckJoinSettings` | `join` is only allowed on a stage that a fork leads to |
 | `CheckOnlyReachableThroughFork` | A branch is entered only by its own fork, and a join only from its branches |
 | (end) | The start stage cannot be a branch or a join |

@@ -6,7 +6,7 @@ All Elsa wiring is in `ilworkflow.Infrastructure/DependencyInjection.cs` (`AddEl
 
 | Feature | Call | Storage |
 |---|---|---|
-| Identity (users, roles, login tokens) | `UseIdentity`, `UseDefaultAuthentication` | PostgreSQL (or `Samples/identity.json` in Development) |
+| Identity (users, roles, login tokens) | `UseIdentity`, `UseDefaultAuthentication` | PostgreSQL |
 | Workflow definitions and versions | `UseWorkflowManagement` | PostgreSQL |
 | Running workflows, bookmarks | `UseWorkflowRuntime` | PostgreSQL |
 | REST API `/elsa/api/*` | `UseWorkflowsApi` | – |

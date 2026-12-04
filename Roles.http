@@ -1,0 +1,99 @@
+# Elsa roles (a role is a named list of permissions; users get roles), managed through our API (Elsa stores them).
+# One POST: no id = create (the server generates the id), with id = edit name and permissions. GET returns one role
+# (?id=) or all. Configurators only. Run Authentication.http first.
+# Safety rules, so nobody can become an overall supervisor through a role: permissions that grant it ("*",
+# "user-tasks:*", "user-tasks:supervise") are refused, roles that already grant it cannot be edited here, and nobody
+# can edit a role they hold themselves.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+
+### Login: configured-configurator
+# @name configuratorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{
+  "username": "configured-configurator",
+  "password": "{{samplePassword}}"
+}
+
+
+### 1. Create a role (no id = new role)
+# @name createRole
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Sample reviewer {{$guid}}",
+  "permissions": ["user-tasks:view", "user-tasks:claim", "user-tasks:complete"]
+}
+
+
+### 2. Read it back
+# @name readRole
+GET {{baseUrl}}/api/v1/roles?id={{createRole.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 3. Edit (with id): the full new permission list
+# @name editRole
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{createRole.response.body.$.data.id}}",
+  "name": "{{createRole.response.body.$.data.name}}",
+  "permissions": ["user-tasks:view", "user-tasks:claim", "user-tasks:complete", "workflows/instances:view"]
+}
+
+
+### 4. EXPECTED 400: every problem at once (name taken, a malformed permission, permissions that make an overall supervisor)
+# @expect 400
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Approver",
+  "permissions": ["not a permission", "user-tasks:supervise", "*"]
+}
+
+
+### 5. EXPECTED 400: a role that makes overall supervisors cannot be edited here
+# @expect 400
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "Supervisor",
+  "name": "Supervisor",
+  "permissions": ["user-tasks:view"]
+}
+
+
+### 5b. EXPECTED 400: you cannot change a role you hold yourself (here: Configurator)
+# @expect 400
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "Configurator",
+  "name": "Configurator",
+  "permissions": ["workflows/definitions:*", "workflows/instances:*", "identity/users:*"]
+}
+
+
+### 6. All roles
+# @name allRoles
+GET {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 7. EXPECTED 404: no such role
+# @expect 404
+GET {{baseUrl}}/api/v1/roles?id=no-such-role
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}

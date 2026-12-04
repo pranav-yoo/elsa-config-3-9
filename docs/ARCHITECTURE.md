@@ -19,6 +19,6 @@ Why Contracts and Core, but no separate Domain: the model is a configuration sha
 
 No generic repository wrappers, mediator pipeline or replacement task tables were added. EF/Elsa-dependent orchestration stays behind the application service port.
 
-Run `dotnet run --project ilworkflow.API --launch-profile http`. API owns settings, Samples and launch profiles. Root setup/token scripts now target that project. The user-secret ID remains ilworkflow-elsa-local.
+Run `dotnet run --project ilworkflow.API --launch-profile http`. API owns settings and launch profiles. Root setup/token scripts now target that project. The user-secret ID remains ilworkflow-elsa-local.
 
 Infrastructure uses namespace IlWorkflow.Infrastructure.* (assembly ilworkflow.Infrastructure). Elsa identifies the custom activities by their `[Activity]` type names (`Tickets.TicketReview`, ...), not by CLR namespace. Migration identifiers/schemas stay unchanged.

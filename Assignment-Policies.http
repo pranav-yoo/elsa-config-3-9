@@ -1,22 +1,37 @@
-# Who gets a stage's task. Run requests one at a time, top to bottom. Change definitionId to create another demo definition.
-# Members are local Elsa users created in Authentication.http (role Approver). Use their user IDs, not usernames.
+# One small workflow per assignment policy, so each result is easy to see.
+# Run requests one at a time, top to bottom. Definition IDs must be new: change the *DefinitionId values to run again.
+# assignment.groups: member groups (created in Authentication.http, one per sample person). Use GROUP ids.
 #
 # assignment.policy
-#   Bucket      POOL: all members see the task, one claims it, only the claimer completes it.
-#   Specific    exactly one member owns it.
-#   RoundRobin  automatic: the member assigned the fewest tasks overall (2+ members). Only that member sees it.
-#   LeastLoaded automatic: the member with the fewest open tasks (2+ members). Only that member sees it.
-# actions[].denied_members: user IDs who may not press that button (everywhere: /api/tasks and /elsa/api/user-tasks).
-#   A pool member denied every action can see the task but never complete it.
+#   Bucket        POOL: every member of the groups sees the task, one claims it, only the claimer completes it.
+#   Specific      with "rules", the first rule matching the ticket attributes assigns the task to that rule's "assign_to"
+#                 user (a member of the stage groups, role Approver); when none matches, the stage groups share it.
+#   RoundRobin    automatic: the members of all the groups together, in user-id order, take turns.
+#   BestAvailable automatic: the member with the fewest open tasks right now, across all workflows.
+#   With the automatic policies only the chosen person sees the task; if they release it, the groups can claim it.
+# actions[].rules: the first rule matching the ticket attributes decides where the ticket goes instead of the action's own route.
+# configuration.attributes: the ticket attributes the workflow accepts ({ "key", "type", "required", "choices" }); tickets may
+#   carry only these, and rule conditions may only test them. type: String, Number, Boolean, Date (yyyy-MM-dd), Choice.
+# Conditions: { "attribute", "operator", "value", "or_group" }. Without or_group (or 0) all must match; conditions sharing
+#   an or_group of 1 or more match when any one does. operator: Equals, NotEquals, GreaterThan, GreaterThanOrEqual, LessThan,
+#   LessThanOrEqual. Enum fields take names (numbers are refused); a wrong value returns 400 naming the field.
+#
+# "Who got it?" requests list the ticket's tasks as admin; read "assignee.id" in the result. If a list is empty,
+# repeat it after a moment: the first task is created just after the ticket starts.
 @baseUrl = http://localhost:5000
-@definitionId = assignment-policies-v1
 @samplePassword = Password123!
-@aliceId = PASTE_CONFIGURED_ALICE_USER_ID
-@amyId = PASTE_CONFIGURED_AMY_USER_ID
-@bellaId = PASTE_CONFIGURED_BELLA_USER_ID
-@bobId = PASTE_CONFIGURED_BOB_USER_ID
-@claraId = PASTE_CONFIGURED_CLARA_USER_ID
-@danId = PASTE_CONFIGURED_DAN_USER_ID
+@roundRobinDefinitionId = policy-round-robin-v1
+@bestAvailableDefinitionId = policy-best-available-v1
+@specificDefinitionId = policy-specific-v1
+@rulesDefinitionId = policy-rules-v1
+@routingDefinitionId = policy-routing-v1
+@aliceGroupId = PASTE_ALICE_GROUP_ID
+@amyGroupId = PASTE_AMY_GROUP_ID
+@bellaGroupId = PASTE_BELLA_GROUP_ID
+@bobGroupId = PASTE_BOB_GROUP_ID
+@claraGroupId = PASTE_CLARA_GROUP_ID
+@danGroupId = PASTE_DAN_GROUP_ID
+@danId = PASTE_DAN_USER_ID
 
 ### 1. Log in as admin
 # @name admin
@@ -25,60 +40,349 @@ Content-Type: application/json
 
 { "username": "admin", "password": "password" }
 
-### 1a. Log in dan (a view-only pool member in stage B)
-# @name danLogin
+### 1a. Log in bob (pool member in section D)
+# @name bobLogin
 POST {{baseUrl}}/elsa/api/identity/login
 Content-Type: application/json
 
-{ "username": "configured-dan", "password": "{{samplePassword}}" }
+{ "username": "configured-bob", "password": "{{samplePassword}}" }
 
-### 2. Create the workflow: A is assigned automatically (round robin), B is a pool
-# @name policyDraft
-POST {{baseUrl}}/api/workflow-configurations
+
+#####################################################################
+# A. RoundRobin: alice, amy, bella, then alice again, whatever their workload
+#####################################################################
+
+### A1. Create
+# @name rrDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "workflow_definition_id": "{{definitionId}}",
+  "workflow_definition_id": "{{roundRobinDefinitionId}}",
   "configuration": {
-    "name": "Assignment policies",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "A - Round robin",
-        "assignment": { "policy": "RoundRobin", "members": ["{{aliceId}}", "{{amyId}}", "{{bellaId}}"] },
+        "stage_key": "A", "stage_title": "Round robin review",
+        "assignment": { "policy": "RoundRobin", "groups": ["{{aliceGroupId}}", "{{amyGroupId}}", "{{bellaGroupId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send to the pool", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] }
-        ]
-      },
-      {
-        "key": "B", "title": "B - Pool (dan can only watch)",
-        "assignment": { "policy": "Bucket", "members": ["{{bobId}}", "{{claraId}}", "{{danId}}"] },
-        "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ], "denied_members": ["{{danId}}"] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true, "denied_members": ["{{danId}}"] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       }
     ]
   }
 }
 
-### 3. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{policyDraft.response.body.$.data.workflow_definition_id}}/versions/{{policyDraft.response.body.$.data.workflow_version}}/publish
+### A2. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{rrDraft.response.body.$.data.workflow_definition_id}}/versions/{{rrDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
-### 4. Start a ticket (run it several times: stage A rotates between alice, amy and bella)
-# @name run
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+### A3. Ticket 1 (goes to alice)
+# @name rrRun1
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "POLICY-{{$guid}}" }
+{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
 
-### 5. Who got A? Look at "assignee" in the result. The first task is created a moment after the ticket starts, so repeat this request if the list is empty.
-GET {{baseUrl}}/api/tasks?scope=all&workflow_instance_id={{run.response.body.$.workflowState.id}}
+### A4. Ticket 2 (goes to amy)
+# @name rrRun2
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
+
+### A5. Ticket 3 (goes to bella)
+# @name rrRun3
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
+
+### A6. Who got ticket 1? (alice)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun1.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
-### 6. After A is sent, dan sees B in his available list but any APPROVE or REJECT by dan returns 403
-GET {{baseUrl}}/api/tasks?scope=available&workflow_instance_id={{run.response.body.$.workflowState.id}}
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+### A7. Who got ticket 2? (amy)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun2.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### A8. Who got ticket 3? (bella)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rrRun3.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# B. BestAvailable: the member with the fewest OPEN tasks right now (all workflows; finished work does not count).
+#    After section A, alice, amy and bella each have one more open task; the result depends on their other open work.
+#####################################################################
+
+### B1. Create
+# @name baDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{bestAvailableDefinitionId}}",
+  "configuration": {
+    "start_stage": "A",
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Best available review",
+        "assignment": { "policy": "BestAvailable", "groups": ["{{aliceGroupId}}", "{{amyGroupId}}", "{{bellaGroupId}}"] },
+        "actions": [
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### B2. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{baDraft.response.body.$.data.workflow_definition_id}}/versions/{{baDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### B3. Ticket
+# @name baRun
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{bestAvailableDefinitionId}}", "correlation_id": "BA-{{$guid}}" }
+
+### B4. Who got it? (the member with the fewest open tasks; ties go to the first in the list)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{baRun.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# C. Specific without rules: the stage groups share the task, like Bucket (clara's group here).
+#####################################################################
+
+### C1. Create
+# @name specificDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{specificDefinitionId}}",
+  "configuration": {
+    "start_stage": "A",
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Clara's review",
+        "assignment": { "policy": "Specific", "groups": ["{{claraGroupId}}"] },
+        "actions": [
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### C2. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{specificDraft.response.body.$.data.workflow_definition_id}}/versions/{{specificDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### C3. Ticket
+# @name specificRun
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{specificDefinitionId}}", "correlation_id": "SP-{{$guid}}" }
+
+### C4. Who got it? (clara)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{specificRun.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# D. Specific with rules: claims above 5000 are assigned straight to dan (assign_to is a USER who is a member of the
+#    stage groups); any other claim goes to the bob + dan pool. If dan releases it, bob and dan can claim it.
+#####################################################################
+
+### D1. Create
+# @name rulesDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{rulesDefinitionId}}",
+  "configuration": {
+    "start_stage": "A",
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Claim review", "stage_description": "Check the claim amount and receipts.",
+        "assignment": {
+          "policy": "Specific",
+          "groups": ["{{bobGroupId}}", "{{danGroupId}}"],
+          "rules": [
+            { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000 } ], "assign_to": "{{danId}}" }
+          ]
+        },
+        "actions": [
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### D2. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{rulesDraft.response.body.$.data.workflow_definition_id}}/versions/{{rulesDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### D3. A 9000 claim (the rule matches)
+# @name rulesHigh
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 9000} }
+
+### D4. Who got it? (dan, assigned directly; summary = stage_description)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### D5. A 1200 claim (no rule matches)
+# @name rulesLow
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 1200} }
+
+### D6. Bob sees it in his available list: no owner, bob and dan share it as a pool
+# @name bobAvailable
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{rulesLow.response.body.$.data.id}}
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+### D7. Bob claims it (now only bob can complete it)
+# @name bobClaim
+POST {{baseUrl}}/api/v1/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{bobAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### D8. Bob approves (202 Accepted)
+POST {{baseUrl}}/api/v1/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "action_key": "APPROVE", "data": {}, "expected_revision": {{bobClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+
+
+#####################################################################
+# E. Action rules: APPROVE normally ends the ticket, but a claim of 10000 or more goes to clara's CFO review first.
+#####################################################################
+
+### E1. Create
+# @name routingDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{routingDefinitionId}}",
+  "configuration": {
+    "start_stage": "A",
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Manager review",
+        "assignment": { "policy": "Specific", "groups": ["{{bobGroupId}}"] },
+        "actions": [
+          {
+            "action_key": "APPROVE", "action_label": "Approve", "kind": "End",
+            "rules": [
+              { "conditions": [ { "attribute": "claimAmount", "operator": "GreaterThanOrEqual", "value": 10000 } ], "kind": "Stage", "stage_keys": ["CFO"] }
+            ]
+          },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      },
+      {
+        "stage_key": "CFO", "stage_title": "CFO review",
+        "assignment": { "policy": "Specific", "groups": ["{{claraGroupId}}"] },
+        "actions": [
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
+        ]
+      }
+    ]
+  }
+}
+
+### E2. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{routingDraft.response.body.$.data.workflow_definition_id}}/versions/{{routingDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+### E3. A 12000 claim
+# @name routingRun
+POST {{baseUrl}}/api/v1/tickets
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{routingDefinitionId}}", "correlation_id": "ROUTE-{{$guid}}", "attributes": {"claimAmount": 12000} }
+
+### E4. Bob's task
+# @name managerTasks
+GET {{baseUrl}}/api/v1/tasks?scope=available&workflow_instance_id={{routingRun.response.body.$.data.id}}
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name managerClaim
+POST {{baseUrl}}/api/v1/tasks/{{managerTasks.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{managerTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### E5. Bob approves: the rule matches, so the ticket goes to CFO instead of ending
+POST {{baseUrl}}/api/v1/tasks/{{managerTasks.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "action_key": "APPROVE", "data": {}, "expected_revision": {{managerClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+
+### E6. Who has it now? (clara, stage CFO)
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{routingRun.response.body.$.data.id}}
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+
+
+#####################################################################
+# F. EXPECTED 400: a wrong enum name is refused, naming the field.
+#####################################################################
+
+### F1. "policy": "Pool" -> 400 with the error under "$.configuration.stages[0].assignment.policy"
+# @expect 400
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "configuration": {
+    "start_stage": "A",
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Bad policy",
+        "assignment": { "policy": "Pool", "groups": ["{{bobGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "kind": "End" } ]
+      }
+    ]
+  }
+}

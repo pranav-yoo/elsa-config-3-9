@@ -21,21 +21,21 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         LiveSettings.Require();
         using var api = new LiveApi(TimeSpan.FromSeconds(60));
         await api.LoginAsync("admin", "admin", "password");
-        var aliceId = await EnsureApproverAsync(api);
+        var groupId = await EnsureApproverGroupAsync(api);
 
         JsonNode Setup(string name) => Node(new
         {
-            name, startStage = "A",
+            startStage = "A",
             stages = new[]
             {
                 new
                 {
-                    key = "A", title = "A Review",
-                    assignment = new { policy = "Bucket", members = new[] { aliceId } },
+                    stageKey = "A", stageTitle = name,
+                    assignment = new { policy = "Bucket", groups = new[] { groupId } },
                     actions = new[]
                     {
-                        new { key = "APPROVE", label = "Approve", destinations = new[] { new { kind = "End" } } },
-                        new { key = "REJECT", label = "Reject", destinations = new[] { new { kind = "End" } } },
+                        new { actionKey = "APPROVE", actionLabel = "Approve", kind = "End" },
+                        new { actionKey = "REJECT", actionLabel = "Reject", kind = "End" },
                     },
                 },
             },
@@ -45,16 +45,16 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
             var body = new JsonObject { ["configuration"] = Setup(name) };
             if (definitionId is not null) body["workflowDefinitionId"] = definitionId.ToString();
             if (versionId is not null) body["workflowVersion"] = versionId.Value;
-            return api.PostAsync("/api/workflow-configurations", body, actor, expected);
+            return api.PostAsync("/api/v1/workflow-configurations", body, actor, expected);
         }
         Task<JsonNode> Get(object definitionId, int? version = null, string? actor = "admin", params int[] expected)
         {
             var body = new JsonObject { ["workflowDefinitionId"] = definitionId.ToString() };
             if (version is not null) body["workflowVersion"] = version.Value;
-            return api.PostAsync("/api/workflow-configurations/get", body, actor, expected);
+            return api.PostAsync("/api/v1/workflow-configurations/get", body, actor, expected);
         }
         static string Path(JsonNode config, string suffix = "")
-            => $"/api/workflow-configurations/{config["workflowDefinitionId"]}/versions/{config["workflowVersion"]}{suffix}";
+            => $"/api/v1/workflow-configurations/{config["workflowDefinitionId"]}/versions/{config["workflowVersion"]}{suffix}";
 
         // 1. No IDs: generated definition, first version, revision starts at 1. Retired fields are not exposed.
         var generated = await Save(null, null, "Generated");
@@ -76,7 +76,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         var v1b = await Save(definitionId, (int)v1["workflowVersion"]!, "Renamed");
         Assert.Equal(1, (int)v1b["workflowVersion"]!);
         Assert.Equal(2L, (long)v1b["revision"]!);
-        Assert.Equal("Renamed", (string)v1b["configuration"]!["name"]!);
+        Assert.Equal("Renamed", (string)v1b["configuration"]!["stages"]![0]!["stageTitle"]!);
         var v1c = await Save(definitionId, (int)v1["workflowVersion"]!, "Renamed again");
         Assert.Equal(3L, (long)v1c["revision"]!);
         Assert.Equal(1, (int)v1c["workflowVersion"]!);
@@ -84,7 +84,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // GET without a version returns the latest version.
         Assert.Equal(v1c.ToJsonString(), (await Get(definitionId)).ToJsonString());
         await Get("no-such-definition", null, "admin", 404);
-        await api.PostAsync("/api/workflow-configurations/get", new JsonObject { ["workflowVersion"] = 1 }, "admin", 400); // definition required
+        await api.PostAsync("/api/v1/workflow-configurations/get", new JsonObject { ["workflowVersion"] = 1 }, "admin", 400); // definition required
 
         // 4. Definition ID only for an existing definition: refused.
         await Save(definitionId, null, "Second draft", "admin", 409);
@@ -97,9 +97,9 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         {
             var body = new JsonObject { ["workflowDefinitionId"] = definitionId, ["workflowVersion"] = 1, ["configuration"] = Setup("x") };
             body[retired] = retired == "definitionId" ? "other" : 0;
-            await api.PostAsync("/api/workflow-configurations", body, "admin", 400);
+            await api.PostAsync("/api/v1/workflow-configurations", body, "admin", 400);
         }
-        await api.PostAsync("/api/workflow-configurations", new JsonObject { ["workflowDefinitionId"] = definitionId }, "admin", 400); // configuration required
+        await api.PostAsync("/api/v1/workflow-configurations", new JsonObject { ["workflowDefinitionId"] = definitionId }, "admin", 400); // configuration required
 
         // 6. Validate, then publish. Publish is idempotent; revision appends once per transition.
         Assert.True((bool)(await api.PostAsync(Path(v1c, "/validate"), null))["valid"]!);
@@ -120,13 +120,23 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await Save(null, null, "x", "approver", 403);
         await Get(definitionId, 1, "approver", 403);
         await Get(definitionId, 999, "admin", 404);
-        await api.SendAsync("POST", $"/api/workflow-configurations/{definitionId}/versions/999/publish", null, "admin", 404);
-        await api.SendAsync("POST", "/api/workflow-configurations", new JsonObject { ["configuration"] = Setup("x") }, null, 401);
+        await api.SendAsync("POST", $"/api/v1/workflow-configurations/{definitionId}/versions/999/publish", null, "admin", 404);
+        await api.SendAsync("POST", "/api/v1/workflow-configurations", new JsonObject { ["configuration"] = Setup("x") }, null, 401);
 
         output.WriteLine("PASS configuration versions: generated and named definitions, update by version, new version by omission, revision appends, publish rules");
     }
 
     /// <summary>A local Approver without configuration rights: eligible as a member and used for the 403 checks.</summary>
+    /// <summary>A group with one approver in it (configurations name groups, never users).</summary>
+    private static async Task<string> EnsureApproverGroupAsync(LiveApi api)
+    {
+        var userId = await EnsureApproverAsync(api);
+        const string name = "config-version-approvers";
+        var group = (await api.GetAsync("/api/v1/groups")).AsArray().FirstOrDefault(g => (string)g!["name"]! == name)
+            ?? await api.PostAsync("/api/v1/groups", new { name, addUsers = new[] { userId } });
+        return group["id"]!.ToString();
+    }
+
     private static async Task<string> EnsureApproverAsync(LiveApi api)
     {
         var roles = (await api.GetAsync("/elsa/api/identity/roles"))["roles"]!.AsArray();

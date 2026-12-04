@@ -14,24 +14,28 @@ public static class ApiResultHelper
 
     public static ObjectResult Ok<T>(T data, params string[] messages) => Create(StatusCodes.Status200OK, data, messages);
     public static ObjectResult Accepted<T>(T data, params string[] messages) => Create(StatusCodes.Status202Accepted, data, messages);
-    public static ObjectResult Conflict<T>(T data, params string[] messages) => Create(StatusCodes.Status409Conflict, data, messages);
 
     /// <summary>
     /// Writes an error from middleware. Under /api/* it is a Result whose data holds a machine-readable code (and field errors);
     /// Elsa's /elsa/api/* endpoints keep Elsa's own { code, message } shape.
     /// </summary>
-    public static Task WriteErrorAsync(HttpContext http, int status, string code, string message, object? errors = null)
+    public static Task WriteErrorAsync(HttpContext http, int status, string code, string message, object? errors = null) =>
+        WriteErrorAsync(http, status, code, [message], errors);
+
+    /// <summary>An error with several messages, each shown as its own entry in <c>messages</c> (validation failures).</summary>
+    public static Task WriteErrorAsync(HttpContext http, int status, string code, string[] messages, object? errors = null)
     {
+        var message = string.Join(" ", messages);
         http.Response.StatusCode = status;
         if (!http.Request.Path.StartsWithSegments("/api"))
             return errors is null ? http.Response.WriteAsJsonAsync(new { code, message }) : http.Response.WriteAsJsonAsync(new { code, errors });
 
         var data = errors is null ? new { code } : (object)new { code, errors };
         // Execute it like a controller result, so it uses the same JSON settings (snake_case) as the controllers.
-        return Create(status, data, message).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
+        return Create(status, data, messages).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
     }
 
-    private static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)
+    public static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)
     {
         var list = messages.Where(message => !string.IsNullOrWhiteSpace(message)).ToList();
         if (list.Count == 0 && statusCode is >= 200 and <= 299) list.Add(DefaultSuccessMessage);

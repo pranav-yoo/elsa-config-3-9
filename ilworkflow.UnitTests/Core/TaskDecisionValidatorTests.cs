@@ -8,7 +8,7 @@ public class TaskDecisionValidatorTests
     private static readonly StageDefinition Review = TwoStages().Stages[0]; // APPROVE, REJECT (reason required)
 
     private static string[] Errors(StageDefinition? stage, string action, string json) =>
-        new TaskDecisionValidator(stage).Validate(new DecisionData(action, JsonDocument.Parse(json).RootElement.Clone()))
+        new TaskDecisionValidator(stage, TestAttributes).Validate(new DecisionData(action, JsonDocument.Parse(json).RootElement.Clone()))
             .Errors.Select(error => error.ErrorMessage).ToArray();
 
     [Fact] public void Approve_with_a_comment_is_valid() => Assert.Empty(Errors(Review, "APPROVE", """{"comment":"ok"}"""));
@@ -22,5 +22,9 @@ public class TaskDecisionValidatorTests
 
     [Fact] public void A_correction_needs_attributes() => Assert.NotEmpty(Errors(null, "RESUBMIT", "{}"));
     [Fact] public void A_correction_with_attributes_is_valid() => Assert.Empty(Errors(null, "RESUBMIT", """{"attributes":{"amount":4000}}"""));
+    [Fact] public void A_correction_checks_the_declared_attributes() =>
+        Assert.Contains(Errors(null, "RESUBMIT", """{"attributes":{"amount":"4000"}}"""), e => e.Contains("'amount' must be a number"));
+    [Fact] public void A_correction_cannot_drop_a_required_attribute() =>
+        Assert.Contains(Errors(null, "RESUBMIT", """{"attributes":{}}"""), e => e.Contains("'amount' is required"));
     [Fact] public void A_correction_accepts_nothing_else() => Assert.NotEmpty(Errors(null, "RESUBMIT", """{"attributes":{},"reason":"x"}"""));
 }

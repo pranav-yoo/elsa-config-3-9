@@ -4,12 +4,12 @@
 
 | Token | Where it comes from | Handled by |
 |---|---|---|
-| Elsa login token | `POST /elsa/api/identity/login` (Development only; the guard returns 404 elsewhere) | Elsa's default JWT handler |
-| User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid` or `name` | `UserTokenAuthentication` |
+| Elsa login token | `POST /elsa/api/identity/login` (only when `ElsaApi:Enabled`, which Development turns on) | Elsa's default JWT handler |
+| User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
 
 `UserTokenAuthentication` has three parts:
 - `AddUserTokenAuthentication`: registers the `UserToken` scheme (only when a signing key is configured).
-- `IsUserToken`: routes a token with `uid` (or `name` from another issuer) to this scheme; everything else stays with Elsa.
+- `IsUserToken`: routes a token with `uid` (or `name`/`email` from another issuer) to this scheme; everything else stays with Elsa.
 - `UseElsaUserClaimsAsync`: finds the Elsa user and **replaces** the token's claims with that user's ID, roles and permissions.
   Roles or "admin" claims inside the token are ignored.
 
@@ -22,22 +22,18 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 |---|---|---|
 | `Configurator` | `workflows/definitions:*` | Save, validate and publish configurations (`IsConfigurator`: definitions `write`) |
 | `Requester` | `workflows/definitions:execute`, `user-tasks:view/complete` | Submit tickets, resubmit corrections |
-| `Approver` | `user-tasks:view/claim/complete` | Be a stage member and handle tasks |
-| `workflow_supervisor` | `user-tasks:view/assign` | See and reassign tasks of workflows that list them |
+| `Approver` | `user-tasks:view/claim/complete` | Review the tasks of their groups (round robin and best available pick only approvers) |
 | `Supervisor` / `admin` | `user-tasks:supervise` / `*` | Everything (`IsSupervisor`) |
 
-## The guard: `WorkflowRequestGuard` (in front of `/elsa/api/*`)
+## Elsa's REST API is off by default
 
-| Route | Rule |
-|---|---|
-| `identity/*` | Development only (otherwise 404) |
-| `workflow-definitions/{id}/execute` | Stage 3 checks, then the body is rewritten |
-| `workflow-instances/*` | Supervisors: anything. Others: read one instance or its journal, if `WorkflowAccessService` allows (stage 7) |
-| `user-tasks/*` | Signed in; keyword `search` returns 400 (stage 9). Elsa applies the task rules |
-| anything else | Supervisors only, except `GET workflow-definitions/*` |
+`Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
+login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
+`/api/v1/workflow-configurations`, `/api/v1/tickets`, `/api/v1/tasks` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
+groups, not roles: `supervisor_groups` and `observer_groups` in the configuration (`TaskAccessPolicy`, `WorkflowAccessService`).
 
-Also: any `tenant` claim returns 403 (this version supports the default organization only), and in Swagger preview every
-write returns 503. Route names are compared lower-case, because ASP.NET routing ignores case: `/USER-TASKS` cannot skip a rule.
+`WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
+default organization only), and in Swagger preview every write except login returns 503.
 
 ## Errors: `ExceptionHandlingMiddleware`
 

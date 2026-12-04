@@ -1,16 +1,16 @@
 # A -> (B, C, D in parallel, wait ALL) -> E -> (F, G in parallel, wait ANY) -> S
 # Run requests one at a time, top to bottom. Change definitionId before creating another demo definition.
-# Approvers are local Elsa users created in Authentication.http. Stage members use their Elsa user IDs
-# (copy each id from the create-user response; a username is not the user ID).
+# Each stage names member groups (Authentication.http creates one per sample person; copy the ids from GET /api/v1/groups).
+# A group's members see the stage's task as available and one of them claims it before completing it.
 @baseUrl = http://localhost:5000
 @definitionId = fork-join-v1
 @samplePassword = Password123!
-@aliceId = PASTE_CONFIGURED_ALICE_USER_ID
-@amyId = PASTE_CONFIGURED_AMY_USER_ID
-@bellaId = PASTE_CONFIGURED_BELLA_USER_ID
-@bobId = PASTE_CONFIGURED_BOB_USER_ID
-@claraId = PASTE_CONFIGURED_CLARA_USER_ID
-@danId = PASTE_CONFIGURED_DAN_USER_ID
+@aliceGroupId = PASTE_ALICE_GROUP_ID
+@amyGroupId = PASTE_AMY_GROUP_ID
+@bellaGroupId = PASTE_BELLA_GROUP_ID
+@bobGroupId = PASTE_BOB_GROUP_ID
+@claraGroupId = PASTE_CLARA_GROUP_ID
+@danGroupId = PASTE_DAN_GROUP_ID
 
 ### 1. Log in as admin
 # @name admin
@@ -62,87 +62,79 @@ Content-Type: application/json
 { "username": "configured-dan", "password": "{{samplePassword}}" }
 
 ### 2. Create the workflow
-# A's SEND lists three destinations, so B, C and D open together.
+# A's SEND lists three stage_keys, so B, C and D open together.
 # E has "join": "All": it opens only after B, C and D all approved. A REJECT (End) on B, C or D ends the ticket at once.
-# E's SEND lists two destinations, so F and G open together.
+# E's SEND lists two stage_keys, so F and G open together.
 # S has "join": "Any": it opens after the first of F or G approves, and the other task is cancelled.
 # @name forkJoinDraft
-POST {{baseUrl}}/api/workflow-configurations
+POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
-    "name": "A - BCD all - E - FG any - S",
     "start_stage": "A",
     "stages": [
       {
-        "key": "A", "title": "A - Intake",
-        "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
+        "stage_key": "A", "stage_title": "A - Intake",
+        "assignment": { "policy": "Specific", "groups": ["{{aliceGroupId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send for review",
-            "destinations": [
-              { "kind": "Stage", "stage_key": "B" },
-              { "kind": "Stage", "stage_key": "C" },
-              { "kind": "Stage", "stage_key": "D" }
-            ] }
+          { "action_key": "SEND", "action_label": "Send for review",
+            "kind": "Stage", "stage_keys": ["B", "C", "D"] }
         ]
       },
       {
-        "key": "B", "title": "B - Legal",
-        "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
+        "stage_key": "B", "stage_title": "B - Legal",
+        "assignment": { "policy": "Specific", "groups": ["{{bobGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "C", "title": "C - Finance",
-        "assignment": { "policy": "Specific", "members": ["{{claraId}}"] },
+        "stage_key": "C", "stage_title": "C - Finance",
+        "assignment": { "policy": "Specific", "groups": ["{{claraGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "D", "title": "D - Risk",
-        "assignment": { "policy": "Specific", "members": ["{{danId}}"] },
+        "stage_key": "D", "stage_title": "D - Risk",
+        "assignment": { "policy": "Specific", "groups": ["{{danGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "E" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["E"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "End", "require_reason": true }
         ]
       },
       {
-        "key": "E", "title": "E - Combined review", "join": "All",
-        "assignment": { "policy": "Specific", "members": ["{{amyId}}"] },
+        "stage_key": "E", "stage_title": "E - Combined review", "join": "All",
+        "assignment": { "policy": "Specific", "groups": ["{{amyGroupId}}"] },
         "actions": [
-          { "key": "SEND", "label": "Send to F and G",
-            "destinations": [
-              { "kind": "Stage", "stage_key": "F" },
-              { "kind": "Stage", "stage_key": "G" }
-            ] }
+          { "action_key": "SEND", "action_label": "Send to F and G",
+            "kind": "Stage", "stage_keys": ["F", "G"] }
         ]
       },
       {
-        "key": "F", "title": "F - Reviewer 1",
-        "assignment": { "policy": "Specific", "members": ["{{bellaId}}"] },
+        "stage_key": "F", "stage_title": "F - Reviewer 1",
+        "assignment": { "policy": "Specific", "groups": ["{{bellaGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "S" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["S"] }
         ]
       },
       {
-        "key": "G", "title": "G - Reviewer 2",
-        "assignment": { "policy": "Specific", "members": ["{{bobId}}"] },
+        "stage_key": "G", "stage_title": "G - Reviewer 2",
+        "assignment": { "policy": "Specific", "groups": ["{{bobGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "S" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["S"] }
         ]
       },
       {
-        "key": "S", "title": "S - Final sign-off", "join": "Any",
-        "assignment": { "policy": "Specific", "members": ["{{aliceId}}"] },
+        "stage_key": "S", "stage_title": "S - Final sign-off", "join": "Any",
+        "assignment": { "policy": "Specific", "groups": ["{{aliceGroupId}}"] },
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "End" } ] }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" }
         ]
       }
     ]
@@ -150,127 +142,199 @@ Content-Type: application/json
 }
 
 ### 3. Publish
-POST {{baseUrl}}/api/workflow-configurations/{{forkJoinDraft.response.body.$.data.workflow_definition_id}}/versions/{{forkJoinDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/{{forkJoinDraft.response.body.$.data.workflow_definition_id}}/versions/{{forkJoinDraft.response.body.$.data.workflow_version}}/publish
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### 4. Start a ticket (any signed-in user with execute permission; admin works)
 # @name run
-POST {{baseUrl}}/elsa/api/workflow-definitions/{{definitionId}}/execute
+POST {{baseUrl}}/api/v1/tickets
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "correlationId": "FORKJOIN-{{$guid}}" }
+{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "FORKJOIN-{{$guid}}" }
 
 ### 5. Alice finds A
 # @name aTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
-### 6. Alice sends A (opens B, C and D together)
-POST {{baseUrl}}/elsa/api/user-tasks/{{aTask.response.body.$.items[0].id}}/complete
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name aClaim
+POST {{baseUrl}}/api/v1/tasks/{{aTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{aTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "SEND", "data": {} }
+{"expected_revision": {{aTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 6. Alice sends A (opens B, C and D together)
+POST {{baseUrl}}/api/v1/tasks/{{aTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{aClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
 
 ### 7. Bob finds B
 # @name bTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
-### 8. Bob approves B (E stays closed: it waits for C and D too)
-POST {{baseUrl}}/elsa/api/user-tasks/{{bTask.response.body.$.items[0].id}}/complete
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name bClaim
+POST {{baseUrl}}/api/v1/tasks/{{bTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{bTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{"expected_revision": {{bTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 8. Bob approves B (E stays closed: it waits for C and D too)
+POST {{baseUrl}}/api/v1/tasks/{{bTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{bClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 9. Clara finds C
 # @name cTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 
-### 10. Clara approves C
-POST {{baseUrl}}/elsa/api/user-tasks/{{cTask.response.body.$.items[0].id}}/complete
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name cClaim
+POST {{baseUrl}}/api/v1/tasks/{{cTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{cTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{"expected_revision": {{cTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 10. Clara approves C
+POST {{baseUrl}}/api/v1/tasks/{{cTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{cClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 11. Dan finds D
 # @name dTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name dClaim
+POST {{baseUrl}}/api/v1/tasks/{{dTask.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{dTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 11R. OPTIONAL fail fast: Dan rejects D instead of approving
 # The ticket ends immediately (REJECT goes to End) and nobody gets E. Start a new ticket (request 4) to continue.
-# POST {{baseUrl}}/elsa/api/user-tasks/{{dTask.response.body.$.items[0].id}}/complete
+# POST {{baseUrl}}/api/v1/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
 # Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expectedRevision": {{dTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "REJECT", "data": { "reason": "Too risky" } }
+# { "expected_revision": {{dClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Too risky" } }
 
 ### 12. Dan approves D (the last of B, C and D: E opens now)
-POST {{baseUrl}}/elsa/api/user-tasks/{{dTask.response.body.$.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{dTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{ "expected_revision": {{dClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 13. Amy finds E
 # @name eTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 
-### 14. Amy sends E (opens F and G together)
-POST {{baseUrl}}/elsa/api/user-tasks/{{eTask.response.body.$.items[0].id}}/complete
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name eClaim
+POST {{baseUrl}}/api/v1/tasks/{{eTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{eTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "SEND", "data": {} }
+{"expected_revision": {{eTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 14. Amy sends E (opens F and G together)
+POST {{baseUrl}}/api/v1/tasks/{{eTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{eClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
 
 ### 15. Bella finds F
 # @name fTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 
-### 16. Bob finds G
-# @name gTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 
-### 17A. Bella approves F first (S opens now and G is cancelled)
-# To let G win instead, run 17B on a fresh ticket and skip this request.
-POST {{baseUrl}}/elsa/api/user-tasks/{{fTask.response.body.$.items[0].id}}/complete
+### Claim it (the stage's group shares the task; one member claims it)
+# @name fClaim
+POST {{baseUrl}}/api/v1/tasks/{{fTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{fTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{"expected_revision": {{fTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 16. Bob finds G
+# @name gTask
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name gClaim
+POST {{baseUrl}}/api/v1/tasks/{{gTask.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"expected_revision": {{gTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 17A. Bella approves F first (S opens now and G is cancelled)
+# To let G win instead, run 17B on a fresh ticket and skip this request.
+POST {{baseUrl}}/api/v1/tasks/{{fTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{fClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 17B. OPTIONAL: Bob approves G first instead of F
-# POST {{baseUrl}}/elsa/api/user-tasks/{{gTask.response.body.$.items[0].id}}/complete
+# POST {{baseUrl}}/api/v1/tasks/{{gTask.response.body.$.data.items[0].id}}/complete
 # Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expectedRevision": {{gTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+# { "expected_revision": {{gClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 18. Inspect all task statuses (G shows as closed, not Assigned)
-GET {{baseUrl}}/elsa/api/user-tasks?scope=all&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=all&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### 19. Alice finds S
 # @name sTask
-GET {{baseUrl}}/elsa/api/user-tasks?scope=assigned&status=Assigned&workflowInstanceId={{run.response.body.$.workflowState.id}}
+GET {{baseUrl}}/api/v1/tasks?scope=available&status=Available&workflow_instance_id={{run.response.body.$.data.id}}
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 
-### 20. Alice approves S (ends the ticket)
-POST {{baseUrl}}/elsa/api/user-tasks/{{sTask.response.body.$.items[0].id}}/complete
+
+### Claim it (the stage's group shares the task; one member claims it)
+# @name sClaim
+POST {{baseUrl}}/api/v1/tasks/{{sTask.response.body.$.data.items[0].id}}/claim
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expectedRevision": {{sTask.response.body.$.items[0].revision}}, "operationId": "{{$guid}}", "actionKey": "APPROVE", "data": {} }
+{"expected_revision": {{sTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+
+### 20. Alice approves S (ends the ticket)
+POST {{baseUrl}}/api/v1/tasks/{{sTask.response.body.$.data.items[0].id}}/complete
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{sClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 21. Read the result
-# status Finished; workflowState.output.lastDecision is the last action pressed (APPROVE).
-GET {{baseUrl}}/elsa/api/workflow-instances/{{run.response.body.$.workflowState.id}}
+# data.status Finished; data.last_decision is the last action pressed (APPROVE).
+GET {{baseUrl}}/api/v1/tickets/{{run.response.body.$.data.id}}
 Authorization: Bearer {{admin.response.body.$.accessToken}}

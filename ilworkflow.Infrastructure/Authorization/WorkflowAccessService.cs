@@ -2,6 +2,7 @@ using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Management;
+using IlWorkflow.Infrastructure.Groups;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,8 @@ namespace IlWorkflow.Infrastructure.Authorization;
 
 /// <summary>
 /// Decides whether a user may read one workflow instance (a ticket). Elsa's own instance permission is all-or-nothing;
-/// this allows: supervisors, the requester, the workflow's listed supervisors, and anyone who has (or had) one of its tasks.
+/// this allows: overall supervisors, the requester, members of the workflow's supervisor or observer groups, and anyone who
+/// has (or had) one of its tasks.
 /// </summary>
 public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUserTaskRepository tasks,
     IUserTaskIdentityResolver identities, IUserTaskAccessPolicy access, ApplicationDbContext db)
@@ -27,10 +29,10 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         // 2. Global supervisors and the requester may always read it.
         if (PermissionChecks.IsSupervisor(user)) return true;
         var subject = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        if (instance.WorkflowState.Output.TryGetValue(TicketState.Requester, out var requester) && requester?.ToString() == subject) return true;
+        if (subject is not null && TicketState.GetRequester(instance.WorkflowState.Output) == subject) return true;
 
-        // 3. Supervisors listed in the configuration version this instance runs.
-        if (subject is not null && await IsListedSupervisorAsync(instance.DefinitionVersionId, subject, ct)) return true;
+        // 3. Members of the workflow's supervisor or observer groups (of the configuration version this instance runs).
+        if (await IsWorkflowSupervisorOrObserverAsync(instance.DefinitionVersionId, GroupClaims.Of(user), ct)) return true;
 
         // 4. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
         //    scope (never load all tasks and filter afterwards). History lets previous participants follow the ticket.
@@ -46,10 +48,13 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         return false;
     }
 
-    private async Task<bool> IsListedSupervisorAsync(string definitionVersionId, string subject, CancellationToken ct)
+    private async Task<bool> IsWorkflowSupervisorOrObserverAsync(string definitionVersionId, HashSet<string> userGroups, CancellationToken ct)
     {
+        if (userGroups.Count == 0) return false;
         var configuration = await db.WorkflowConfigurations.Where(x => x.DefinitionVersionId == definitionVersionId)
             .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
-        return configuration is not null && ConfigurationJson.Read<WorkflowSetup>(configuration).Supervisors?.Contains(subject) == true;
+        if (configuration is null) return false;
+        var setup = ConfigurationJson.Read<WorkflowSetup>(configuration);
+        return (setup.SupervisorGroups ?? []).Concat(setup.ObserverGroups ?? []).Any(userGroups.Contains);
     }
 }

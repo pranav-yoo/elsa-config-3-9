@@ -13,7 +13,7 @@ user tasks (inbox items with buttons such as Approve / Reject).
 | ilworkflow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
 | ilworkflow.API | `Program.cs`, controllers, middleware, settings. |
 | ilworkflow.UnitTests | Fast tests (no server, no database): `dotnet test ilworkflow.UnitTests`. |
-| ilworkflow.Tests | Live API tests (need a running API and PostgreSQL; currently outdated, see Verify). |
+| ilworkflow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
 
 ### Where things live
 
@@ -25,7 +25,7 @@ ilworkflow.Contracts/
 ilworkflow.Core/
   WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
   Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
-  Tickets/                  Validators/ (ExecuteRequestValidator)
+  Tickets/                  Validators/ (StartTicketRequestValidator)
   Common/                   ApiException, ConfigurationJson
   DependencyInjection.cs    AddCore()
 ilworkflow.Infrastructure/
@@ -61,17 +61,42 @@ Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --l
 ## How a ticket flows
 
 ```
-1. Configurator  POST /api/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
-2. Configurator  POST /api/workflow-configurations/{id}/versions/{v}/publish
-3. Requester     POST /elsa/api/workflow-definitions/{id}/execute    { "input": { "attributes": { ... } } }
-4. Approver      GET  /api/tasks?scope=assigned                       the task shows the stage's buttons
-5. Approver      POST /api/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Anyone        GET  /elsa/api/workflow-instances/{instanceId}       status Finished; workflowState.output.lastDecision = the last action pressed
+1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
+2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
+3. Requester     POST /api/v1/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
+4. Approver      GET  /api/v1/tasks?scope=assigned                       the task shows the stage's buttons
+5. Approver      POST /api/v1/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
+6. Participant   GET  /api/v1/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
 ```
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks, but the workflow does not interpret it. Elsa's status `Finished` means the ticket ended; `lastDecision`
+shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
+
+Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
+`appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
+from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
+Pickers read `GET /api/v1/users?role=Approver` and `GET /api/v1/groups` (configurators; supervisors may also list users).
+
+## Groups and users
+
+Configurations name **member groups**, never single users. A group is a named set of Elsa users with a server-generated id.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
+| `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
+| `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
+| `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+| `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
+| `GET /api/v1/roles?id=` | One role, or every role without `id`. |
+
+Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
+unknown users, users removed who are not in the group, a name already taken, an unknown id. Safety rules for users, so a configurator
+can never become an overall supervisor: nobody can change their own roles, roles that make someone an overall supervisor
+cannot be given, and an existing overall supervisor cannot be edited or deleted through this API.
+Roles follow the same rule: permissions that grant overall supervision (`*`, `user-tasks:*`, `user-tasks:supervise`)
+cannot be given, and roles that already grant it cannot be edited here. See `Groups.http`, `Users.http` and `Roles.http`.
 
 ## Requests to try, in order
 
@@ -81,12 +106,13 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 2. [Workflow-Configuration.http](Workflow-Configuration.http): create, update, validate and publish a configuration.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
-5. [Assignment-Policies.http](Assignment-Policies.http): pool, round robin and denied actions.
+5. [Assignment-Policies.http](Assignment-Policies.http): every assignment policy, assignment rules and action rules.
+6. [Attribute-Rules.http](Attribute-Rules.http): declared attributes of every type, rules on them, and the 400s for bad tickets and bad rules.
 6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
 
-`POST /api/workflow-configurations` is the only write endpoint. All `/api/*` JSON names are snake_case.
+`POST /api/v1/workflow-configurations` is the only write endpoint. All `/api/*` JSON names are snake_case.
 
 | Body contains | Result |
 |---|---|
@@ -98,27 +124,28 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 {
   "workflow_definition_id": "expense-claim",
   "configuration": {
-    "name": "Expense claim",
     "start_stage": "A",
-    "supervisors": ["<userId>"],
+    "supervisor_groups": ["<groupId>"],
+    "observer_groups": ["<groupId>"],
     "stages": [
       {
-        "key": "A",
-        "title": "Initial review",
-        "assignment": { "policy": "Bucket", "members": ["<userId>", "<userId>"] },
+        "stage_key": "A",
+        "stage_title": "Initial review",
+        "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
+        "observer_groups": ["<groupId>"],
         "actions": [
-          { "key": "APPROVE", "label": "Approve", "destinations": [ { "kind": "Stage", "stage_key": "B" } ] },
-          { "key": "REJECT", "label": "Reject", "destinations": [ { "kind": "Correction", "stage_key": "A" } ], "require_reason": true }
+          { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["B"] },
+          { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
         ]
       },
       {
-        "key": "B",
-        "title": "Final approval",
-        "assignment": { "policy": "Specific", "members": ["<userId>"] },
+        "stage_key": "B",
+        "stage_title": "Final approval",
+        "assignment": { "policy": "Specific", "groups": ["<groupId>"] },
         "actions": [
-          { "key": "APPROVE", "destinations": [ { "kind": "End" } ] },
-          { "key": "REFER_UW", "label": "Refer to UW", "destinations": [ { "kind": "Stage", "stage_key": "A" } ], "require_reason": true },
-          { "key": "REJECT", "destinations": [ { "kind": "End" } ], "require_reason": true }
+          { "action_key": "APPROVE", "kind": "End" },
+          { "action_key": "REFER_UW", "action_label": "Refer to UW", "kind": "Stage", "stage_keys": ["A"], "require_reason": true },
+          { "action_key": "REJECT", "kind": "End", "require_reason": true }
         ]
       }
     ]
@@ -126,39 +153,61 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 }
 ```
 
-Read a version with `POST /api/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
-(omit the version for the latest). Validate and publish: `POST /api/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
+Read a version with `POST /api/v1/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
+(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
 Published versions never change; running tickets keep the version they started with.
 
 ### Fields
 
-- **`actions`**: the buttons of a stage. `key` is UPPER_CASE (`RESUBMIT` is reserved), `label` defaults to the key,
+- **Stages**: `stage_key` (letters, digits, `_`), `stage_title` (the task title) and an optional `stage_description`
+  (the task summary).
+- **`actions`**: the buttons of a stage. `action_key` is UPPER_CASE (`RESUBMIT` is reserved), `action_label` defaults to the key,
   `require_reason: true` makes `data.reason` mandatory.
-- **`destinations`**: where the ticket goes when the button is pressed. Each entry has a `kind`:
-  - `Stage` + `stage_key`: open that stage.
-  - `Correction` + `stage_key`: send the ticket back to the requester; after RESUBMIT it continues at `stage_key`.
-  - `End`: finish the ticket (the other open parallel tasks are cancelled).
-  - Two or more `Stage` entries open those stages **in parallel** (see below).
-- **`assignment.policy`**, two groups:
-  - **Pool:** `Bucket`: all members see the task and one claims it; only the claimer completes it. A single member gets it directly.
-  - **Individual** (the task is assigned automatically and only that member sees it):
-    - `Specific`: exactly one member owns the task.
-    - `RoundRobin`: the member who has been assigned the fewest tasks overall (2+ members).
-    - `LeastLoaded`: the member with the fewest open tasks (2+ members).
-    - Ties go to the first member in the list. Two tickets created at the same instant can pick the same member; fairness is eventual.
-- **`actions[].denied_members`**: user IDs who may not press that button, on every route. A pool member denied every action can see the task but never complete it.
+- **`kind` + `stage_keys`** on an action: where the ticket goes when the button is pressed.
+  - `Stage` + one stage key: open that stage. Two or more stage keys open those stages **in parallel** (see below).
+  - `Correction` + one stage key: send the ticket back to the requester; after RESUBMIT it continues at that stage.
+  - `End`, no stage keys: finish the ticket (the other open parallel tasks are cancelled).
+- **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
+  rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
+- **`attributes`**: the ticket attributes the workflow accepts, `[{ "key": "claimAmount", "type": "Number", "required": true }]`.
+  `type`: `String`, `Number`, `Boolean`, `Date` (`"yyyy-MM-dd"`) or `Choice` (with `"choices": ["EU", "US"]`). A ticket, and a
+  resubmitted correction, may carry only declared keys, each of its type, with every required one present (otherwise 400).
+  Declared with the version, so a running ticket keeps the rules it started with.
+- **Conditions**: `{ "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000, "or_group": 1 }`. Conditions without an
+  `or_group` (or 0) must all match; conditions sharing an `or_group` of 1 or more match when any one of them does.
+  Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. A condition must name a
+  declared attribute and use a value of its type; the ordered operators need a `Number` or `Date` attribute (checked on save).
+  A ticket without that attribute never matches.
+- **`assignment.groups`**: the member groups whose members review the stage. Elsa checks membership live, so a change to a
+  group applies to open tasks too.
+- **`assignment.policy`**:
+  - **Pool:** `Bucket`: every member of the groups sees the task and one claims it; only the claimer completes it.
+  - `Specific`: with `assignment.rules` (`[{ "conditions": [...], "assign_to": "<user id>" }]`) the first matching rule
+    assigns the task directly to that user, who must be a member of the stage groups and have the `Approver` role
+    (both checked on save); if they release it, the stage groups can claim it. When no rule matches (or that user has since left
+    the groups), the stage groups share the task. Rules are only allowed with `Specific`.
+  - **Individual** (assigned to one person; while assigned only they see it, and if they release it the groups can claim it):
+    - `RoundRobin`: the members of all the stage groups together, in user-id order, take turns. The turn is the number of
+      review tasks Elsa has already created for that workflow and stage (no storage of our own). Two tickets reaching the
+      stage at the same instant can go to the same person.
+    - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; ties go to the lowest user id.
+    - Both only pick members with the `Approver` role; with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`supervisors`**: users with role `workflow_supervisor` who can read every instance of this workflow.
+- **`supervisor_groups`** (workflow): may read every task and ticket of the workflow and assign, release or cancel its tasks,
+  never complete them. **`observer_groups`** (workflow): may read every task and ticket. **`stages[].observer_groups`**: may
+  read that stage's tasks only. See `Observers-Supervisors.http`. The overall supervisor (Elsa's `user-tasks:supervise`) sees everything.
+- **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
+  returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 
 ### Parallel stages
 
-A button with several destinations is a fork: `{ "key": "SEND", "destinations": [ {"kind":"Stage","stage_key":"L"}, {"kind":"Stage","stage_key":"F"} ] }`.
+A route with several stage keys is a fork: `{ "action_key": "SEND", "kind": "Stage", "stage_keys": ["L", "F"] }`.
 The target stages (branches) open together. Each branch is a single stage whose buttons go either to the one shared join stage
 or to `End` (for example a REJECT that ends the ticket at once). The join stage must set `"join": "All"` or `"join": "Any"`.
 Branches and the join stage can only be entered through their fork. See `Parallel-Approvals.http` for a full example.
 
-Members, owners and supervisors are Elsa user IDs (returned when the user is created), not usernames. Members need the `Approver` role.
+Every list in a configuration holds group ids (from `POST /api/v1/groups`); the only user id is a rule's `assign_to`.
 
 ## Responses
 
@@ -175,9 +224,12 @@ parallel fork with wait all / wait any):
 python Tests/smoke_workflow.py --attributes
 ```
 
-`dotnet test ilworkflow.UnitTests` runs 40 fast tests for the validators, `AssignmentResolver` and the flowchart builder.
-The C# live tests in `ilworkflow.Tests` still target the removed conditional-routing feature and need updating before use.
+`dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
+`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
+the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
+(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
+`ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.
 
 ## Not included yet
 
-Conditional routing on attribute values, all-approver/quorum policies, notifications, SLA escalation, attachments and external identity providers.
+All-approver/quorum policies, notifications, SLA escalation, attachments and external identity providers.

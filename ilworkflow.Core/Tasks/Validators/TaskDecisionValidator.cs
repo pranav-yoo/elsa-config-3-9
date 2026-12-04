@@ -14,12 +14,19 @@ public sealed record DecisionData(string Action, JsonElement Data);
 public sealed class TaskDecisionValidator : AbstractValidator<DecisionData>
 {
     /// <param name="stage">The stage of a review task, or null for a correction task.</param>
-    public TaskDecisionValidator(StageDefinition? stage)
+    /// <param name="attributes">The workflow's declared attributes; a RESUBMIT must match them.</param>
+    public TaskDecisionValidator(StageDefinition? stage, AttributeDefinition[]? attributes = null)
     {
         RuleFor(x => x.Data.ValueKind).Equal(JsonValueKind.Object).WithMessage("Supply a data object.");
         When(x => x.Data.ValueKind == JsonValueKind.Object, () =>
         {
-            if (stage is null) RuleFor(x => x).Custom(CheckResubmit);
+            if (stage is null)
+            {
+                RuleFor(x => x).Custom(CheckResubmit);
+                // The new attributes replace the old ones, so they are checked as a whole ticket (required ones included).
+                RuleFor(x => x.Data.GetProperty("attributes")).SetValidator(new TicketAttributesValidator(attributes))
+                    .When(x => x.Data.TryGetProperty("attributes", out var a) && a.ValueKind == JsonValueKind.Object);
+            }
             else RuleFor(x => x).Custom((decision, context) => CheckReview(stage, decision, context));
         });
     }
@@ -40,7 +47,7 @@ public sealed class TaskDecisionValidator : AbstractValidator<DecisionData>
             if (field.Name is not ("reason" or "comment") || field.Value.ValueKind != JsonValueKind.String)
                 context.AddFailure("Only string \"reason\" and \"comment\" fields are accepted.");
 
-        var action = stage.Actions?.FirstOrDefault(x => string.Equals(x.Key, decision.Action, StringComparison.OrdinalIgnoreCase));
+        var action = stage.Actions?.FirstOrDefault(x => string.Equals(x.ActionKey, decision.Action, StringComparison.OrdinalIgnoreCase));
         if (action is null)
         {
             context.AddFailure($"Unknown action '{decision.Action}'.");

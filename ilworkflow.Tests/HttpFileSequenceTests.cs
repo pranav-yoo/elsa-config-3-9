@@ -4,13 +4,14 @@ using static ilworkflow.Tests.Infrastructure.LiveApi;
 namespace ilworkflow.Tests;
 
 /// <summary>
-/// Executes the actual MAIN SEQUENCE of the repository's .http files without logging tokens
-/// (ports of Tests/VerifyConfiguredRequests.py and Tests/VerifyHttpSequence.py).
-/// Requires accounts provisioned by Authentication.http.
+/// Runs every sample <c>.http</c> file end to end against the live API, exactly as written, so a sample cannot drift from the
+/// API. The runner fills what a person would paste: <c>@xxxId</c> and <c>@xxxGroupId</c> from the <c>configured-xxx</c> users and
+/// groups that Authentication.http creates, and a fresh value for every <c>...DefinitionId</c> so the file can run again. Requests marked <c># @expect 400</c>
+/// must fail that way. Requires the users from Authentication.http and <c>ElsaApi:Enabled</c> (on in Development): the samples
+/// log in through Elsa's own login endpoint.
 /// </summary>
 public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposable
 {
-    private static readonly string[] TaskLists = ["aTasks", "bTasks", "cTasks", "dTasks"];
     private static readonly string[] FinishedNames = ["finishedInstance"];
 
     private readonly LiveApi api = new(TimeSpan.FromSeconds(30));
@@ -19,55 +20,29 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
 
     public void Dispose() => api.Dispose();
 
-    [Fact]
-    public async Task ConfigurationAndTicketFiles_MainSequence()
+    /// <param name="files">One sample, or several that run in sequence separated by "+" (the second uses the first's workflow).</param>
+    [Theory]
+    [InlineData("Workflow-Configuration.http+Ticket-Workflow.http")]
+    [InlineData("Assignment-Policies.http")]
+    [InlineData("Attribute-Rules.http")]
+    [InlineData("Fork-Join-Example.http")]
+    [InlineData("Parallel-Approvals.http")]
+    [InlineData("Groups.http")]
+    [InlineData("Users.http")]
+    [InlineData("Roles.http")]
+    [InlineData("Observers-Supervisors.http")]
+    public async Task Sample_runs_end_to_end(string files)
     {
         LiveSettings.Require();
         await api.LoginAsync("admin", "admin", "password");
-        var users = (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray();
-        foreach (var name in new[] { "alice", "amy", "bob", "clara", "dan" })
-            variables[name + "Id"] = users.First(u => (string)u!["name"]! == "configured-" + name)!["id"]!.ToString();
-        var count = await RunAsync(["Workflow-Configuration.http", "Ticket-Workflow.http"]);
-        output.WriteLine($"PASS {count} actual HTTP-file requests; named response IDs/revisions and status filters verified");
-    }
-
-    /// <summary>
-    /// Generic runner: set <c>ILWORKFLOW_HTTP_COLLECTION</c> to a .http file (absolute or repository-relative)
-    /// whose main sequence drives a ticket from start to a Completed status.
-    /// </summary>
-    [Fact]
-    public async Task HttpCollection_MainSequence()
-    {
-        LiveSettings.Require();
-        var collection = Environment.GetEnvironmentVariable("ILWORKFLOW_HTTP_COLLECTION");
-        if (string.IsNullOrWhiteSpace(collection)) Assert.Skip("Set ILWORKFLOW_HTTP_COLLECTION to a .http file to run it.");
-        var path = Path.IsPathRooted(collection) ? collection : Path.Combine(LiveSettings.RepoRoot, collection);
-        var file = new HttpFile(path);
-        foreach (var (key, value) in file.Variables) variables[key] = value;
-        variables["baseUrl"] = api.BaseUrl;
-        var count = 0;
-        foreach (var request in file.Requests)
-        {
-            var (method, url, headers, body) = HttpFile.Expand(request, variables, responses);
-            JsonNode? response = null;
-            var status = 0;
-            var ready = false;
-            for (var attempt = 0; attempt < 40 && !ready; attempt++)
-            {
-                (status, response) = await RawAsync(method, url, headers, body, [200, 201, 202]);
-                ready = !(new[] { "aTasks", "bTasks", "cTasks", "dTasks" }.Contains(request.Name) && (response?["items"]?.AsArray().Count ?? 0) == 0)
-                    && !(request.Name == "finishedInstance" && (string?)response?["status"] != "Finished");
-                if (!ready) await Task.Delay(150, TestContext.Current.CancellationToken);
-            }
-            Assert.True(ready, $"{request.Name}: asynchronous state did not become ready");
-            if (request.Name.EndsWith("Login")) Assert.False(string.IsNullOrEmpty((string?)response?["accessToken"]), $"{request.Name}: no access token");
-            if (request.Name == "startClaim") Assert.Equal("Suspended", (string)response!["workflowState"]!["subStatus"]!);
-            if (request.Name == "finishedInstance") Assert.Equal("Completed", (string)response!["workflowState"]!["output"]!["ticketStatus"]!);
-            responses[request.Name] = response;
-            count++;
-            output.WriteLine($"PASS {request.Name}: HTTP {status}");
-        }
-        output.WriteLine($"PASS: {count} actual HTTP requests; A-B-C-D completed; tokens not logged");
+        foreach (var user in (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray())
+            if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
+                variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
+        foreach (var group in (await api.GetAsync("/api/v1/groups")).AsArray())
+            if (((string)group!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
+                variables[((string)group["name"]!)["configured-".Length..] + "GroupId"] = (string)group["id"]!;
+        var count = await RunAsync(files.Split('+'));
+        output.WriteLine($"PASS {count} requests of {files}");
     }
 
     private async Task<int> RunAsync(string[] files)
@@ -76,41 +51,45 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
         foreach (var filename in files)
         {
             var file = new HttpFile(Path.Combine(LiveSettings.RepoRoot, filename));
-            foreach (var (key, value) in file.Variables) variables[key] = value;
+            foreach (var (key, value) in file.Variables)
+            {
+                if (value.StartsWith("PASTE_", StringComparison.Ordinal) && variables.ContainsKey(key)) continue; // filled by the runner
+                variables[key] = key.EndsWith("efinitionId", StringComparison.Ordinal) && !value.StartsWith("PASTE_", StringComparison.Ordinal)
+                    ? $"{value}-{Hex()[..8]}" // a new definition every run
+                    : value;
+            }
             variables["baseUrl"] = api.BaseUrl;
-            if (filename == "Workflow-Configuration.http") variables["definitionId"] = "example-" + Hex();
             if (filename == "Ticket-Workflow.http") variables["definitionId"] = (string)responses["publishConfiguration"]!["data"]!["workflow_definition_id"]!;
 
             foreach (var request in file.Requests)
             {
                 var name = request.Name;
                 var (method, url, headers, body) = HttpFile.Expand(request, variables, responses);
+                var sent = url + (body is null ? "" : System.Text.Encoding.UTF8.GetString(body));
+                Assert.False(sent.Contains("PASTE_", StringComparison.Ordinal),
+                    $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users and groups.");
+                // Tasks and finished states appear a moment after the command that causes them: retry until they do.
+                var isTaskList = method == "GET" && url.Contains("/api/v1/tasks?", StringComparison.Ordinal);
                 JsonNode? result = null;
                 var status = 0;
-                var ready = false;
-                for (var attempt = 0; attempt < 60 && !ready; attempt++)
+                var waiting = true;
+                for (var attempt = 0; attempt < 60 && waiting; attempt++)
                 {
                     (status, result) = await RawAsync(method, url, headers, body, request.Expected);
-                    ready = !(TaskLists.Contains(name) && result!["items"]!.AsArray().Count == 0)
-                        && !(FinishedNames.Contains(name) && (string)result!["status"]! != "Finished");
-                    if (!ready) await Task.Delay(100, TestContext.Current.CancellationToken);
+                    waiting = (isTaskList && result?["data"]?["items"]?.AsArray().Count == 0)
+                        || (FinishedNames.Contains(name) && (string?)result?["data"]?["status"] != "Finished");
+                    if (waiting) await Task.Delay(100, TestContext.Current.CancellationToken);
                 }
-                Assert.True(ready, name + ": workflow did not become ready");
+                Assert.False(waiting, $"{filename} {name}: the expected task or finished state never appeared.");
+                if (name == "startTicket") Assert.Equal("Suspended", (string)result!["data"]!["sub_status"]!);
                 responses[name] = result;
                 count++;
 
-                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["workflowState"]!["output"]!["lastDecision"]!);
+                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["data"]!["last_decision"]!);
                 output.WriteLine($"PASS {filename}: {name} HTTP {status}");
             }
         }
         return count;
-    }
-
-    /// <summary>Registers the token from a named <c>{actor}Login</c> response so it can be used with <see cref="LiveApi"/>.</summary>
-    private string Register(string actor)
-    {
-        api.Tokens[actor] = (string)responses[actor + "Login"]!["accessToken"]!;
-        return actor;
     }
 
     private static readonly HttpClient Raw = new() { Timeout = TimeSpan.FromSeconds(30) };

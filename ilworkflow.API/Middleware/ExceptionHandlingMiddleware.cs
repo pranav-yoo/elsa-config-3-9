@@ -8,9 +8,9 @@ namespace IlWorkflow.API.Middleware;
 /// <summary>
 /// Turns known exceptions into clean HTTP errors, so code anywhere can simply <c>throw</c>.
 /// Under /api/* the body is a <see cref="Result{T}"/>; under /elsa/api/* it is { code, message }.
-/// Anything not listed here becomes a 500 with a trace ID (see Program.cs).
+/// Anything else becomes a 500 with the same Result body; the details are only logged, never sent to the caller.
 /// </summary>
-public sealed class ExceptionHandlingMiddleware(RequestDelegate next)
+public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext http)
     {
@@ -21,7 +21,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next)
         catch (ValidationException exception)
         {
             var errors = exception.Errors.Select(error => new { field = error.PropertyName, message = error.ErrorMessage }).ToArray();
-            await ApiResultHelper.WriteErrorAsync(http, 400, "validation_failed", string.Join(" ", errors.Select(error => error.message)), errors);
+            await ApiResultHelper.WriteErrorAsync(http, 400, "validation_failed", errors.Select(error => error.message).ToArray(), errors);
         }
         catch (ApiException exception)
         {
@@ -47,6 +47,12 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next)
         catch (JsonException)
         {
             await ApiResultHelper.WriteErrorAsync(http, 400, "invalid_json", "Check JSON types, enum names and required objects.");
+        }
+        // A cancelled operation (caller gone, timeout) is not a server error: let it end the request quietly.
+        catch (Exception exception) when (exception is not OperationCanceledException && !http.Response.HasStarted)
+        {
+            logger.LogError(exception, "Unhandled error on {Method} {Path}", http.Request.Method, http.Request.Path);
+            await ApiResultHelper.WriteErrorAsync(http, 500, "server_error", "Something went wrong. Quote the trace_id when you report it.");
         }
     }
 }

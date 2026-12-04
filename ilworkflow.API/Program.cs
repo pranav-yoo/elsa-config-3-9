@@ -9,8 +9,6 @@ builder.Configuration.AddJsonFile("appsettings.json", optional: false);
 builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true);
 if (builder.Environment.IsDevelopment()) builder.Configuration.AddUserSecrets<Program>();
 builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
-var useConfigurationIdentity = builder.Environment.IsDevelopment() && builder.Configuration.GetValue("Identity:UseConfigurationProviders", true);
-if (useConfigurationIdentity) builder.Configuration.AddJsonFile("Samples/identity.json", optional: false, reloadOnChange: true);
 var configuration = builder.Configuration;
 var swaggerPreview = builder.Environment.IsDevelopment() && configuration.GetValue<bool>("SwaggerPreview");
 var connectionString = configuration.GetConnectionString("Elsa")!;
@@ -24,7 +22,7 @@ if (!swaggerPreview && builder.Environment.IsDevelopment() && string.IsNullOrWhi
 
 // Each layer registers its own services.
 builder.Services.AddCore();
-builder.Services.AddInfrastructure(configuration, builder.Environment, swaggerPreview, useConfigurationIdentity);
+builder.Services.AddInfrastructure(configuration, builder.Environment, swaggerPreview);
 builder.Services.AddApi();
 
 builder.Logging.AddSimpleConsole(options =>
@@ -46,11 +44,11 @@ if (!swaggerPreview)
 }
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
-app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns thrown errors into 4xx responses
+app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<WorkflowRequestGuard>();       // our rules in front of Elsa's /elsa/api endpoints
+app.UseMiddleware<WorkflowRequestGuard>();       // tenant check and Swagger-preview write block
 app.UseWorkflows();
 if (app.Environment.IsDevelopment())
 {
@@ -58,5 +56,11 @@ if (app.Environment.IsDevelopment())
     app.MapGet("/", () => Results.Redirect("/swagger"));
 }
 app.MapControllers();
-app.MapWorkflowsApi();
+// Elsa's own REST API (/elsa/api: login, users, engine admin) is off unless ElsaApi:Enabled. It has no ticket rules, so
+// keep it off in production; tickets and tasks go through /api/v1/tickets and /api/v1/tasks.
+if (configuration.GetValue<bool>("ElsaApi:Enabled"))
+{
+    if (!app.Environment.IsDevelopment()) app.Logger.LogWarning("ElsaApi:Enabled is on outside Development: Elsa's whole REST API is exposed.");
+    app.MapWorkflowsApi();
+}
 await app.RunAsync();

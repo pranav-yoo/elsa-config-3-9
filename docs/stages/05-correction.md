@@ -19,11 +19,11 @@ It is the same `TicketReview` activity, with input `correction = true`:
 
 | | Review task | Correction task |
 |---|---|---|
-| Assigned to | Stage members (`AssignmentResolver`) | Always the requester |
+| Assigned to | The stage's groups (`AssignmentResolver`) | Always the requester |
 | Title | Stage title | "Correct and resubmit: " + stage title |
 | Buttons | The stage's actions | Only `RESUBMIT` |
 | Form key | `review:<stage>` | `correction` |
-| Allowed data | `reason`, `comment` | Only `attributes` (an object) |
+| Allowed data | `reason`, `comment` | Only `attributes`: the whole new set, checked against the declared attributes (`TicketAttributesValidator`) |
 | Outcome | The pressed key | `Resubmit` |
 
 On RESUBMIT, `OnReviewCompletedAsync` calls `TicketState.AddAttributeRevision`:

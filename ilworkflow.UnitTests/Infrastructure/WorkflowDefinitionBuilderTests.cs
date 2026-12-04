@@ -41,7 +41,7 @@ public class WorkflowDefinitionBuilderTests
     [Fact]
     public void Two_actions_with_the_same_correction_share_one_node()
     {
-        var setup = new WorkflowSetup("Shared", "A", [Stage("A", ["alice"],
+        var setup = new WorkflowSetup("A", [Stage("A", ["alice"],
         [
             Action("REJECT", DestinationKind.Correction, "A"), Action("RETURN", DestinationKind.Correction, "A"), Action("APPROVE", DestinationKind.End)
         ])]);
@@ -52,7 +52,7 @@ public class WorkflowDefinitionBuilderTests
     [Fact]
     public void Custom_actions_work_like_any_other()
     {
-        var setup = new WorkflowSetup("Custom", "A",
+        var setup = new WorkflowSetup("A",
         [
             Stage("A", ["alice"], [Action("REFER_UW", DestinationKind.Stage, "B"), Action("APPROVE", DestinationKind.End)]),
             Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End)])
@@ -64,7 +64,7 @@ public class WorkflowDefinitionBuilderTests
     public void A_fork_becomes_one_node_holding_its_branches()
     {
         var branch = new[] { Action("APPROVE", DestinationKind.Stage, "J"), Action("REJECT", DestinationKind.End, reason: true) };
-        var setup = new WorkflowSetup("Fork", "A",
+        var setup = new WorkflowSetup("A",
         [
             Stage("A", ["alice"], [Fork("SEND", "Q", "R")]), Stage("Q", ["quinn"], branch), Stage("R", ["bob"], branch),
             Stage("J", ["pia"], [Action("APPROVE", DestinationKind.End)], join: JoinMode.Any)
@@ -91,6 +91,20 @@ public class WorkflowDefinitionBuilderTests
     {
         var json = new WorkflowDefinitionBuilder().Build(TwoStages());
         Assert.Contains("\"configurationJson\"", json);
-        Assert.Contains("Expense", json);
+        Assert.Contains("A review", json); // the stage title, from the embedded setup
+    }
+
+    [Fact]
+    public void Each_action_rule_gets_its_own_port()
+    {
+        var rule = new RouteRule([When("amount", ConditionOperator.GreaterThan, 5000)], DestinationKind.Stage, ["C"]);
+        var setup = new WorkflowSetup("A",
+        [
+            Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B", rules: [rule])]),
+            Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End)]), Stage("C", ["pia"], [Action("APPROVE", DestinationKind.End)])
+        ]);
+        var graph = Build(setup);
+        Assert.Contains("stage_A:APPROVE -> stage_B", graph.Connections);
+        Assert.Contains("stage_A:APPROVE:rule1 -> stage_C", graph.Connections);
     }
 }

@@ -8,7 +8,7 @@ Read them in order the first time; later, jump to the stage you are changing.
 | 0 | [Startup](00-startup.md) | Settings, service registration, middleware order | `Program.cs`, `*/DependencyInjection.cs` |
 | 1 | [Configure](01-configure.md) | Save a workflow setup; it is validated and compiled into an Elsa flowchart | `WorkflowConfigurationService.SaveAsync`, `WorkflowConfigurationValidator`, `WorkflowDefinitionBuilder` |
 | 2 | [Publish](02-publish.md) | Freeze a version so tickets can start | `WorkflowConfigurationService.PublishAsync` |
-| 3 | [Submit a ticket](03-submit-ticket.md) | Requester starts a ticket; the request is checked and rewritten | `WorkflowRequestGuard.PrepareExecuteAsync`, `InitializeTicket` |
+| 3 | [Submit a ticket](03-submit-ticket.md) | Requester starts a ticket; the request is checked and the exact version started | `TicketService.StartAsync`, `InitializeTicket` |
 | 4 | [Review task](04-review-task.md) | A stage creates a user task, someone presses a button, the ticket moves on | `TicketReview`, `AssignmentResolver`, `TasksController`, `TicketFormProvider` |
 | 5 | [Correction](05-correction.md) | Ticket goes back to the requester, who resubmits | `TicketReview` (correction mode), `TicketState.AddAttributeRevision` |
 | 6 | [Parallel fork / join](06-parallel-fork-join.md) | One button opens several stages at once; a join waits for All or Any | `ParallelReview`, `SiblingTaskFinalizer`, `CheckForks` |
@@ -21,23 +21,23 @@ Read them in order the first time; later, jump to the stage you are changing.
 ```
 Configurator                         Requester                 Approvers                    Anyone involved
     │                                    │                         │                              │
-    │ 1 POST /api/workflow-configurations│                         │                              │
+    │ 1 POST /api/v1/workflow-configurations│                         │                              │
     │   (setup JSON) ──► validate ──► compile to Elsa flowchart ──► Elsa draft                    │
     │ 2 POST .../publish ──► Elsa publishes, row Frozen + Ready     │                              │
     │                                    │                         │                              │
-    │                 3 POST /elsa/api/workflow-definitions/{id}/execute                          │
-    │                   guard checks + rewrites body ──► Elsa runs: InitializeTicket ──► stage_A  │
+    │                 3 POST /api/v1/tickets                                                         │
+    │                   checks ──► IWorkflowStarter runs: InitializeTicket ──► stage_A            │
     │                                    │                         │                              │
     │                                    │      4 TicketReview creates a UserTask, workflow SLEEPS (saved in DB)
-    │                                    │                         │ GET /api/tasks               │
-    │                                    │                         │ POST /api/tasks/{id}/complete│
+    │                                    │                         │ GET /api/v1/tasks               │
+    │                                    │                         │ POST /api/v1/tasks/{id}/complete│
     │                                    │      Elsa wakes the workflow, follows the port named after the button
     │                                    │                         │                              │
     │              5 Correction ◄────────┤ (button → Correction)   │                              │
     │                RESUBMIT ──────────►│                         │                              │
     │                                    │      6 Fork: several stages at once, join All / Any    │
     │                                    │      7 End node: workflow Finished                     │
-    │                                    │                                   GET /elsa/api/workflow-instances/{id}
+    │                                    │                                   GET /api/v1/tickets/{id}
 ```
 
 ## Where every file fits
@@ -60,7 +60,7 @@ Configurator                         Requester                 Approvers        
 | `ilworkflow.Core/DependencyInjection.cs` (`AddCore`) | 0 |
 | `ilworkflow.Core/WorkflowConfigurations/Validators/*` | 1, 2 |
 | `ilworkflow.Core/WorkflowConfigurations/WorkflowConfiguration.cs` (DB row + service interface) | 1, 2 |
-| `ilworkflow.Core/Tickets/Validators/ExecuteRequestValidator.cs` | 3 |
+| `ilworkflow.Core/Tickets/Validators/StartTicketRequestValidator.cs` | 3 |
 | `ilworkflow.Core/Tasks/AssignmentResolver.cs` | 4 |
 | `ilworkflow.Core/Tasks/Validators/TaskDecisionValidator.cs` | 4, 5 |
 | `ilworkflow.Core/Common/ConfigurationJson.cs`, `ApiException.cs` | all |
@@ -82,9 +82,9 @@ Configurator                         Requester                 Approvers        
 
 ## Words used everywhere
 
-- **Setup** (`WorkflowSetup`): the JSON a configurator writes: name, start stage, stages, supervisors.
+- **Setup** (`WorkflowSetup`): the JSON a configurator writes: start stage, stages (each naming its groups), supervisor and observer groups.
 - **Stage** (`StageDefinition`): one approval step with an assignment and buttons.
-- **Action / button** (`StageAction`): a key such as `APPROVE` plus where the ticket goes next (`Destinations`).
+- **Action / button** (`StageAction`): a key such as `APPROVE` plus where the ticket goes next (`kind` + `stage_keys`, optionally chosen by `rules`).
 - **Ticket**: one running Elsa workflow instance. Its ID is the instance ID.
 - **Task**: an Elsa user task (an inbox item). Every stage visit creates a new task with a new ID.
 - **Snapshot**: the setup JSON embedded in the generated flowchart, so a running ticket never sees later edits.

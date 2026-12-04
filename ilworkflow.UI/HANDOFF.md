@@ -23,21 +23,22 @@ This repo folder (`ilworkflow.UI/`) already contains a working implementation. R
 | `ElsaService` | All HTTP calls and the token creation |
 
 ## Authentication (dev only)
-1. Admin login: `POST /elsa/api/identity/login` `{username:"admin", password:"password"}` returns `accessToken`.
-2. Users: `GET /elsa/api/identity/users` (admin bearer) returns `{users:[{id,name,roles}]}`.
-3. Selecting a user: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid: user.id, name: user.name, iat, exp: now+3600}`, key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
-4. Production must issue the token on a backend. Never ship the signing key in a browser.
+The UI uses only `/api/*`; it never calls Elsa's own API.
+1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
+2. Users: `GET /api/v1/users` with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only; `?role=Approver` filters).
+3. Selecting a user: sign a token with that user's `uid`.
+4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
 
-## Task API (`/api/tasks`, all properties and query names are snake_case)
+## Task API (`/api/v1/tasks`, all properties and query names are snake_case)
 | Call | Notes |
 |---|---|
-| `GET /api/tasks?scope=&status=&include_total_count=true` | Returns `{items:[...]}`. scope: assigned, available, history, all |
-| `GET /api/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
-| `GET /api/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
-| `POST /api/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
-| `POST /api/tasks/{id}/release` | Same body |
-| `POST /api/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
-| `POST /api/tasks/{id}/complete` | `{action_key, data, expected_revision, operation_id}` |
+| `GET /api/v1/tasks?scope=&status=&include_total_count=true` | Returns `{items:[...]}`. scope: assigned, available, history, all |
+| `GET /api/v1/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
+| `GET /api/v1/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
+| `POST /api/v1/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
+| `POST /api/v1/tasks/{id}/release` | Same body |
+| `POST /api/v1/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
+| `POST /api/v1/tasks/{id}/complete` | `{action_key, data, expected_revision, operation_id}` |
 
 - Commands return 202 (accepted; the next task appears shortly, so wait about 1.2 s then reload) or 409 (conflict; reload and retry).
 - `operation_id` is a fresh GUID per call (`crypto.randomUUID()`). `expected_revision` is the task's `revision`; read the task right before sending.
@@ -49,7 +50,7 @@ This repo folder (`ilworkflow.UI/`) already contains a working implementation. R
 - **Status chips** (all tabs): Assigned, Available, Completing, Completed. A chip is sent as `&status=`. It overrides the tab default (assigned tab sends `Assigned`, available tab sends `Available`). Clicking the active chip clears it.
 - **Table columns**: name, status, data (JSON), assignee (show `assignee.displayName`, not the object), workflow instance, created, actions.
 - **Claim**: only on `Available` rows. After claiming, switch to the assigned tab.
-- **Open** (assigned rows, or click the row): `GET /api/tasks/{id}` then open the drawer. Also load events (ignore failures).
+- **Open** (assigned rows, or click the row): `GET /api/v1/tasks/{id}` then open the drawer. Also load events (ignore failures).
 - **Drawer**:
   - Shows summary, workflow name, reference, assignee, revision and the submitted `data` as key/value rows.
   - **Decision**: one button per `actions` entry (`key`, `label`), keys sent exactly as given (for example `Approve`, `Reject`, `REFER_UW`). `allowed_actions` holds permissions (`release`, `complete`, `assign`...). A decision button is enabled when `allowed_actions` contains `complete`. Observers get disabled buttons.
@@ -92,3 +93,10 @@ npm.cmd start        # http://localhost:4200, API must be running in Development
 - The exact shape of event items is a guess (`type`, `createdAt`, `reason`). Check one real `/events` response and adjust `eventText()`.
 - Resubmit takes attributes as JSON text, not a generated form.
 - Not tested against the live API yet. The build passes.
+
+## Pending: member groups (API changed)
+
+Configurations now name member groups instead of users: `assignment.groups`, `stages[].observer_groups`,
+`supervisor_groups` and `observer_groups` (see the README, "Groups and users"). This UI does not edit configurations,
+so nothing breaks; group and user management screens (`GET`/`POST /api/v1/groups`, `GET`/`POST /api/v1/users`) are still to
+be built. Task inboxes are unchanged: group members see a group's tasks under "available" and claim them.

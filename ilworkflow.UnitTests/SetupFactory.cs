@@ -1,37 +1,67 @@
+using System.Text.Json;
+
 namespace IlWorkflow.UnitTests;
 
 /// <summary>Small helpers that build workflow setups for the tests, so each test shows only what it is about.</summary>
 public static class SetupFactory
 {
-    public static StageAction Action(string key, DestinationKind kind, string? stage = null, bool reason = false) =>
-        new(key, null, [new Destination(kind, stage)], reason);
+    public static StageAction Action(string key, DestinationKind kind, string? stage = null, bool reason = false, RouteRule[]? rules = null) =>
+        new(key, null, kind, stage is null ? null : [stage], reason, rules);
 
     /// <summary>A button that opens several stages in parallel.</summary>
-    public static StageAction Fork(string key, params string[] stages) =>
-        new(key, null, stages.Select(stage => new Destination(DestinationKind.Stage, stage)).ToArray());
+    public static StageAction Fork(string key, params string[] stages) => new(key, null, DestinationKind.Stage, stages);
 
-    public static StageDefinition Stage(string key, string[] members, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
-        JoinMode? join = null) =>
-        new(key, key + " review", new AssignmentDefinition(policy, members), actions, join);
+    public static StageDefinition Stage(string key, string[] groups, StageAction[] actions, AssignmentPolicy policy = AssignmentPolicy.Bucket,
+        JoinMode? join = null, AssignmentRule[]? rules = null) =>
+        new(key, key + " review", null, new AssignmentDefinition(policy, groups, rules), actions, join);
+
+    /// <summary>One condition, for example When("amount", ConditionOperator.GreaterThan, 5000).</summary>
+    public static Condition When(string attribute, ConditionOperator op, object value, int? orGroup = null) =>
+        new(attribute, op, JsonSerializer.SerializeToElement(value), orGroup);
+
+    /// <summary>Ticket attributes as Elsa stores them, from an anonymous object.</summary>
+    public static JsonElement Attributes(object values) => JsonSerializer.SerializeToElement(values);
+
+    /// <summary>The attributes the test workflows declare.</summary>
+    public static readonly AttributeDefinition[] TestAttributes =
+    [
+        new("amount", AttributeType.Number, Required: true), new("urgent", AttributeType.Boolean),
+        new("region", AttributeType.Choice, Choices: ["EU", "US"]), new("due", AttributeType.Date)
+    ];
 
     /// <summary>A -> B -> End. A can also reject to a correction.</summary>
-    public static WorkflowSetup TwoStages() => new("Expense", "A",
+    public static WorkflowSetup TwoStages() => new("A",
     [
-        Stage("A", ["alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
-        Stage("B", ["bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])
-    ]);
+        Stage("A", ["g-alice"], [Action("APPROVE", DestinationKind.Stage, "B"), Action("REJECT", DestinationKind.Correction, "A", reason: true)]),
+        Stage("B", ["g-bob"], [Action("APPROVE", DestinationKind.End), Action("REJECT", DestinationKind.End, reason: true)])
+    ], Attributes: TestAttributes);
 }
 
 /// <summary>Stands in for Elsa Identity: only the listed users have the Approver role.</summary>
 public sealed class FakeDirectory(params string[] approvers) : IApproverDirectory
 {
     public Task<bool> HasRoleAsync(string id, string role, CancellationToken ct) =>
-        Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole ? approvers.Contains(id) : role == WorkflowSetup.SupervisorRole && id == "sam");
+        Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole && approvers.Contains(id));
 }
 
-/// <summary>Stands in for Elsa's task query: fixed open and all-time counts per user (users not listed have none).</summary>
-public sealed class FakeLoad(Dictionary<string, (int Open, int Ever)>? counts = null) : IAssignmentLoad
+/// <summary>Stands in for our group tables: group id -> user ids. Groups not listed do not exist.</summary>
+public sealed class FakeGroups : Dictionary<string, string[]>, IMemberGroups
 {
-    public Task<int> CountAsync(string userId, bool openOnly, CancellationToken ct) =>
-        Task.FromResult(counts is not null && counts.TryGetValue(userId, out var c) ? (openOnly ? c.Open : c.Ever) : 0);
+    public Task<string[]> MembersAsync(IEnumerable<string> groupIds, CancellationToken ct) =>
+        Task.FromResult(groupIds.SelectMany(id => TryGetValue(id, out var users) ? users : []).Distinct().Order(StringComparer.Ordinal).ToArray());
+
+    public Task<string[]> UnknownAsync(IEnumerable<string> groupIds, CancellationToken ct) =>
+        Task.FromResult(groupIds.Where(id => !ContainsKey(id)).ToArray());
+}
+
+/// <summary>Stands in for Elsa's task query: fixed open-task counts per user (users not listed have none).</summary>
+public sealed class FakeLoad(Dictionary<string, int>? openTasks = null) : IAssignmentLoad
+{
+    /// <summary>Review tasks Elsa has created for the stage so far; a test raises it after each assignment, as Elsa would.</summary>
+    public int StageTasks { get; set; }
+
+    public Task<int> CountOpenTasksAsync(string userId, CancellationToken ct) =>
+        Task.FromResult(openTasks?.GetValueOrDefault(userId) ?? 0);
+
+    public Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct) => Task.FromResult(StageTasks);
 }

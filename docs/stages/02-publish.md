@@ -1,6 +1,6 @@
 # Stage 2: Publish
 
-`POST /api/workflow-configurations/{workflow_definition_id}/versions/{workflow_version}/publish`
+`POST /api/v1/workflow-configurations/{workflow_definition_id}/versions/{workflow_version}/publish`
 → `WorkflowConfigurationController.Publish` → `WorkflowConfigurationService.PublishAsync`.
 
 ## Step by step
