@@ -53,8 +53,9 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
         return ToSummary(user);
     }
 
-    /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>. Never returns passwords.</summary>
-    public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, CancellationToken ct)
+    /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
+    /// and whose name contains <paramref name="search"/> (any case). Never returns passwords.</summary>
+    public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, CancellationToken ct)
     {
         if (!PermissionChecks.IsConfigurator(caller) && !PermissionChecks.HasPermission(caller, "user-tasks", "assign"))
             throw new ApiException(403, "Only configurators and users who may assign tasks can list users.");
@@ -63,6 +64,7 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
         var all = id is null ? await users.FindManyAsync(new UserFilter(), ct) : [.. new[] { await users.FindAsync(new UserFilter { Id = id }, ct) }.OfType<User>()];
         if (id is not null && !all.Any()) throw new ApiException(404, $"User '{id}' does not exist.");
         return all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
+            .Where(user => string.IsNullOrWhiteSpace(search) || user.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(user => user.Name)
             .Select(ToSummary)
             .ToArray();

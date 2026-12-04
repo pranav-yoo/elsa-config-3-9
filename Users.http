@@ -1,7 +1,7 @@
 # Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (with optional groups);
 # with id = edit name, password or role; "deleted": true = delete (also removes the user from every group).
-# A user has exactly ONE role (a role id from GET /api/v1/roles). GET returns one user (?id=) or all (?role= filters),
-# never passwords. Configurators only; run Authentication.http first.
+# A user has exactly ONE role (a role id from GET /api/v1/roles). GET returns one user (?id=) or all (?role= and ?search=
+# filter; search matches part of the name, any case), never passwords. Configurators only; run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @agentRoleId = PASTE_AGENT_ROLE_ID
@@ -70,6 +70,11 @@ Content-Type: application/json
   "password": "{{samplePassword}}",
   "groups": ["no-such-group"]
 }
+
+
+### 2e. Search: users whose name contains "ALICE" (any case)
+GET {{baseUrl}}/api/v1/users?search=ALICE&role={{agentRoleId}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### 3. Edit (with id): change the role to Requester. Omit password to keep it.
