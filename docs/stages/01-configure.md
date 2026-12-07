@@ -77,7 +77,7 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 | `CheckGroupsExistAsync` | Every group the setup names (stage groups, observer and supervisor groups) exists and is not deleted |
 | `CheckRuleUsersAsync` | A rule's `assign_to` user is a member of that stage's groups and has the `Approver` role |
 
-Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `application.member_groups`).
+Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `ilworkflow.member_groups`).
 
 ## How the flowchart is built (`WorkflowDefinitionBuilder`)
 

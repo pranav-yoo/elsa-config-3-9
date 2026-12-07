@@ -5,7 +5,7 @@ namespace IlWorkflow.Infrastructure.Persistence;
 /// <summary>Application-owned tables. Elsa owns its own contexts and migrations.</summary>
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
-    public const string Schema = "application";
+    public const string Schema = "ilworkflow";
 
     public DbSet<WorkflowConfiguration> WorkflowConfigurations => Set<WorkflowConfiguration>();
     public DbSet<MemberGroup> MemberGroups => Set<MemberGroup>();

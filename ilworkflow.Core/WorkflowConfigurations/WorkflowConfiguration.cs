@@ -1,7 +1,7 @@
 namespace IlWorkflow.Core.WorkflowConfigurations;
 
 /// <summary>
-/// Database row (application.workflow_configurations) for ONE version of an Elsa workflow definition.
+/// Database row (ilworkflow.workflow_configurations) for ONE version of an Elsa workflow definition.
 /// Elsa stores the generated flowchart; this row stores the readable setup it was generated from.
 /// </summary>
 public sealed class WorkflowConfiguration

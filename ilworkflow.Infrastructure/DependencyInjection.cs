@@ -79,7 +79,7 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables, in the "application" schema. Liquibase creates them (changelogs/ilworkflow); the history table
+    /// <summary>Our own tables, in the "ilworkflow" schema. Liquibase creates them (changelogs/ilworkflow); the history table
     /// is only read by the startup check.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
