@@ -10,30 +10,30 @@ public sealed class MemberGroupsMigration : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.CreateTable("MemberGroups", schema: "Application", columns: table => new
+        migrationBuilder.CreateTable("MemberGroups", schema: ApplicationDbContext.Schema, columns: table => new
         {
             Id = table.Column<string>(nullable: false), TenantId = table.Column<string>(nullable: false),
             Name = table.Column<string>(nullable: false), Description = table.Column<string>(nullable: true),
             IsDeleted = table.Column<bool>(nullable: false)
         }, constraints: table => table.PrimaryKey("PK_MemberGroups", x => x.Id));
         migrationBuilder.CreateIndex("IX_MemberGroups_TenantId_Name", "MemberGroups", new[] { "TenantId", "Name" },
-            schema: "Application", unique: true, filter: "\"IsDeleted\" = false");
+            schema: ApplicationDbContext.Schema, unique: true, filter: "\"IsDeleted\" = false");
 
-        migrationBuilder.CreateTable("MemberGroupUsers", schema: "Application", columns: table => new
+        migrationBuilder.CreateTable("MemberGroupUsers", schema: ApplicationDbContext.Schema, columns: table => new
         {
             GroupId = table.Column<string>(nullable: false), UserId = table.Column<string>(nullable: false)
         }, constraints: table =>
         {
             table.PrimaryKey("PK_MemberGroupUsers", x => new { x.GroupId, x.UserId });
-            table.ForeignKey("FK_MemberGroupUsers_MemberGroups_GroupId", x => x.GroupId, principalSchema: "Application",
+            table.ForeignKey("FK_MemberGroupUsers_MemberGroups_GroupId", x => x.GroupId, principalSchema: ApplicationDbContext.Schema,
                 principalTable: "MemberGroups", principalColumn: "Id", onDelete: ReferentialAction.Cascade);
         });
-        migrationBuilder.CreateIndex("IX_MemberGroupUsers_UserId", "MemberGroupUsers", "UserId", schema: "Application");
+        migrationBuilder.CreateIndex("IX_MemberGroupUsers_UserId", "MemberGroupUsers", "UserId", schema: ApplicationDbContext.Schema);
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropTable("MemberGroupUsers", "Application");
-        migrationBuilder.DropTable("MemberGroups", "Application");
+        migrationBuilder.DropTable("MemberGroupUsers", ApplicationDbContext.Schema);
+        migrationBuilder.DropTable("MemberGroups", ApplicationDbContext.Schema);
     }
 }

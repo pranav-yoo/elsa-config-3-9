@@ -10,8 +10,8 @@ public sealed class ApplicationConfigurationMigration : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.EnsureSchema("Application");
-        migrationBuilder.CreateTable("WorkflowConfigurations", schema: "Application", columns: table => new
+        migrationBuilder.EnsureSchema(ApplicationDbContext.Schema);
+        migrationBuilder.CreateTable("WorkflowConfigurations", schema: ApplicationDbContext.Schema, columns: table => new
         {
             Id = table.Column<long>(nullable: false).Annotation("Npgsql:ValueGenerationStrategy", Npgsql.EntityFrameworkCore.PostgreSQL.Metadata.NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
             TenantId = table.Column<string>(nullable: false), DefinitionId = table.Column<string>(nullable: false),
@@ -21,7 +21,7 @@ public sealed class ApplicationConfigurationMigration : Migration
             ConfigurationJson = table.Column<string>(type: "jsonb", nullable: false)
         }, constraints: table => table.PrimaryKey("PK_WorkflowConfigurations", x => x.Id));
         migrationBuilder.CreateIndex("IX_WorkflowConfigurations_TenantId_DefinitionVersionId", "WorkflowConfigurations",
-            new[] { "TenantId", "DefinitionVersionId" }, schema: "Application", unique: true);
+            new[] { "TenantId", "DefinitionVersionId" }, schema: ApplicationDbContext.Schema, unique: true);
     }
-    protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.DropTable("WorkflowConfigurations", "Application");
+    protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.DropTable("WorkflowConfigurations", ApplicationDbContext.Schema);
 }
