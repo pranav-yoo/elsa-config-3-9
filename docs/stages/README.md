@@ -46,7 +46,7 @@ Configurator                         Requester                 Approvers        
 |---|---|
 | `ilworkflow.API/Program.cs` | 0 |
 | `ilworkflow.API/Extensions/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
-| `ilworkflow.API/Extensions/DatabaseStartupExtensions.cs` | 0 |
+| `ilworkflow.API/Extensions/DevelopmentDatabaseExtensions.cs` | 0 |
 | `ilworkflow.API/Middleware/SwaggerSnakeCase.cs` | 0 (Swagger only) |
 | `ilworkflow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
 | `ilworkflow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |

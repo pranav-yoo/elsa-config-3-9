@@ -13,7 +13,6 @@ user tasks (inbox items with buttons such as Approve / Reject).
 | ilworkflow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
 | ilworkflow.API | `Program.cs`, controllers, middleware, settings. |
 | ilworkflow.UnitTests | Fast tests (no server, no database): `dotnet test ilworkflow.UnitTests`. |
-| changelogs/ | Liquibase changelog: every table (Elsa's and ours). The only place DDL runs. |
 | ilworkflow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
 
 ### Where things live
@@ -32,7 +31,7 @@ ilworkflow.Core/
 ilworkflow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
-  Persistence/              ApplicationDbContext (incl. table mapping), Migrations/ (source of the SQL; never run), UserTasks/ (PostgreSQL fixes)
+  Persistence/              ApplicationDbContext (incl. table mapping), Migrations/, UserTasks/ (PostgreSQL fixes)
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
 ilworkflow.API/
@@ -49,14 +48,11 @@ the class and method behind every step. See also the [architecture notes](docs/A
 
 ```powershell
 dotnet build ilworkflow.slnx
-# First setup only: settings, then the database and its schema (the app never creates or migrates it, see changelogs/README.md)
+# First setup only:
 pwsh -NoProfile -ExecutionPolicy Bypass -File ./Setup.ps1
-createdb -U postgres ilworkflow
-docker run --rm -v "${PWD}/changelogs:/liquibase/changelog" liquibase/liquibase:4.29.2 --changelog-file=db.changelog-master.yaml --search-path=/liquibase/changelog --url=jdbc:postgresql://host.docker.internal:5432/ilworkflow --username=postgres --password=<password> update
 dotnet run --project ilworkflow.API --launch-profile http
 ```
 
-After pulling a new changeset, run the `liquibase update` line again: the app refuses to start while a migration is missing.
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
 Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
 

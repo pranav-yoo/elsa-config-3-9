@@ -36,10 +36,9 @@ builder.Services.AddApi();             // ilworkflow.API/Extensions/ApiServiceCo
 
 ## 4. Database
 
-- No automatic migrations (ADR 0003): the database and every table come from the Liquibase changelog in `changelogs/`, and
-  Elsa's features run with `RunMigrations = false`. The app's database user only reads and writes rows.
-- `CheckDatabaseAsync` (`DatabaseStartupExtensions.cs`): read-only. For our context and Elsa's four, compares
-  `__EFMigrationsHistory` with the migrations this build knows; any missing one stops startup with its name.
+- `InitializeDevelopmentDatabaseAsync` (`DevelopmentDatabaseExtensions.cs`): in Development, creates the `ilworkflow` database if it is missing. Elsewhere the database must already exist.
+- Elsa applies **its own** migrations during startup (schemas `Elsa`, `UserTasks`, identity tables).
+- `Program.cs` then applies **our** migrations: `ApplicationDbContext.Database.MigrateAsync()` (schema `Application`, its own `__EFMigrationsHistory`).
 
 ## 5. The request pipeline (order matters)
 
