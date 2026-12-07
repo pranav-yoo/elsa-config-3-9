@@ -51,7 +51,7 @@ Approver token
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
 | ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
 | ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
-| Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
+| Program.cs | DI, middleware order and the startup schema check | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
 
@@ -95,7 +95,7 @@ Correction creates an assigned task for the original requester. Resubmit supplie
 
 Middleware runs after authentication/authorization and before native Elsa handlers. The configuration controller does not own native execute URLs; therefore endpoint validation alone would be bypassable if placed only there.
 
-`SwaggerPreview=true` is Development-only documentation mode. Application migrations are skipped along with Elsa's migrations. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
+`SwaggerPreview=true` is Development-only documentation mode. No database is used (the startup schema check is skipped). The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
 `TicketService.StartAsync` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
@@ -122,7 +122,7 @@ The native keyword-search predicate includes `Tags.Any`, which is not translatab
 
 Other 3.10 checks: `UserTasksFeature` now registers its own activities (our extra `AddActivitiesFrom<UserTask>()` was removed). The default notification sink and workflow resumer are still singletons, so they stay re-registered as scoped. `SiblingTaskFinalizer` is still needed: without it, tasks cancelled by a fork/join stay `Assigned` until the reconciliation worker runs.
 
-Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDefinitionRegistryGeneration` and `TenantScopedDefinitionIds`), so keep a database backup before upgrading; going back to 3.9 afterwards is not supported. A ticket created on 3.9.0 was resumed and completed on 3.10.3 during the upgrade check. Re-test these three items on every Elsa upgrade.
+Upgrading: Elsa's new EF migrations (3.10 added `WorkflowDefinitionRegistryGeneration` and `TenantScopedDefinitionIds`) become changesets in `changelogs/elsa/` run by Liquibase, so keep a database backup before upgrading; going back to 3.9 afterwards is not supported. A ticket created on 3.9.0 was resumed and completed on 3.10.3 during the upgrade check. Re-test these three items on every Elsa upgrade.
 
 ## Verification and remaining boundaries
 

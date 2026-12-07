@@ -1,8 +1,6 @@
 using Elsa.Extensions;
 using IlWorkflow.Core;
 using IlWorkflow.Infrastructure;
-using IlWorkflow.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.json", optional: false);
@@ -32,16 +30,9 @@ builder.Logging.AddSimpleConsole(options =>
 });
 
 var app = builder.Build();
-await app.InitializeDevelopmentDatabaseAsync(connectionString, swaggerPreview);
-app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL; Elsa startup migrations completed"));
-
-// Apply application migrations without touching Elsa's separate migration histories.
-// Preview is documentation-only and must work while PostgreSQL is unavailable.
-if (!swaggerPreview)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
-}
+// No automatic migrations: Liquibase owns the schema (changelogs/). This only checks, read-only, that it is up to date.
+await app.CheckDatabaseAsync(connectionString, swaggerPreview);
+app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL"));
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)

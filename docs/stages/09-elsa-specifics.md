@@ -32,5 +32,5 @@ Removed in the 3.10 upgrade (fixed upstream): the nullable-JSON repository decor
 
 ## Upgrading Elsa
 
-Elsa applies its own migrations at startup (3.10 added two), so back up the database first; going back afterwards is not supported.
+An Elsa upgrade can bring new migrations: add their changesets to `changelogs/elsa/` (see its README) and back up the database before running them; going back afterwards is not supported.
 After an upgrade, re-test the table above, and resume a ticket that was created on the old version.

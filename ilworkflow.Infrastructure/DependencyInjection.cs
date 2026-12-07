@@ -47,7 +47,8 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL unless in preview.</summary>
+    /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL unless in preview.
+    /// RunMigrations = false everywhere: Liquibase creates Elsa's tables too (changelogs/elsa), the app never runs DDL.</summary>
     private static void AddElsaEngine(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
         string connectionString, bool swaggerPreview)
     {
@@ -57,7 +58,7 @@ public static class DependencyInjection
                 {
                     identity.TokenOptions += options => configuration.GetSection("Identity:Tokens").Bind(options);
                     // Identity storage holds user accounts, password hashes and roles. User Tasks has its own storage below.
-                    if (!swaggerPreview) identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
+                    if (!swaggerPreview) identity.UseEntityFrameworkCore(ef => { ef.UsePostgreSql(connectionString); ef.RunMigrations = false; });
                     // A local admin account exists in Development only; production callers use uid tokens.
                     if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
                         .WithAdminUserName(configuration["Identity:Admin:UserName"] ?? "admin")
@@ -65,11 +66,11 @@ public static class DependencyInjection
                         .WithAdminPassword(configuration["Identity:Admin:Password"]!));
                 })
                 .UseDefaultAuthentication()
-                .UseWorkflowManagement(management => { if (!swaggerPreview) management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
-                .UseWorkflowRuntime(runtime => { if (!swaggerPreview) runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
+                .UseWorkflowManagement(management => { if (!swaggerPreview) management.UseEntityFrameworkCore(ef => { ef.UsePostgreSql(connectionString); ef.RunMigrations = false; }); })
+                .UseWorkflowRuntime(runtime => { if (!swaggerPreview) runtime.UseEntityFrameworkCore(ef => { ef.UsePostgreSql(connectionString); ef.RunMigrations = false; }); })
                 .UseWorkflowsApi()
                 // Tasks, candidate lists, revisions and audit events survive a restart.
-                .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
+                .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => { ef.UsePostgreSql(connectionString); ef.RunMigrations = false; }); })
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
                 .AddActivitiesFrom<TicketReview>()
                 .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
@@ -78,7 +79,8 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables (workflow configurations), kept in the "Application" schema with their own migration history.</summary>
+    /// <summary>Our own tables, in the "Application" schema. Liquibase creates them (changelogs/ilworkflow); the history table
+    /// is only read by the startup check.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
             provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", "Application")));
