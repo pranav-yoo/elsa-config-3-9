@@ -24,7 +24,7 @@ This repo folder (`ilworkflow.UI/`) already contains a working implementation. R
 
 ## Authentication (dev only)
 The UI uses only `/api/*`; it never calls Elsa's own API.
-1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
+1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), any key (the API does not check the signature; in production the company gateway validates the token). Send it as `Authorization: Bearer <token>`.
 2. Users: `GET /api/v1/users` with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only; `?role=Approver` filters).
 3. Selecting a user: sign a token with that user's `uid`.
 4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.

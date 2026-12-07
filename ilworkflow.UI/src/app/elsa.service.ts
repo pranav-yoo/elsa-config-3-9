@@ -2,8 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-// DEV ONLY: mirrors UserToken:SigningKey in ilworkflow.API appsettings.Development.json. Signing tokens in the browser
-// exposes the key — in production your sign-in backend issues the user token and this file must not ship.
+// DEV ONLY: the API no longer checks the signature (the company gateway does), so any key works here.
+// In production the company sign-in issues the token and this file must not ship.
 export const DEV_CONFIG = {
   adminUser: 'admin',
   signingKey: 'dev-only-user-token-signing-key-change-me-0123456789',

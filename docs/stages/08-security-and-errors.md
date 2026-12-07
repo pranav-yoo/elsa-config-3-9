@@ -5,10 +5,10 @@
 | Token | Where it comes from | Handled by |
 |---|---|---|
 | Elsa login token | `POST /elsa/api/identity/login` (only when `ElsaApi:Enabled`, which Development turns on) | Elsa's default JWT handler |
-| User token | Signed by your own system with `UserToken:SigningKey` (HS256), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
+| User token | Validated by the company gateway in front of this API (the signature is not checked again here), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
 
 `UserTokenAuthentication` has three parts:
-- `AddUserTokenAuthentication`: registers the `UserToken` scheme (only when a signing key is configured).
+- `AddUserTokenAuthentication`: registers the `UserToken` scheme. It reads the token without checking its signature: the gateway did that, so the API must only be reachable through the gateway.
 - `IsUserToken`: routes a token with `uid` (or `name`/`email` from another issuer) to this scheme; everything else stays with Elsa.
 - `UseElsaUserClaimsAsync`: finds the Elsa user and **replaces** the token's claims with that user's ID, roles and permissions.
   Roles or "admin" claims inside the token are ignored.
