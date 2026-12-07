@@ -26,12 +26,15 @@ liquibase update --changelog-file=db.changelog-master.yaml \
 
 ```bash
 createdb -U postgres ilworkflow
-docker run --rm --network host -v "$PWD/changelogs:/liquibase/changelog" liquibase/liquibase \
+docker run --rm -v "$PWD/changelogs:/liquibase/changelog" liquibase/liquibase:4.29.2 \
   --changelog-file=db.changelog-master.yaml --search-path=/liquibase/changelog \
-  --url=jdbc:postgresql://localhost:5432/ilworkflow --username=postgres --password=<...> update
+  --url=jdbc:postgresql://host.docker.internal:5432/ilworkflow --username=postgres --password=<...> update
 ```
 
-Without Docker, the files are plain SQL: run them with `psql -f` in the order of `db.changelog-master.yaml` (each file is
+`host.docker.internal` reaches PostgreSQL on your machine from Docker Desktop (Windows, Mac). On Linux add
+`--add-host=host.docker.internal:host-gateway`, or use `--network host` with `localhost`.
+
+Without Docker, the files are plain SQL: run them with `psql -1 -f` (one transaction per file, as Liquibase does) in the order of `db.changelog-master.yaml` (each file is
 safe to run once; Liquibase is what remembers which ran).
 
 **A database that the old app already migrated at startup**: mark everything as applied without running it, once:
@@ -51,7 +54,7 @@ dotnet ef migrations script --no-transactions --context ApplicationDbContext    
 ```
 
 That prints every migration of the context; copy the part after the previous migration's `__EFMigrationsHistory` insert
-into a new file (with the schema/history-table preamble only if the file is the context's first), add the two header lines,
+into a new file (keeping a schema/history-table preamble is harmless: it uses IF NOT EXISTS), add the three header lines,
 and append it to `db.changelog-master.yaml`. Then revert the package reference.
 
 - Ours: `ilworkflow/003_<description>.sql`, `--changeset ilworkflow:003_<description> splitStatements:false`.

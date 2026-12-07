@@ -52,7 +52,7 @@ dotnet build ilworkflow.slnx
 # First setup only: settings, then the database and its schema (the app never creates or migrates it, see changelogs/README.md)
 pwsh -NoProfile -ExecutionPolicy Bypass -File ./Setup.ps1
 createdb -U postgres ilworkflow
-docker run --rm --network host -v "${PWD}/changelogs:/liquibase/changelog" liquibase/liquibase --changelog-file=db.changelog-master.yaml --search-path=/liquibase/changelog --url=jdbc:postgresql://localhost:5432/ilworkflow --username=postgres --password=<password> update
+docker run --rm -v "${PWD}/changelogs:/liquibase/changelog" liquibase/liquibase:4.29.2 --changelog-file=db.changelog-master.yaml --search-path=/liquibase/changelog --url=jdbc:postgresql://host.docker.internal:5432/ilworkflow --username=postgres --password=<password> update
 dotnet run --project ilworkflow.API --launch-profile http
 ```
 

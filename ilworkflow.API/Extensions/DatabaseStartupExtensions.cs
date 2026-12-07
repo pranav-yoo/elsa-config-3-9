@@ -30,14 +30,12 @@ public static class DatabaseStartupExtensions
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         // Our context and the four Elsa contexts we use. Each reads only its __EFMigrationsHistory table (SELECT).
-        DbContext[] contexts =
-        [
-            services.GetRequiredService<ApplicationDbContext>(),
-            await services.GetRequiredService<IDbContextFactory<IdentityElsaDbContext>>().CreateDbContextAsync(),
-            await services.GetRequiredService<IDbContextFactory<ManagementElsaDbContext>>().CreateDbContextAsync(),
-            await services.GetRequiredService<IDbContextFactory<RuntimeElsaDbContext>>().CreateDbContextAsync(),
-            await services.GetRequiredService<IDbContextFactory<UserTasksElsaDbContext>>().CreateDbContextAsync(),
-        ];
+        // Factory-made contexts are not owned by the scope, so dispose them ourselves.
+        await using var identity = await services.GetRequiredService<IDbContextFactory<IdentityElsaDbContext>>().CreateDbContextAsync();
+        await using var management = await services.GetRequiredService<IDbContextFactory<ManagementElsaDbContext>>().CreateDbContextAsync();
+        await using var runtime = await services.GetRequiredService<IDbContextFactory<RuntimeElsaDbContext>>().CreateDbContextAsync();
+        await using var userTasks = await services.GetRequiredService<IDbContextFactory<UserTasksElsaDbContext>>().CreateDbContextAsync();
+        DbContext[] contexts = [services.GetRequiredService<ApplicationDbContext>(), identity, management, runtime, userTasks];
         var missing = new List<string>();
         foreach (var context in contexts)
         {
