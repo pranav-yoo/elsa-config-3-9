@@ -85,3 +85,6 @@ databaseChangeLog:
   - include:
       file: ilworkflow/002_member_groups.sql
       relativeToChangelogFile: true
+  - include:
+      file: ilworkflow/003_snake_case_names.sql
+      relativeToChangelogFile: true

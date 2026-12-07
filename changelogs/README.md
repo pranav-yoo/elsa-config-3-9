@@ -7,7 +7,7 @@ app user are the DBA's job and are not in these files.
 ```
 db.changelog-master.yaml              explicit include order: Elsa's contexts first, then ours
 elsa/<context>/<ElsaMigrationId>.sql   Elsa's own migrations (identity, management, runtime, usertasks)
-ilworkflow/NNN_<description>.sql       our migrations (ApplicationDbContext, schema "Application")
+ilworkflow/NNN_<description>.sql       our migrations (ApplicationDbContext, schema `application`, snake_case names)
 ```
 
 Each file is one changeset in Liquibase formatted SQL (`--changeset ilworkflow:<id> splitStatements:false`: EF's

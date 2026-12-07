@@ -79,11 +79,11 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables, in the "Application" schema. Liquibase creates them (changelogs/ilworkflow); the history table
+    /// <summary>Our own tables, in the "application" schema. Liquibase creates them (changelogs/ilworkflow); the history table
     /// is only read by the startup check.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
-            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", "Application")));
+            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
