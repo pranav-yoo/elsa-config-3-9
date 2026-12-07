@@ -42,23 +42,50 @@ safe to run once; Liquibase is what remembers which ran).
 
 ## Add a changeset
 
-The EF migration classes stay the source of the SQL; nothing runs them. To get a new migration's SQL (ours, or Elsa's after
-an Elsa upgrade), temporarily, without committing either:
+The SQL comes from EF migration classes; nothing runs them. Elsa's classes ship inside the Elsa NuGet packages, ours are in
+`ilworkflow.Infrastructure/Persistence/Migrations`. The files in `elsa/` were generated once from Elsa 3.10.3 and are
+committed like any other file; nothing regenerates them at build or startup.
+
+Tooling (temporary, never committed; `dotnet add` also edits `Directory.Packages.props`):
 
 ```bash
 dotnet tool install --global dotnet-ef
 dotnet add ilworkflow.API package Microsoft.EntityFrameworkCore.Design --version <EF Core version>
 cd ilworkflow.API   # with ConnectionStrings:Elsa and Identity:Tokens:SigningKey set (no connection is made)
-dotnet ef migrations script --no-transactions --context ApplicationDbContext      # or IdentityElsaDbContext,
-                                                                                  # ManagementElsaDbContext, RuntimeElsaDbContext, UserTasksElsaDbContext
+# ... commands below ...
+git checkout ../Directory.Packages.props ilworkflow.API.csproj
 ```
 
-That prints every migration of the context; copy the part after the previous migration's `__EFMigrationsHistory` insert
-into a new file (keeping a schema/history-table preamble is harmless: it uses IF NOT EXISTS), add the three header lines,
-and append it to `db.changelog-master.yaml`. Then revert the package reference.
+### After an Elsa upgrade
 
-- Ours: `ilworkflow/003_<description>.sql`, `--changeset ilworkflow:003_<description> splitStatements:false`.
-- Elsa's: `elsa/<context>/<ElsaMigrationId>.sql`, `--changeset ilworkflow:<ElsaMigrationId> splitStatements:false`.
+1. Bump the Elsa version in `Directory.Packages.props` and build.
+2. Start the app against a database at the old version: the startup check fails and lists every new Elsa migration
+   (`RuntimeElsaDbContext: 20270101000000_V3_11, ...`). That list is exactly what needs a changeset.
+3. For each context in that list, script from the last migration already in `elsa/<context>/` (one file per new
+   migration):
+
+   ```bash
+   dotnet ef migrations script <last file name> <new migration id> --context RuntimeElsaDbContext --no-transactions
+   ```
+
+4. Save each output as `elsa/<context>/<new migration id>.sql` with the header lines (copy them from any file there), append
+   it to `db.changelog-master.yaml` after that context's last Elsa file, and run Liquibase.
+
+Read the new SQL before it ships: a new Elsa migration can rewrite a big table (for example a new non-null column with a
+default), which your DBA may want to schedule.
+
+### Ours
+
+Add a migration class in `Persistence/Migrations` (12-digit id, so `dotnet ef ... <from>` cannot find ours by id), then:
+
+```bash
+dotnet ef migrations script --no-transactions --context ApplicationDbContext
+```
+
+That prints every migration of our context; copy the part after the previous migration's `__EFMigrationsHistory` insert
+into `ilworkflow/NNN_<description>.sql` (`--changeset ilworkflow:NNN_<description> splitStatements:false`) and append
+it to `db.changelog-master.yaml`. Name new tables and columns in snake_case with `ToTable`/`HasColumnName` in
+`ApplicationDbContext`.
 
 Never edit a file Liquibase has already run anywhere: add a new changeset instead (Liquibase checks each file's checksum).
 Elsa's Labels, Alterations and Tenants contexts are not here because we do not use those modules.
