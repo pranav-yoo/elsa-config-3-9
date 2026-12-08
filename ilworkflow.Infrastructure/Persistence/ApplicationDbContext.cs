@@ -44,7 +44,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             // A name is unique among live groups only, so a deleted group's name can be used again.
             row.HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("is_deleted = false")
                 .HasDatabaseName("ix_member_groups_tenant_id_name");
-            row.HasMany(x => x.Users).WithOne().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade)
+            // Soft delete, the one place: every query skips deleted groups and their memberships. A read that must see them
+            // says so with IgnoreQueryFilters().
+            row.HasQueryFilter(x => !x.IsDeleted);
+            row.HasMany(x => x.Users).WithOne(x => x.Group).HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("fk_member_group_users_member_groups_group_id");
         });
 
@@ -56,6 +59,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.UserId).HasColumnName("user_id");
             // The key starts with group_id; this index makes "which groups is this user in" fast (asked on every request).
             row.HasIndex(x => x.UserId).HasDatabaseName("ix_member_group_users_user_id");
+            row.HasQueryFilter(x => !x.Group.IsDeleted);
         });
     }
 }

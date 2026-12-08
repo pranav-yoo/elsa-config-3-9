@@ -5,8 +5,7 @@ using Elsa.Identity.Models;
 using Elsa.Workflows;
 using FluentValidation;
 using IlWorkflow.Contracts.Users;
-using IlWorkflow.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using IlWorkflow.Infrastructure.Groups;
 
 namespace IlWorkflow.Infrastructure.Users;
 
@@ -14,20 +13,19 @@ namespace IlWorkflow.Infrastructure.Users;
 /// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.
 /// Configurators manage users (UsersController's policy on POST); configurators and anyone who may assign tasks (user-tasks:assign) may list them.
 /// </summary>
-public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db)
+public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, MemberGroups groups)
 {
     /// <summary>Creates (no id) or updates (with id) a user. Returns the saved user, or null when it was deleted.</summary>
     public async Task<UserSummary?> SaveAsync(ClaimsPrincipal caller, SaveUserRequest request, CancellationToken ct)
     {
         var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
-        var tenant = caller.FindFirstValue("tenant") ?? "";
-        await new SaveUserRequestValidator(users, roles, db, callerId, tenant).ValidateAndThrowAsync(request, ct);
+        await new SaveUserRequestValidator(users, roles, groups, callerId).ValidateAndThrowAsync(request, ct);
 
         if (request.Deleted)
         {
             // Elsa users have no "deleted" flag, so the user is removed, together with their group memberships.
             await users.DeleteAsync(new UserFilter { Id = request.Id }, ct);
-            await db.MemberGroupUsers.Where(member => member.UserId == request.Id).ExecuteDeleteAsync(ct);
+            await groups.RemoveUserAsync(request.Id!, ct);
             return null;
         }
 
@@ -46,12 +44,9 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
 
         // A new user can be put in groups in the same call (the groups were checked above). Elsa stores the user and we
         // store memberships, so this is a second save: if it fails, the user exists in no group and can be added later.
-        foreach (var groupId in (request.Groups ?? []).Distinct())
-            db.MemberGroupUsers.Add(new MemberGroupUser { GroupId = groupId, UserId = user.Id });
-        await db.SaveChangesAsync(ct);
         if (request.Groups is null) return ToSummary(user);
-        var groups = await GroupsOfAsync([user.Id], ct);
-        return ToSummary(user) with { Groups = groups.GetValueOrDefault(user.Id, []) };
+        await groups.AddUserAsync(user.Id, request.Groups, ct);
+        return ToSummary(user) with { Groups = (await groups.GroupsOfAsync([user.Id], ct)).GetValueOrDefault(user.Id, []) };
     }
 
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
@@ -72,20 +67,8 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
             .ToArray();
         if (!includeGroups || found.Length == 0) return found;
 
-        var groups = await GroupsOfAsync(found.Select(user => user.Id).ToArray(), ct);
-        return found.Select(user => user with { Groups = groups.GetValueOrDefault(user.Id, []) }).ToArray();
-    }
-
-    // The non-deleted groups of these users, in ONE query (the UserId index on MemberGroupUsers), never one per user.
-    private async Task<Dictionary<string, UserGroup[]>> GroupsOfAsync(string[] userIds, CancellationToken ct)
-    {
-        var rows = await db.MemberGroupUsers.AsNoTracking()
-            .Where(member => userIds.Contains(member.UserId))
-            .Join(db.MemberGroups.Where(group => !group.IsDeleted), member => member.GroupId, group => group.Id,
-                (member, group) => new { member.UserId, group.Id, group.Name })
-            .ToListAsync(ct);
-        return rows.GroupBy(row => row.UserId)
-            .ToDictionary(user => user.Key, user => user.OrderBy(row => row.Name).Select(row => new UserGroup(row.Id, row.Name)).ToArray());
+        var groupsOfUsers = await groups.GroupsOfAsync(found.Select(user => user.Id).ToArray(), ct);
+        return found.Select(user => user with { Groups = groupsOfUsers.GetValueOrDefault(user.Id, []) }).ToArray();
     }
 
     private static UserSummary ToSummary(User user) => new(user.Id, user.Name, user.Roles.FirstOrDefault());

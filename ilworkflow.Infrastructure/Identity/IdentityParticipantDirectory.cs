@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Elsa.Identity.Contracts;
 using Elsa.Identity.Models;
 using Elsa.UserTasks.Contracts;
@@ -25,7 +26,7 @@ public sealed class IdentityParticipantDirectory(IUserProvider users, Applicatio
     }
 
     private async Task<string?> NameAsync(ParticipantReference participant, CancellationToken ct) => participant.Type == UserTaskParticipantType.Group
-        ? (await db.MemberGroups.FindAsync([participant.Id], ct))?.Name
+        ? await db.MemberGroups.IgnoreQueryFilters().Where(group => group.Id == participant.Id).Select(group => group.Name).FirstOrDefaultAsync(ct) // deleted groups keep their name on old tasks
         : (await users.FindAsync(new UserFilter { Id = participant.Id }, ct))?.Name;
 
     public Task<ParticipantSearchResult> SearchAsync(UserTaskParticipantQuery query, CancellationToken cancellationToken) =>

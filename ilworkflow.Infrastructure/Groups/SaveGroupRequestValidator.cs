@@ -40,14 +40,14 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
 
     private async Task CheckGroupExistsAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
     {
-        if (!await _db.MemberGroups.AnyAsync(group => group.Id == request.Id && group.TenantId == _tenant && !group.IsDeleted, ct))
+        if (!await _db.MemberGroups.AnyAsync(group => group.Id == request.Id && group.TenantId == _tenant, ct))
             context.AddFailure($"Group '{request.Id}' does not exist.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
     {
         var name = request.Name!.Trim();
-        if (await _db.MemberGroups.AnyAsync(group => group.TenantId == _tenant && !group.IsDeleted && group.Name == name && group.Id != request.Id, ct))
+        if (await _db.MemberGroups.AnyAsync(group => group.TenantId == _tenant && group.Name == name && group.Id != request.Id, ct))
             context.AddFailure($"A group named '{name}' already exists.");
     }
 

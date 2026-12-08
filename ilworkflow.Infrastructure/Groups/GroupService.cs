@@ -44,7 +44,7 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
     {
         var tenant = Tenant(caller);
         var groups = await db.MemberGroups.Include(x => x.Users)
-            .Where(x => x.TenantId == tenant && !x.IsDeleted && (id == null || x.Id == id))
+            .Where(x => x.TenantId == tenant && (id == null || x.Id == id))
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
         if (id is not null && groups.Count == 0) throw new ApiException(404, $"Group '{id}' does not exist.");

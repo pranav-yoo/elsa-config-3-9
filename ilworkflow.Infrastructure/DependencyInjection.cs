@@ -108,7 +108,8 @@ public static class DependencyInjection
         services.AddUserTokenAuthentication(configuration);
         services.AddScoped<ITaskPermissions, TaskPermissions>();
         // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
-        services.AddScoped<IMemberGroups, MemberGroups>();
+        services.AddScoped<MemberGroups>();
+        services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
         services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<GroupService>();
         services.AddScoped<UserService>();

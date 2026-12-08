@@ -19,4 +19,6 @@ public sealed class MemberGroupUser
 {
     public string GroupId { get; set; } = "";
     public string UserId { get; set; } = "";
+    /// <summary>The group this membership belongs to (lets the soft-delete filter hide memberships of deleted groups).</summary>
+    public MemberGroup Group { get; set; } = null!;
 }
