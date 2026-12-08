@@ -29,8 +29,8 @@ Workflow output (written through `TicketState`):
 `GET /api/v1/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
 
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
-2. Configurators (`PermissionChecks.IsConfigurator`) → yes.
-3. The requester → yes.
-4. A member of the version's `monitor_groups` (from the user's `groups` claims) → yes.
-5. Anyone who has, could claim, or once handled one of its tasks → yes. This asks Elsa's task repository with the
+2. `WorkflowAccess.CanRead` (pure, unit tested in `WorkflowAccessTests`): configurators, the requester, or a member of
+   the version's `monitor_groups` (from the user's `groups` claims) → yes. The same module answers who may raise
+   (`CanSubmit`, `CanRaise`) and list (`CanListAll`, `IsMonitor`) tickets for `TicketService`.
+3. Anyone who has, could claim, or once handled one of its tasks → yes. This asks Elsa's task repository with the
    user's own scope and `Limit = 1`; it never loads all tasks.

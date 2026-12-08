@@ -32,13 +32,12 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     {
         await new StartTicketRequestValidator().ValidateAndThrowAsync(request, ct);
         var me = Caller.From(caller);
-        if (!me.Can("workflows/definitions", "execute")) throw new ApiException(403, "Workflow execute permission is required.");
+        if (!WorkflowAccess.CanSubmit(me)) throw new ApiException(403, "Workflow execute permission is required.");
         var requester = me.Id;
         if (string.IsNullOrWhiteSpace(requester)) throw new ApiException(403, "A stable authenticated user ID is required.");
 
         var (versionId, setup) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId, ct);
-        // requester_groups: when given, only their members (and configurators) may raise tickets for this workflow.
-        if (setup.RequesterGroups is { Length: > 0 } allowed && !me.IsConfigurator && !allowed.Any(me.Groups.Contains))
+        if (!WorkflowAccess.CanRaise(me, setup))
             throw new ApiException(403, "Only members of this workflow's requester groups can raise tickets for it.");
 
         // Only the attributes this version declares, each of its type.
@@ -91,12 +90,12 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
         string[] versionIds;
         if (scope == "all")
         {
-            if (!me.IsConfigurator) throw new ApiException(403, "Only configurators can list every ticket.");
+            if (!WorkflowAccess.CanListAll(me)) throw new ApiException(403, "Only configurators can list every ticket.");
             versionIds = versions.Select(x => x.DefinitionVersionId).ToArray();
         }
         else if (scope == "monitored")
         {
-            versionIds = versions.Where(x => (ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).MonitorGroups ?? []).Any(me.Groups.Contains))
+            versionIds = versions.Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
                 .Select(x => x.DefinitionVersionId).ToArray();
         }
         else throw new ApiException(400, "scope must be monitored or all.");

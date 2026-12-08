@@ -74,6 +74,7 @@ Configurator                         Requester                 Approvers        
 | `ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs` | 4, 5 |
 | `ilworkflow.Infrastructure/Workflows/SiblingTaskFinalizer.cs` | 6, 9 |
 | `ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs` | 7 |
+| `ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs` | 3, 7 |
 | `ilworkflow.Infrastructure/Authorization/PermissionChecks.cs` | 8 |
 | `ilworkflow.Infrastructure/Authentication/UserTokenAuthentication.cs` | 8 |
 | `ilworkflow.Infrastructure/Identity/ApproverDirectory.cs` | 1, 4 |

@@ -27,14 +27,14 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         var tenant = caller.Tenant;
         if ((instance.TenantId ?? "") != tenant) return false;
 
-        // 2. Configurators and the requester may always read it.
-        if (caller.IsConfigurator) return true;
-        if (caller.Id is not null && TicketState.GetRequester(instance.WorkflowState.Output) == caller.Id) return true;
+        // 2. Configurators, the requester and monitors (of the configuration version this instance runs).
+        var configuration = await db.WorkflowConfigurations.AsNoTracking()
+            .Where(x => x.TenantId == tenant && x.DefinitionVersionId == instance.DefinitionVersionId)
+            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
+        var setup = configuration is null ? NoSetup : ConfigurationJson.Read<WorkflowSetup>(configuration);
+        if (WorkflowAccess.CanRead(caller, TicketState.GetRequester(instance.WorkflowState.Output), setup)) return true;
 
-        // 3. Members of the workflow's monitor groups (of the configuration version this instance runs).
-        if (await IsWorkflowMonitorAsync(instance.DefinitionVersionId, caller.Groups, ct)) return true;
-
-        // 4. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
+        // 3. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
         //    scope (never load all tasks and filter afterwards). History lets previous participants follow the ticket.
         var actor = await identities.ResolveAsync(user, ct);
         if (actor is null) return false;
@@ -48,13 +48,6 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         return false;
     }
 
-    private async Task<bool> IsWorkflowMonitorAsync(string definitionVersionId, IReadOnlySet<string> userGroups, CancellationToken ct)
-    {
-        if (userGroups.Count == 0) return false;
-        var configuration = await db.WorkflowConfigurations.Where(x => x.DefinitionVersionId == definitionVersionId)
-            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
-        if (configuration is null) return false;
-        var setup = ConfigurationJson.Read<WorkflowSetup>(configuration);
-        return (setup.MonitorGroups ?? []).Any(userGroups.Contains);
-    }
+    /// <summary>Stands in for a missing configuration: nobody monitors it.</summary>
+    private static readonly WorkflowSetup NoSetup = new("", []);
 }
