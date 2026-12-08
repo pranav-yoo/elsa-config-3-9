@@ -51,9 +51,6 @@ Configurator                         Requester                 Approvers        
 | `ilworkflow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
 | `ilworkflow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
 | `ilworkflow.API/Controllers/WorkflowConfigurationController.cs` | 1, 2 |
-| `ilworkflow.API/Controllers/AttributeConfigurationController.cs` | 1 (attribute versions) |
-| `ilworkflow.Core/AttributeConfigurations/*` | 1 |
-| `ilworkflow.Infrastructure/AttributeConfigurations/AttributeConfigurationService.cs` | 1 |
 | `ilworkflow.API/Controllers/TasksController.cs` | 4 |
 | `ilworkflow.API/Common/ApiResultHelper.cs` | 8 (response envelope) |
 | `ilworkflow.Contracts/WorkflowConfigurations/Model/*` | 1 (the setup JSON) |

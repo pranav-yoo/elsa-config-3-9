@@ -25,7 +25,6 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Workflow-Configuration.http+Ticket-Workflow.http")]
     [InlineData("Assignment-Policies.http")]
     [InlineData("Attribute-Rules.http")]
-    [InlineData("Attribute-Configuration.http")]
     [InlineData("Fork-Join-Example.http")]
     [InlineData("Parallel-Approvals.http")]
     [InlineData("Groups.http")]

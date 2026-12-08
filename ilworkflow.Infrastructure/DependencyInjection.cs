@@ -41,7 +41,6 @@ public static class DependencyInjection
         services.AddIdentityAdapters(configuration);
 
         services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
-        services.AddScoped<IAttributeConfigurationService, AttributeConfigurations.AttributeConfigurationService>();
         services.AddSingleton<WorkflowDefinitionBuilder>();
         services.AddScoped<WorkflowAccessService>();
         services.AddScoped<IlWorkflow.Infrastructure.Tickets.TicketService>();
