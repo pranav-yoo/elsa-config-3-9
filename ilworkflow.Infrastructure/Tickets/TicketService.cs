@@ -31,13 +31,14 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     public async Task<TicketResponse> StartAsync(ClaimsPrincipal caller, StartTicketRequest request, CancellationToken ct)
     {
         await new StartTicketRequestValidator().ValidateAndThrowAsync(request, ct);
-        if (!PermissionChecks.HasPermission(caller, "workflows/definitions", "execute")) throw new ApiException(403, "Workflow execute permission is required.");
-        var requester = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
+        var me = Caller.From(caller);
+        if (!me.Can("workflows/definitions", "execute")) throw new ApiException(403, "Workflow execute permission is required.");
+        var requester = me.Id;
         if (string.IsNullOrWhiteSpace(requester)) throw new ApiException(403, "A stable authenticated user ID is required.");
 
         var (versionId, setup) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId, ct);
         // requester_groups: when given, only their members (and configurators) may raise tickets for this workflow.
-        if (setup.RequesterGroups is { Length: > 0 } allowed && !PermissionChecks.IsConfigurator(caller) && !allowed.Any(GroupClaims.Of(caller).Contains))
+        if (setup.RequesterGroups is { Length: > 0 } allowed && !me.IsConfigurator && !allowed.Any(me.Groups.Contains))
             throw new ApiException(403, "Only members of this workflow's requester groups can raise tickets for it.");
 
         // Only the attributes this version declares, each of its type.
@@ -81,7 +82,8 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     public async Task<TicketPage> ListAsync(ClaimsPrincipal caller, TicketListRequest request, CancellationToken ct)
     {
         var scope = request.Scope;
-        var tenant = caller.FindFirstValue("tenant") ?? "";
+        var me = Caller.From(caller);
+        var tenant = me.Tenant;
         // shortcut: reads every configuration row of the tenant (one per version); fine for hundreds of versions, index monitor groups if that grows.
         var versions = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == tenant)
             .Select(x => new { x.DefinitionVersionId, x.ConfigurationJson }).ToListAsync(ct);
@@ -89,13 +91,12 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
         string[] versionIds;
         if (scope == "all")
         {
-            if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can list every ticket.");
+            if (!me.IsConfigurator) throw new ApiException(403, "Only configurators can list every ticket.");
             versionIds = versions.Select(x => x.DefinitionVersionId).ToArray();
         }
         else if (scope == "monitored")
         {
-            var groups = GroupClaims.Of(caller);
-            versionIds = versions.Where(x => (ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).MonitorGroups ?? []).Any(groups.Contains))
+            versionIds = versions.Where(x => (ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).MonitorGroups ?? []).Any(me.Groups.Contains))
                 .Select(x => x.DefinitionVersionId).ToArray();
         }
         else throw new ApiException(400, "scope must be monitored or all.");
@@ -129,7 +130,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     public async Task<IReadOnlyList<TicketTask>> GetTasksAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
-        var tenant = caller.FindFirstValue("tenant") ?? "";
+        var tenant = Caller.From(caller).Tenant;
         var actor = await identities.ResolveAsync(caller, ct) ?? throw new ApiException(403, "Unknown task user.");
         // Elsa's list cannot be scoped to "tasks I may read", so read the ticket's tasks and keep only those the caller could open
         // (Elsa's own rules plus the monitor grant, see TaskAccessPolicy).

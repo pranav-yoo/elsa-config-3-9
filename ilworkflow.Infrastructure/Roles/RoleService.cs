@@ -18,7 +18,7 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
 
         var role = request.Id is { Length: > 0 }
             ? (await roles.FindAsync(new RoleFilter { Id = request.Id }, ct))!
-            : new Role { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") ?? "" };
+            : new Role { Id = ids.GenerateId(), TenantId = Caller.From(caller).Tenant };
         role.Name = request.Name!.Trim();
         role.Permissions = [.. (request.Permissions ?? []).Distinct()];
 

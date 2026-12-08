@@ -23,16 +23,16 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         // 1. The instance must exist and belong to the caller's organization.
         var instance = await instances.FindAsync(new WorkflowInstanceFilter { Id = id }, ct);
         if (instance is null) return false;
-        var tenant = user.FindFirstValue("tenant") ?? "";
+        var caller = Caller.From(user);
+        var tenant = caller.Tenant;
         if ((instance.TenantId ?? "") != tenant) return false;
 
         // 2. Configurators and the requester may always read it.
-        if (PermissionChecks.IsConfigurator(user)) return true;
-        var subject = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        if (subject is not null && TicketState.GetRequester(instance.WorkflowState.Output) == subject) return true;
+        if (caller.IsConfigurator) return true;
+        if (caller.Id is not null && TicketState.GetRequester(instance.WorkflowState.Output) == caller.Id) return true;
 
         // 3. Members of the workflow's monitor groups (of the configuration version this instance runs).
-        if (await IsWorkflowMonitorAsync(instance.DefinitionVersionId, GroupClaims.Of(user), ct)) return true;
+        if (await IsWorkflowMonitorAsync(instance.DefinitionVersionId, caller.Groups, ct)) return true;
 
         // 4. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
         //    scope (never load all tasks and filter afterwards). History lets previous participants follow the ticket.
@@ -48,7 +48,7 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         return false;
     }
 
-    private async Task<bool> IsWorkflowMonitorAsync(string definitionVersionId, HashSet<string> userGroups, CancellationToken ct)
+    private async Task<bool> IsWorkflowMonitorAsync(string definitionVersionId, IReadOnlySet<string> userGroups, CancellationToken ct)
     {
         if (userGroups.Count == 0) return false;
         var configuration = await db.WorkflowConfigurations.Where(x => x.DefinitionVersionId == definitionVersionId)

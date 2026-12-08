@@ -1,4 +1,3 @@
-using System.Security.Claims;
 
 namespace IlWorkflow.API.Middleware;
 
@@ -17,7 +16,7 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
     public Task InvokeAsync(HttpContext http)
     {
         var path = http.Request.Path.Value ?? "";
-        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(http.User.FindFirstValue("tenant")))
+        if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && Caller.From(http.User).Tenant != "")
             throw new ApiException(403, "This version supports the default organization only.");
 
         var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);

@@ -14,7 +14,7 @@ public sealed class GroupClaims(MemberGroups groups) : IClaimsTransformation
 
     public async Task<ClaimsPrincipal> TransformAsync(ClaimsPrincipal principal)
     {
-        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? principal.FindFirstValue("sub");
+        var userId = Caller.From(principal).Id;
         // ASP.NET may call this more than once per request: add the claims only once.
         if (userId is null || principal.HasClaim(claim => claim.Type == Type)) return principal;
 
@@ -22,7 +22,4 @@ public sealed class GroupClaims(MemberGroups groups) : IClaimsTransformation
         principal.AddIdentity(new ClaimsIdentity(groupsOfUser.Select(group => new Claim(Type, group.Id))));
         return principal;
     }
-
-    /// <summary>The group ids of a signed-in user (added by <see cref="TransformAsync"/>).</summary>
-    public static HashSet<string> Of(ClaimsPrincipal user) => user.FindAll(Type).Select(claim => claim.Value).ToHashSet();
 }

@@ -14,7 +14,7 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
     /// <summary>Creates (no id) or updates (with id) a group. Returns the saved group, or null when it was deleted.</summary>
     public async Task<GroupResponse?> SaveAsync(ClaimsPrincipal caller, SaveGroupRequest request, CancellationToken ct)
     {
-        var tenant = Tenant(caller);
+        var tenant = Caller.From(caller).Tenant;
         await new SaveGroupRequestValidator(db, users, tenant).ValidateAndThrowAsync(request, ct);
 
         var group = request.Id is { Length: > 0 }
@@ -42,7 +42,7 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
     /// <summary>One group (with <paramref name="id"/>) or every group of the caller's tenant, each with its users.</summary>
     public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, CancellationToken ct)
     {
-        var tenant = Tenant(caller);
+        var tenant = Caller.From(caller).Tenant;
         var groups = await db.MemberGroups.Include(x => x.Users)
             .Where(x => x.TenantId == tenant && (id == null || x.Id == id))
             .OrderBy(x => x.Name)
@@ -61,6 +61,4 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
             members.Add(new(member.UserId, (await users.FindAsync(new UserFilter { Id = member.UserId }, ct))?.Name ?? member.UserId));
         return new(group.Id, group.Name, group.Description, [.. members]);
     }
-
-    private static string Tenant(ClaimsPrincipal caller) => caller.FindFirstValue("tenant") ?? "";
 }

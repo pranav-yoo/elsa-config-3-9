@@ -18,8 +18,8 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
     /// <summary>Creates (no id) or updates (with id) a user. Returns the saved user, or null when it was deleted.</summary>
     public async Task<UserSummary?> SaveAsync(ClaimsPrincipal caller, SaveUserRequest request, CancellationToken ct)
     {
-        var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
-        await new SaveUserRequestValidator(users, roles, groups, callerId).ValidateAndThrowAsync(request, ct);
+        var me = Caller.From(caller);
+        await new SaveUserRequestValidator(users, roles, groups, me.Id).ValidateAndThrowAsync(request, ct);
 
         if (request.Deleted)
         {
@@ -31,7 +31,7 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
 
         var user = request.Id is { Length: > 0 }
             ? (await users.FindAsync(new UserFilter { Id = request.Id }, ct))!
-            : new User { Id = ids.GenerateId(), TenantId = caller.FindFirstValue("tenant") ?? "" };
+            : new User { Id = ids.GenerateId(), TenantId = me.Tenant };
         user.Name = request.Name!.Trim();
         if (!string.IsNullOrWhiteSpace(request.Role)) user.Roles = [request.Role]; // Elsa stores a list; ours always has one
         if (!string.IsNullOrEmpty(request.Password))
@@ -54,7 +54,8 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
     /// (one extra query for the whole page; none when false). Never returns passwords.</summary>
     public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, bool includeGroups, CancellationToken ct)
     {
-        if (!PermissionChecks.IsConfigurator(caller) && !PermissionChecks.HasPermission(caller, "user-tasks", "assign"))
+        var me = Caller.From(caller);
+        if (!me.IsConfigurator && !me.Can("user-tasks", "assign"))
             throw new ApiException(403, "Only configurators and users who may assign tasks can list users.");
 
         // shortcut: loads every user and filters in memory; page it in the store if the directory grows past a few thousand.
