@@ -16,7 +16,7 @@ namespace IlWorkflow.API.Controllers;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
+[Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
 public sealed class RolesController(RoleService roles) : ControllerBase
 {
     /// <summary>Create a role (no id) or edit one (with id). Configurators only.</summary>
@@ -28,5 +28,5 @@ public sealed class RolesController(RoleService roles) : ControllerBase
     /// <param name="id">Optional: one role. Without it, every role.</param>
     [HttpGet]
     [ProducesResponseType(typeof(Result<RoleResponse[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get([FromQuery] string? id, CancellationToken ct) => ApiResultHelper.Ok(await roles.GetAsync(User, id, ct));
+    public async Task<IActionResult> Get([FromQuery] string? id, CancellationToken ct) => ApiResultHelper.Ok(await roles.GetAsync(id, ct));
 }

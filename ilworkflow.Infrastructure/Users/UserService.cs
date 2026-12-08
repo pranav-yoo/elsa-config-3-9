@@ -12,14 +12,13 @@ namespace IlWorkflow.Infrastructure.Users;
 
 /// <summary>
 /// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.
-/// Configurators manage users; configurators and anyone who may assign tasks (user-tasks:assign) may list them.
+/// Configurators manage users (UsersController's policy on POST); configurators and anyone who may assign tasks (user-tasks:assign) may list them.
 /// </summary>
 public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHasher hasher, IIdentityGenerator ids, ApplicationDbContext db)
 {
     /// <summary>Creates (no id) or updates (with id) a user. Returns the saved user, or null when it was deleted.</summary>
     public async Task<UserSummary?> SaveAsync(ClaimsPrincipal caller, SaveUserRequest request, CancellationToken ct)
     {
-        if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can manage users.");
         var callerId = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
         var tenant = caller.FindFirstValue("tenant") ?? "";
         await new SaveUserRequestValidator(users, roles, db, callerId, tenant).ValidateAndThrowAsync(request, ct);

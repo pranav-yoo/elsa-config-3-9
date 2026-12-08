@@ -21,6 +21,7 @@ public sealed class UsersController(UserService users) : ControllerBase
 {
     /// <summary>Create a user (no id), or edit or delete one (with id). Configurators only.</summary>
     [HttpPost]
+    [Authorize(Policy = "WorkflowConfigurator")]
     [ProducesResponseType(typeof(Result<UserSummary>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveUserRequest request, CancellationToken ct) =>
         await users.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "User deleted.");

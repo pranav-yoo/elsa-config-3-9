@@ -8,13 +8,12 @@ using IlWorkflow.Contracts.Roles;
 
 namespace IlWorkflow.Infrastructure.Roles;
 
-/// <summary>Create, edit and read Elsa roles (POST and GET /api/v1/roles). Elsa stores them; this class only adds our rules. Configurators only.</summary>
+/// <summary>Create, edit and read Elsa roles (POST and GET /api/v1/roles). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
 public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
 {
     /// <summary>Creates (no id) or updates (with id) a role.</summary>
     public async Task<RoleResponse> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
     {
-        RequireConfigurator(caller);
         await new SaveRoleRequestValidator(roles).ValidateAndThrowAsync(request, ct);
 
         var role = request.Id is { Length: > 0 }
@@ -28,18 +27,12 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
     }
 
     /// <summary>One role (with <paramref name="id"/>) or every role.</summary>
-    public async Task<RoleResponse[]> GetAsync(ClaimsPrincipal caller, string? id, CancellationToken ct)
+    public async Task<RoleResponse[]> GetAsync(string? id, CancellationToken ct)
     {
-        RequireConfigurator(caller);
         if (id is not null)
             return [ToResponse(await roles.FindAsync(new RoleFilter { Id = id }, ct) ?? throw new ApiException(404, $"Role '{id}' does not exist."))];
         return (await roles.FindManyAsync(new RoleFilter(), ct)).OrderBy(role => role.Name).Select(ToResponse).ToArray();
     }
 
     private static RoleResponse ToResponse(Role role) => new(role.Id, role.Name, [.. role.Permissions]);
-
-    private static void RequireConfigurator(ClaimsPrincipal caller)
-    {
-        if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can manage roles.");
-    }
 }
