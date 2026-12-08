@@ -8,6 +8,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<WorkflowConfiguration> WorkflowConfigurations => Set<WorkflowConfiguration>();
     public DbSet<MemberGroup> MemberGroups => Set<MemberGroup>();
     public DbSet<MemberGroupUser> MemberGroupUsers => Set<MemberGroupUser>();
+    public DbSet<AttributeConfiguration> AttributeConfigurations => Set<AttributeConfiguration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.HasKey(x => new { x.GroupId, x.UserId });
             // The key starts with GroupId; this index makes "which groups is this user in" fast (asked on every request).
             row.HasIndex(x => x.UserId);
+        });
+
+        modelBuilder.Entity<AttributeConfiguration>(row =>
+        {
+            row.ToTable("AttributeConfigurations", "Application");
+            row.HasKey(x => x.AttributeVersionId);
+            row.Property(x => x.ConfigurationJson).HasColumnType("jsonb");
+            // One number per version of a definition; also stops two concurrent inserts from taking the same number.
+            row.HasIndex(x => new { x.TenantId, x.WorkflowDefinitionId, x.AttributeVersion }).IsUnique();
         });
     }
 }

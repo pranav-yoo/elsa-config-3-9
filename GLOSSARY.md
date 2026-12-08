@@ -3,6 +3,7 @@
 Domain terms used in code and docs. Keep names in code matching these.
 
 - **Configuration (setup)**: one version of a workflow as a configurator writes it: start stage, stages, supervisors and declared attributes (`WorkflowSetup`). A published version never changes.
+- **Attribute version**: one inserted attribute configuration (sections, subsections, attributes) of a workflow definition (`AttributeConfiguration`), numbered 1, 2, 3 ... per definition, with a server-generated `attribute_version_id`. Never edited: a change is a new version.
 - **Stage**: one approval step; each visit creates one review task.
 - **Ticket**: one run of a published configuration (an Elsa workflow instance), started with `POST /api/v1/tickets`.
 - **Ticket record**: what a ticket holds (requester, current stage, last decision, attributes with revisions), kept in the workflow output. Only `TicketState` knows its keys.

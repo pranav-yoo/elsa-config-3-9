@@ -8,6 +8,7 @@ API -> Core, Contracts
 - **Contracts:** the public shape of the API, with no dependencies. One folder per feature: `WorkflowConfigurations/` (`Model/` with WorkflowSetup, StageDefinition, StageAction, Destination, AssignmentDefinition, TaskActionKeys and enums; `Requests/`; `Responses/`), `Tasks/Requests/` and `Common/` (`Result<T>`). The workflow model lives here because it appears inside requests and responses, and Core's validators use those requests: keeping it in Core would make the two projects reference each other. Elsa's own native response types stay with Elsa.
 - **Core:** the business rules, with no Elsa, EF Core or ASP.NET dependency (Contracts, FluentValidation and DI abstractions only):
   - `WorkflowConfigurations/`: `Validators/`, the `WorkflowConfiguration` database row and `IWorkflowConfigurationService`.
+  - `AttributeConfigurations/`: the `AttributeConfiguration` row (one attribute version), `IAttributeConfigurationService` and `Validators/`.
   - `Tasks/`: `TaskDecisionValidator`, `AssignmentResolver`, `IApproverDirectory`.
   - `Tickets/`: `ExecuteRequestValidator`.
   - `Common/`: `ApiException`, `ConfigurationJson`.

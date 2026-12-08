@@ -1,0 +1,76 @@
+# Attribute versions: the attribute configuration (sections, subsections, attributes) of a workflow definition.
+# Each POST inserts the NEXT version for that workflow_definition_id (1, 2, 3 ...); a version is never edited.
+# The server generates attribute_version_id; a workflow configuration will refer to it.
+# The structure inside "configuration" is not checked yet: any JSON object is stored as sent.
+# Configurators only.
+@baseUrl = http://localhost:5000
+@definitionId = attribute-config-v1
+
+### 1. Log in as admin (configurator)
+# @name admin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "password" }
+
+
+### 2. Insert the first attribute version (attribute_version = 1)
+# @name firstVersion
+POST {{baseUrl}}/api/v1/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "configuration": {
+    "sections": [
+      {
+        "key": "claim",
+        "title": "Claim",
+        "subsections": [
+          { "key": "amounts", "title": "Amounts", "attributes": [ { "key": "claimAmount", "type": "Number" } ] }
+        ]
+      }
+    ]
+  }
+}
+
+
+### 3. Insert again for the same definition: a new row with attribute_version = 2 and a new attribute_version_id
+# @name secondVersion
+POST {{baseUrl}}/api/v1/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "configuration": {
+    "sections": [
+      {
+        "key": "claim",
+        "title": "Claim",
+        "subsections": [
+          { "key": "amounts", "title": "Amounts", "attributes": [ { "key": "claimAmount", "type": "Number" }, { "key": "currency", "type": "String" } ] }
+        ]
+      }
+    ]
+  }
+}
+
+
+### 4. EXPECTED 400: configuration must be a JSON object
+# @expect 400
+POST {{baseUrl}}/api/v1/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "configuration": [] }
+
+
+### 5. EXPECTED 400: attribute_version_id is never sent (versions are not edited)
+# @expect 400
+POST {{baseUrl}}/api/v1/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": "{{firstVersion.response.body.$.data.attribute_version_id}}", "configuration": {} }
