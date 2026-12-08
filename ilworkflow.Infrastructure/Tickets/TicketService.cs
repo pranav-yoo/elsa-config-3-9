@@ -11,7 +11,6 @@ using Elsa.Workflows.Runtime.OrderDefinitions;
 using FluentValidation;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
-using IlWorkflow.Infrastructure.Configuration;
 using IlWorkflow.Infrastructure.Groups;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
@@ -24,7 +23,7 @@ namespace IlWorkflow.Infrastructure.Tickets;
 /// who may start or read one, pins the exact published version and checks the declared attributes.
 /// Errors are thrown (<see cref="ApiException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
 /// </summary>
-public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflowInstanceStore instances, IWorkflowStarter starter,
+public sealed class TicketService(IWorkflowConfigurationService configurations, IWorkflowInstanceStore instances, IWorkflowStarter starter,
     IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, IUserTaskIdentityResolver identities, IUserTaskAccessPolicy taskAccess,
     ApplicationDbContext db, WorkflowAccessService access)
 {
@@ -36,14 +35,7 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         var requester = caller.FindFirstValue(ClaimTypes.NameIdentifier) ?? caller.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(requester)) throw new ApiException(403, "A stable authenticated user ID is required.");
 
-        var definition = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = request.WorkflowDefinitionId, VersionOptions = VersionOptions.Published }, ct)
-            ?? throw new ApiException(404, "Published definition not found.");
-        var row = await db.WorkflowConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.DefinitionVersionId == definition.Id, ct)
-            ?? throw new ApiException(403, "Only configured published workflows can be submitted.");
-        if (!row.Ready || !row.Frozen || WorkflowConfigurationService.Hash(definition.StringData) != row.DefinitionHash)
-            throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
-
-        var setup = ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson);
+        var (versionId, setup) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId, ct);
         // requester_groups: when given, only their members (and configurators) may raise tickets for this workflow.
         if (setup.RequesterGroups is { Length: > 0 } allowed && !PermissionChecks.IsConfigurator(caller) && !allowed.Any(GroupClaims.Of(caller).Contains))
             throw new ApiException(403, "Only members of this workflow's requester groups can raise tickets for it.");
@@ -55,7 +47,7 @@ public sealed class TicketService(IWorkflowDefinitionStore definitions, IWorkflo
         var started = await starter.StartWorkflowAsync(new StartWorkflowRequest
         {
             // The exact version this configuration row belongs to: never a draft or a version published meanwhile.
-            WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(definition.Id),
+            WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(versionId),
             CorrelationId = request.CorrelationId,
             Input = TicketState.StartInput(requester, sent.Deserialize<Dictionary<string, JsonElement>>()!)
         }, ct);
