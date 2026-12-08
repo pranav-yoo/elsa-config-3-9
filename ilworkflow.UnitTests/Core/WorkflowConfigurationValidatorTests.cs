@@ -21,6 +21,17 @@ public class WorkflowConfigurationValidatorTests
     public async Task A_consistent_setup_is_valid() => Assert.Empty(await ErrorsAsync(TwoStages()));
 
     [Fact]
+    public async Task An_attribute_version_id_is_accepted() =>
+        Assert.Empty(await ErrorsAsync(TwoStages() with { AttributeVersionId = "attr-v3" }));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task A_blank_attribute_version_id_is_rejected(string id) =>
+        Assert.Contains("attribute_version_id cannot be blank and can have at most 128 characters.",
+            await ErrorsAsync(TwoStages() with { AttributeVersionId = id }));
+
+    [Fact]
     public async Task Unknown_start_stage_is_rejected() =>
         Assert.Contains(await ErrorsAsync(TwoStages() with { StartStage = "Z" }), e => e.Contains("Start stage 'Z'"));
 

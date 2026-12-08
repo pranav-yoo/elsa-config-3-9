@@ -28,6 +28,7 @@ Content-Type: application/json
 
 ### Create configuration + Elsa draft
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one. Attributes are not configurable for now: the API stores an empty attributes list.
+# attribute_version_id (optional) names the attribute configuration version every dependent attribute is read from.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
@@ -37,6 +38,7 @@ Content-Type: application/json
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attribute_version_id": "attr-version-1",
     "attributes": [
       { "key": "claimAmount", "type": "Number", "required": true }
     ],
@@ -133,6 +135,7 @@ Content-Type: application/json
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
+    "attribute_version_id": "{{readConfiguration.response.body.$.data.configuration.attribute_version_id}}",
     "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }

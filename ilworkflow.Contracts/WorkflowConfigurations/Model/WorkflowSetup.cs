@@ -10,12 +10,15 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// <param name="SupervisorGroups">Member group ids that may read, assign, release and cancel every task of this workflow.</param>
 /// <param name="ObserverGroups">Member group ids that may read every task and ticket of this workflow.</param>
 /// <param name="Attributes">The ticket attributes this workflow accepts. None declared: tickets carry no attributes.</param>
+/// <param name="AttributeVersionId">The attribute configuration version (from the attribute configuration API) this workflow uses,
+/// so every dependent attribute is read from that one version. Optional for now.</param>
 public sealed record WorkflowSetup(
     string StartStage,
     StageDefinition[] Stages,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? SupervisorGroups = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ObserverGroups = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttributeDefinition[]? Attributes = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttributeDefinition[]? Attributes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AttributeVersionId = null)
 {
     public StageDefinition? FindStage(string key) => Stages.FirstOrDefault(stage => stage.StageKey == key);
 }

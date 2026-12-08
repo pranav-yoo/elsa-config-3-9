@@ -20,6 +20,10 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
         (_groups, _users) = (groups, users);
 
         RuleFor(x => x.Stages).NotEmpty().WithMessage("At least one stage is required.");
+        // Optional, but when sent it must name a version: blank or oversized ids are rejected.
+        RuleFor(x => x.AttributeVersionId).Must(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 128)
+            .When(x => x.AttributeVersionId is not null)
+            .WithMessage("attribute_version_id cannot be blank and can have at most 128 characters.");
         RuleForEach(x => x.Stages).NotNull().WithMessage("Stages cannot be null.");
 
         // The rules below compare stages with each other, so they only run on a basic valid list.
