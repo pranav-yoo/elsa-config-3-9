@@ -15,7 +15,7 @@
 
 ## What they may do: permissions
 
-Permissions come from Elsa roles and are read by `PermissionChecks` (`Infrastructure/Authorization/PermissionChecks.cs`).
+Permissions come from Elsa roles and are read by `Caller` (`Infrastructure/Authorization/Caller.cs`).
 The sample roles are created by [Authentication.http](../../Authentication.http):
 
 | Role | Elsa permissions | In a stage's `groups` | In `monitor_groups` |

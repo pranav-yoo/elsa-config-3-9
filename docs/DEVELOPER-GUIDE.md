@@ -49,7 +49,8 @@ Approver token
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
 | ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
 | ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
-| ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
+| ilworkflow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
+| ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
 | ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
 

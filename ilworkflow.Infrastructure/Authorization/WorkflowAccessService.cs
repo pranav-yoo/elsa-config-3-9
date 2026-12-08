@@ -28,7 +28,8 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         if ((instance.TenantId ?? "") != tenant) return false;
 
         // 2. Configurators, the requester and monitors (of the configuration version this instance runs).
-        var configuration = await db.WorkflowConfigurations.AsNoTracking()
+        // Only monitors need the setup; skip the query for callers in no group.
+        var configuration = caller.Groups.Count == 0 ? null : await db.WorkflowConfigurations.AsNoTracking()
             .Where(x => x.TenantId == tenant && x.DefinitionVersionId == instance.DefinitionVersionId)
             .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
         var setup = configuration is null ? NoSetup : ConfigurationJson.Read<WorkflowSetup>(configuration);

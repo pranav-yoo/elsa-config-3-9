@@ -6,7 +6,7 @@ namespace IlWorkflow.Infrastructure.Authorization;
 
 /// <summary>
 /// The signed-in user as our rules need them, read once from the token's claims: id, organization, member groups and
-/// Elsa permissions. The only place that knows the claim names.
+/// Elsa permissions. Every rule reads the claims through this (the groups claim name lives in GroupClaims.Type).
 /// </summary>
 /// <param name="Id">The Elsa user id ("sub" / name identifier); null when the token has none.</param>
 /// <param name="Tenant">The organization; "" is the default one. Always "" today: WorkflowRequestGuard refuses tokens with a tenant.</param>

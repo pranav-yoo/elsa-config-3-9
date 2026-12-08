@@ -13,7 +13,7 @@ Read them in order the first time; later, jump to the stage you are changing.
 | 5 | [Correction](05-correction.md) | Ticket goes back to the requester, who resubmits | `TicketReview` (correction mode), `TicketState.AddAttributeRevision` |
 | 6 | [Parallel fork / join](06-parallel-fork-join.md) | One button opens several stages at once; a join waits for All or Any | `ParallelReview`, `SiblingTaskFinalizer`, `CheckForks` |
 | 7 | [Finish and read](07-finish-and-read.md) | Ticket ends; clients read its result and history | `Elsa.End`, `WorkflowAccessService` |
-| 8 | [Security and errors](08-security-and-errors.md) | Who may call what, and how errors become HTTP responses | `UserTokenAuthentication`, `PermissionChecks`, `WorkflowRequestGuard`, `ExceptionHandlingMiddleware` |
+| 8 | [Security and errors](08-security-and-errors.md) | Who may call what, and how errors become HTTP responses | `UserTokenAuthentication`, `Caller`, `WorkflowRequestGuard`, `ExceptionHandlingMiddleware` |
 | 9 | [Elsa specifics](09-elsa-specifics.md) | Which Elsa features are used, and the workarounds still needed on 3.10 | `Infrastructure/DependencyInjection.cs`, `Persistence/UserTasks` |
 
 ## The whole picture
@@ -75,7 +75,7 @@ Configurator                         Requester                 Approvers        
 | `ilworkflow.Infrastructure/Workflows/SiblingTaskFinalizer.cs` | 6, 9 |
 | `ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs` | 7 |
 | `ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs` | 3, 7 |
-| `ilworkflow.Infrastructure/Authorization/PermissionChecks.cs` | 8 |
+| `ilworkflow.Infrastructure/Authorization/Caller.cs` | 8 |
 | `ilworkflow.Infrastructure/Authentication/UserTokenAuthentication.cs` | 8 |
 | `ilworkflow.Infrastructure/Identity/ApproverDirectory.cs` | 1, 4 |
 | `ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs`, `Migrations/` | 0, 1 |

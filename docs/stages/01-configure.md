@@ -17,7 +17,7 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 | `workflow_definition_id` + `configuration` | New definition with that ID (409 if it already exists) |
 | `workflow_definition_id` + `workflow_version` + `configuration` | Update that draft (409 if published) |
 
-The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
+The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
 
 ## The setup JSON (`ilworkflow.Contracts/WorkflowConfigurations/Model`)
 
