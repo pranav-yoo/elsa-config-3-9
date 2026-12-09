@@ -34,15 +34,7 @@ builder.Logging.AddSimpleConsole(options =>
 var app = builder.Build();
 await app.InitializeDevelopmentDatabaseAsync(connectionString, swaggerPreview);
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL; Elsa startup migrations completed"));
-
-// Apply application migrations without touching Elsa's separate migration histories.
-// Preview is documentation-only and must work while PostgreSQL is unavailable.
-if (!swaggerPreview)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
-    await database.MigrateAsync();
-}
+// Our il_workflow tables are not migrated at startup: the schema is shared, so its tables are created by hand.
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
