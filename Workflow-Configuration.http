@@ -37,6 +37,7 @@ Content-Type: application/json
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attr_config_version_id": 1,
     "attributes": [
       { "key": "claimAmount", "type": "Number", "required": true }
     ],

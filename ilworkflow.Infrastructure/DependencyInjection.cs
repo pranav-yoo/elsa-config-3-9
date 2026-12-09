@@ -78,7 +78,7 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables (workflow configurations), kept in the "ilworkflow" schema with their own migration history.</summary>
+    /// <summary>Our own tables (workflow configurations), kept in the "il_workflow" schema with their own migration history.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
             provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
