@@ -41,16 +41,6 @@ if (!swaggerPreview)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
-    // shortcut: databases from before 202612070001_SnakeCaseNames keep our tables and EF's history in "Application";
-    // move that schema first so EF finds its history there. Remove once every database has been migrated.
-    await database.ExecuteSqlRawAsync("""
-        DO $$ BEGIN
-            IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'Application')
-               AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'il_workflow') THEN
-                ALTER SCHEMA "Application" RENAME TO il_workflow;
-            END IF;
-        END $$;
-        """);
     await database.MigrateAsync();
 }
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();

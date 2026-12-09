@@ -81,7 +81,7 @@ public static class DependencyInjection
     /// <summary>Our own tables (workflow configurations), kept in the "il_workflow" schema with their own migration history.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
-            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
+            provider => provider.MigrationsHistoryTable("__ef_migrations_history", ApplicationDbContext.Schema)));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
