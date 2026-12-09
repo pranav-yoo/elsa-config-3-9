@@ -5,11 +5,12 @@ namespace IlWorkflow.Infrastructure.Persistence;
 /// <summary>Application-owned tables. Elsa owns its own contexts and migrations.</summary>
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
-    public const string Schema = "ilworkflow";
+    public const string Schema = "il_workflow";
 
     public DbSet<WorkflowConfiguration> WorkflowConfigurations => Set<WorkflowConfiguration>();
     public DbSet<MemberGroup> MemberGroups => Set<MemberGroup>();
     public DbSet<MemberGroupUser> MemberGroupUsers => Set<MemberGroupUser>();
+    public DbSet<AttributeConfiguration> AttributeConfigurations => Set<AttributeConfiguration>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -60,6 +61,22 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             // The key starts with group_id; this index makes "which groups is this user in" fast (asked on every request).
             row.HasIndex(x => x.UserId).HasDatabaseName("ix_member_group_users_user_id");
             row.HasQueryFilter(x => !x.Group.IsDeleted);
+        });
+
+        modelBuilder.Entity<AttributeConfiguration>(row =>
+        {
+            row.ToTable("attribute_configuration", Schema);
+            row.HasKey(x => x.Id).HasName("PK_attribute_configuration");
+            row.Property(x => x.Id).HasColumnName("id");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id").HasMaxLength(200);
+            row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
+            row.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
+            row.Property(x => x.Frozen).HasColumnName("frozen");
+            row.Property(x => x.ConfigurationJson).HasColumnName("configuration_json").HasColumnType("jsonb");
+            row.Property(x => x.CreatedAt).HasColumnName("created_at");
+            row.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100);
+            row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            row.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
         });
     }
 }

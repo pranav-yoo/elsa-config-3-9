@@ -15,6 +15,9 @@
     <ProjectReference Include="../ilworkflow.Infrastructure/ilworkflow.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../ilworkflow.API/Samples/attribute-configuration.json" Link="Samples/attribute-configuration.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="IlWorkflow.Core.Common" />
     <Using Include="IlWorkflow.Core.Tasks" />
@@ -22,6 +25,7 @@
     <Using Include="IlWorkflow.Core.Tickets" />
     <Using Include="IlWorkflow.Core.WorkflowConfigurations" />
     <Using Include="IlWorkflow.Contracts.WorkflowConfigurations.Model" />
+    <Using Include="IlWorkflow.Contracts.AttributeConfigurations" />
     <Using Include="IlWorkflow.Contracts.Tasks.Requests" />
     <Using Include="IlWorkflow.Core.WorkflowConfigurations.Validators" />
   </ItemGroup>

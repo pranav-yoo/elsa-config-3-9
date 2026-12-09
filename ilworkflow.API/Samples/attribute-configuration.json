@@ -1,0 +1,80 @@
+{
+  "work_flow_definition_id": "claims-v1",
+  "attr_config_version_id": 1,
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1,
+        "section_code": "CLAIM",
+        "section_title": "Claim details",
+        "section_description": "What the requester fills in when raising a claim.",
+        "attributes": [
+          {
+            "sequence": 1,
+            "attribute_key": "claimAmount",
+            "display_name": "Claim amount",
+            "data_type": "Decimal",
+            "is_mandatory": true,
+            "dependant_attributes": ["region"],
+            "default_value": { "mode": "Fixed", "value": "0", "round": { "scale": 2, "mode": "HalfUp", "is_editable": false } },
+            "is_searchable": true,
+            "is_indexed": true,
+            "regex_expression": "^\\d+(\\.\\d{1,2})?$",
+            "status": "Active",
+            "applicable_in_workflow": true,
+            "only_for_system": false,
+            "for_dashboard": true
+          },
+          {
+            "sequence": 2,
+            "attribute_key": "region",
+            "display_name": "Region",
+            "data_type": "Dropdown",
+            "is_mandatory": true,
+            "is_searchable": true,
+            "master_code": "REGION",
+            "status": "Active",
+            "applicable_in_workflow": true,
+            "only_for_system": false,
+            "for_dashboard": true
+          },
+          {
+            "sequence": 3,
+            "attribute_key": "note",
+            "display_name": "Note",
+            "data_type": "Text",
+            "is_mandatory": false,
+            "is_searchable": false,
+            "max_length": 500,
+            "status": "Active",
+            "applicable_in_workflow": false,
+            "only_for_system": false,
+            "for_dashboard": false
+          }
+        ],
+        "sub_section": [
+          {
+            "sub_section_sequence": 1,
+            "sub_section_code": "INCIDENT",
+            "sub_section_title": "Incident",
+            "sub_section_type": "Group",
+            "attributes": [
+              {
+                "sequence": 1,
+                "attribute_key": "incidentDate",
+                "display_name": "Incident date",
+                "data_type": "Date",
+                "is_mandatory": false,
+                "is_searchable": true,
+                "status": "Active",
+                "applicable_in_workflow": true,
+                "only_for_system": false,
+                "for_dashboard": false
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

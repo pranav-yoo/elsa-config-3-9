@@ -46,8 +46,8 @@ if (!swaggerPreview)
     await database.ExecuteSqlRawAsync("""
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'Application')
-               AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ilworkflow') THEN
-                ALTER SCHEMA "Application" RENAME TO ilworkflow;
+               AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'il_workflow') THEN
+                ALTER SCHEMA "Application" RENAME TO il_workflow;
             END IF;
         END $$;
         """);
