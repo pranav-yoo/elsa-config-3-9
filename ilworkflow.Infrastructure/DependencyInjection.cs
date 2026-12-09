@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
         services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<GroupService>();
+        services.AddScoped<AttributeConfigurations.AttributeConfigurationService>();
         services.AddScoped<UserService>();
         services.AddScoped<RoleService>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();

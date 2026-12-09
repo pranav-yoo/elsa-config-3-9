@@ -1,0 +1,33 @@
+# Attribute configurations: the versioned ticket attributes of a workflow definition (table il_workflow.attribute_configuration).
+# POST .../get with work_flow_definition_id returns every version, oldest first, each with its sections and attributes;
+# add attr_config_version_id for just that version. Configurators only. Run Authentication.http first.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+@definitionId = claims-v1
+
+### Login: configured-configurator
+# @name configuratorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{
+  "username": "configured-configurator",
+  "password": "{{samplePassword}}"
+}
+
+
+### 1. Every version of the definition's attribute configuration (an empty list when it has none)
+POST {{baseUrl}}/api/v1/attribute-configurations/get
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "work_flow_definition_id": "{{definitionId}}" }
+
+
+### 2. EXPECTED 400: work_flow_definition_id is required
+# @expect 400
+POST {{baseUrl}}/api/v1/attribute-configurations/get
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ }
