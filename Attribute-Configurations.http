@@ -1,6 +1,6 @@
 # Attribute configurations: the versioned ticket attributes of a workflow definition (table il_workflow.attribute_configuration).
-# POST .../get lists the definition's versions with their status (no attributes); POST .../get-version returns one
-# version with its sections and attributes. Configurators only. Run Authentication.http first.
+# POST .../get-version lists the definition's versions with their status (no attributes), oldest first;
+# add attr_config_version_id for just that version. Configurators only. Run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @definitionId = claims-v1
@@ -16,16 +16,15 @@ Content-Type: application/json
 }
 
 
-### 1. The definition's versions and their status (an empty list when it has none)
-POST {{baseUrl}}/api/v1/attribute-configurations/get
+### 1. Every version and its status (an empty list when the definition has none)
+POST {{baseUrl}}/api/v1/attribute-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "work_flow_definition_id": "{{definitionId}}" }
 
 
-### 2. EXPECTED 404: one version with its attributes (this definition has no version 1)
-# @expect 404
+### 2. Only version 1 (an empty list when it does not exist)
 POST {{baseUrl}}/api/v1/attribute-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
@@ -35,7 +34,7 @@ Content-Type: application/json
 
 ### 3. EXPECTED 400: work_flow_definition_id is required
 # @expect 400
-POST {{baseUrl}}/api/v1/attribute-configurations/get
+POST {{baseUrl}}/api/v1/attribute-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
