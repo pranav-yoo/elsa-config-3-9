@@ -34,7 +34,7 @@ public static class ApiServiceCollectionExtensions
         });
 
         services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
-            policy.RequireAuthenticatedUser().RequireAssertion(context => PermissionChecks.IsConfigurator(context.User))));
+            policy.RequireAuthenticatedUser().RequireAssertion(context => Caller.From(context.User).IsConfigurator)));
         return services;
     }
 }

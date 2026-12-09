@@ -24,7 +24,7 @@ This repo folder (`ilworkflow.UI/`) already contains a working implementation. R
 
 ## Authentication (dev only)
 The UI uses only `/api/*`; it never calls Elsa's own API.
-1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), key `dev-only-user-token-signing-key-change-me-0123456789` (appsettings.Development.json `UserToken:SigningKey`). Send it as `Authorization: Bearer <token>`.
+1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), any key (the API does not check the signature; in production the company gateway validates the token). Send it as `Authorization: Bearer <token>`.
 2. Users: `GET /api/v1/users` with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only; `?role=Approver` filters).
 3. Selecting a user: sign a token with that user's `uid`.
 4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
@@ -96,7 +96,8 @@ npm.cmd start        # http://localhost:4200, API must be running in Development
 
 ## Pending: member groups (API changed)
 
-Configurations now name member groups instead of users: `assignment.groups`, `stages[].observer_groups`,
-`supervisor_groups` and `observer_groups` (see the README, "Groups and users"). This UI does not edit configurations,
+Configurations now name member groups instead of users: `assignment.groups`, `monitor_groups` and `requester_groups`
+(see the README, "Groups and users"). Users have exactly one role (`role`); monitors can list tickets with
+`POST /api/v1/tickets/search` (`{ "scope": "monitored", "attributes": {...} }`) and a ticket's tasks with `GET /api/v1/tickets/{id}/tasks`. This UI does not edit configurations,
 so nothing breaks; group and user management screens (`GET`/`POST /api/v1/groups`, `GET`/`POST /api/v1/users`) are still to
 be built. Task inboxes are unchanged: group members see a group's tasks under "available" and claim them.

@@ -15,7 +15,7 @@ namespace IlWorkflow.API.Controllers;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
+[Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
 public sealed class GroupsController(GroupService groups) : ControllerBase
 {
     /// <summary>Create a group (no id), or edit, add/remove users, or soft-delete one (with id). Configurators only.</summary>

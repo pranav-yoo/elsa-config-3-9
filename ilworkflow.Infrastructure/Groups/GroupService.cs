@@ -8,14 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IlWorkflow.Infrastructure.Groups;
 
-/// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only.</summary>
+/// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only (GroupsController's policy).</summary>
 public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIdentityGenerator ids)
 {
     /// <summary>Creates (no id) or updates (with id) a group. Returns the saved group, or null when it was deleted.</summary>
     public async Task<GroupResponse?> SaveAsync(ClaimsPrincipal caller, SaveGroupRequest request, CancellationToken ct)
     {
-        RequireConfigurator(caller);
-        var tenant = Tenant(caller);
+        var tenant = Caller.From(caller).Tenant;
         await new SaveGroupRequestValidator(db, users, tenant).ValidateAndThrowAsync(request, ct);
 
         var group = request.Id is { Length: > 0 }
@@ -43,10 +42,9 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
     /// <summary>One group (with <paramref name="id"/>) or every group of the caller's tenant, each with its users.</summary>
     public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, CancellationToken ct)
     {
-        RequireConfigurator(caller);
-        var tenant = Tenant(caller);
+        var tenant = Caller.From(caller).Tenant;
         var groups = await db.MemberGroups.Include(x => x.Users)
-            .Where(x => x.TenantId == tenant && !x.IsDeleted && (id == null || x.Id == id))
+            .Where(x => x.TenantId == tenant && (id == null || x.Id == id))
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
         if (id is not null && groups.Count == 0) throw new ApiException(404, $"Group '{id}' does not exist.");
@@ -63,11 +61,4 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
             members.Add(new(member.UserId, (await users.FindAsync(new UserFilter { Id = member.UserId }, ct))?.Name ?? member.UserId));
         return new(group.Id, group.Name, group.Description, [.. members]);
     }
-
-    private static void RequireConfigurator(ClaimsPrincipal caller)
-    {
-        if (!PermissionChecks.IsConfigurator(caller)) throw new ApiException(403, "Only configurators can manage groups.");
-    }
-
-    private static string Tenant(ClaimsPrincipal caller) => caller.FindFirstValue("tenant") ?? "";
 }

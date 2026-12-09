@@ -40,7 +40,18 @@ app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Applic
 if (!swaggerPreview)
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+    // shortcut: databases from before 202612070001_SnakeCaseNames keep our tables and EF's history in "Application";
+    // move that schema first so EF finds its history there. Remove once every database has been migrated.
+    await database.ExecuteSqlRawAsync("""
+        DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'Application')
+               AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'ilworkflow') THEN
+                ALTER SCHEMA "Application" RENAME TO ilworkflow;
+            END IF;
+        END $$;
+        """);
+    await database.MigrateAsync();
 }
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.

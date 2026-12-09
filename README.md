@@ -86,17 +86,27 @@ Configurations name **member groups**, never single users. A group is a named se
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
 | `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
-| `POST /api/v1/users` | No `id`: create (`name`, `password`, `roles`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
+| `POST /api/v1/users` | No `id`: create (`name`, `password`, `role`: exactly one role id, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
 | `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
 | `GET /api/v1/roles?id=` | One role, or every role without `id`. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
-unknown users, users removed who are not in the group, a name already taken, an unknown id. Safety rules for users, so a configurator
-can never become an overall supervisor: nobody can change their own roles, roles that make someone an overall supervisor
-cannot be given, and an existing overall supervisor cannot be edited or deleted through this API.
-Roles follow the same rule: permissions that grant overall supervision (`*`, `user-tasks:*`, `user-tasks:supervise`)
-cannot be given, and roles that already grant it cannot be edited here. See `Groups.http`, `Users.http` and `Roles.http`.
+unknown users, users removed who are not in the group, a name already taken, an unknown id or role. A configurator is an
+administrator. See `Groups.http`, `Users.http` and `Roles.http`.
+
+### Roles: what someone may do (one role per user)
+
+A **role** decides *what* a user may do (its Elsa permissions); the workflow's **group lists** decide *where*. The code checks
+permissions, never role names, so an edited role behaves predictably. `Authentication.http` creates these five:
+
+| Role | Elsa permissions | In a stage's `groups` | In `monitor_groups` |
+|---|---|---|---|
+| `Requester` | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/complete` | — | read the workflow's tickets and tasks |
+| `Viewer` | `workflows/instances:view`, `user-tasks:view` | read that stage's tasks | read the workflow's tickets and tasks |
+| `Agent` | Requester's + `user-tasks:claim` | claim and complete | read the workflow's tickets and tasks |
+| `Supervisor` | `workflows/instances:view`, `user-tasks:view/assign/cancel/update` (never `supervise`) | read that stage's tasks | read + assign, release, cancel (never complete) |
+| `Configurator` | `*` (administrator) | everything, in every workflow | everything |
 
 ## Requests to try, in order
 
@@ -125,14 +135,13 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
   "workflow_definition_id": "expense-claim",
   "configuration": {
     "start_stage": "A",
-    "supervisor_groups": ["<groupId>"],
-    "observer_groups": ["<groupId>"],
+    "monitor_groups": ["<groupId>"],
+    "requester_groups": ["<groupId>"],
     "stages": [
       {
         "stage_key": "A",
         "stage_title": "Initial review",
         "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
-        "observer_groups": ["<groupId>"],
         "actions": [
           { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["B"] },
           { "action_key": "REJECT", "action_label": "Reject", "kind": "Correction", "stage_keys": ["A"], "require_reason": true }
@@ -191,12 +200,16 @@ Published versions never change; running tickets keep the version they started w
       review tasks Elsa has already created for that workflow and stage (no storage of our own). Two tickets reaching the
       stage at the same instant can go to the same person.
     - `BestAvailable`: the member with the fewest open tasks right now, across all workflows; ties go to the lowest user id.
-    - Both only pick members with the `Approver` role; with nobody left the task waits for a supervisor.
+    - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`supervisor_groups`** (workflow): may read every task and ticket of the workflow and assign, release or cancel its tasks,
-  never complete them. **`observer_groups`** (workflow): may read every task and ticket. **`stages[].observer_groups`**: may
-  read that stage's tasks only. See `Observers-Supervisors.http`. The overall supervisor (Elsa's `user-tasks:supervise`) sees everything.
+- **`monitor_groups`** (workflow): members read every ticket and task of the workflow; their role decides what else (a role
+  with `user-tasks:assign`, such as Supervisor, may also assign, release and cancel; nobody completes through this list).
+- **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise tickets for this
+  workflow; omitted, anyone whose role may submit. See `Monitors.http`.
+- **Ticket lists:** `POST /api/v1/tickets/search` with `{ "scope": "monitored" | "all", "attributes": {...}, "skip", "take" }`:
+  workflows you monitor, or every ticket (configurators), newest first with `total_count`; `attributes` keeps only tickets
+  with all those values (exact match, filtered in memory because Elsa stores them inside the workflow state); `GET /api/v1/tickets/{id}/tasks` lists a ticket's tasks for anyone who may read the ticket.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
   returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 
@@ -216,13 +229,6 @@ Elsa's own `/elsa/api/*` endpoints keep Elsa's format. Task commands return 202 
 or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 422.
 
 ## Verify
-
-`Tests/smoke_workflow.py` runs the full flow against a live API (configuration, publish, custom action, correction, rejection,
-parallel fork with wait all / wait any):
-
-```powershell
-python Tests/smoke_workflow.py --attributes
-```
 
 `dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
 `dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from

@@ -6,21 +6,23 @@ using Elsa.UserTasks.Services;
 namespace IlWorkflow.Infrastructure.Authorization;
 
 /// <summary>
-/// Elsa's own task access rules, plus two grants read from the task's tags (see TaskSnapshot.Tags):
-/// <list type="bullet">
-/// <item>"observe:&lt;group&gt;": members of that group may read the task.</item>
-/// <item>"supervise:&lt;group&gt;": members may read, assign, release and cancel it (never complete it).</item>
-/// </list>
-/// Elsa asks this for every single-task read and command. Lists keep Elsa's own scope, so this never shows a user
-/// more tasks in a list than Elsa would.
+/// Elsa's own task access rules, plus one grant for the workflow's monitors (the task's "monitor:&lt;group&gt;" tags, see
+/// TaskSnapshot.Tags): a member of a monitor group may do what their role's Elsa permissions allow on that task
+/// (view = read it; assign = assign and release it; cancel; update), never complete it.
+/// Elsa asks this for every single-task read and command. Lists keep Elsa's own scope.
 /// </summary>
 public sealed class TaskAccessPolicy(DefaultUserTaskAccessPolicy elsa) : IUserTaskAccessPolicy
 {
-    private static readonly UserTaskAccessOperation[] ObserverOperations =
-        [UserTaskAccessOperation.ReadSummary, UserTaskAccessOperation.ReadProtected];
-
-    private static readonly UserTaskAccessOperation[] SupervisorOperations =
-        [.. ObserverOperations, UserTaskAccessOperation.Assign, UserTaskAccessOperation.Release, UserTaskAccessOperation.Cancel];
+    // What a monitor may do, and the user-tasks permission their role must grant for it.
+    private static readonly Dictionary<UserTaskAccessOperation, string> MonitorOperations = new()
+    {
+        [UserTaskAccessOperation.ReadSummary] = "view",
+        [UserTaskAccessOperation.ReadProtected] = "view",
+        [UserTaskAccessOperation.Assign] = "assign",
+        [UserTaskAccessOperation.Release] = "assign",
+        [UserTaskAccessOperation.Cancel] = "cancel",
+        [UserTaskAccessOperation.UpdateScheduling] = "update",
+    };
 
     public Task<UserTaskQueryScope?> CreateScopeAsync(UserTaskActor actor, UserTaskQueryScopeKind kind, CancellationToken cancellationToken) =>
         elsa.CreateScopeAsync(actor, kind, cancellationToken);
@@ -29,13 +31,10 @@ public sealed class TaskAccessPolicy(DefaultUserTaskAccessPolicy elsa) : IUserTa
     {
         if (await elsa.AuthorizeAsync(task, actor, operation, cancellationToken)) return true;
 
-        // Our grants: never for guests or another organization's tasks.
+        // Our grant: never for guests or another organization's tasks.
         if (actor.IsGuest || (task.TenantId ?? "") != (actor.Subject.TenantId ?? "")) return false;
-        return (SupervisorOperations.Contains(operation) && InTaggedGroup(task, actor, TaskSnapshotTags.Supervise))
-            || (ObserverOperations.Contains(operation) && InTaggedGroup(task, actor, TaskSnapshotTags.Observe));
+        return MonitorOperations.TryGetValue(operation, out var verb)
+            && actor.HasPermission("user-tasks", verb)
+            && actor.Groups.Any(group => task.Tags.Contains(TaskSnapshotTags.Monitor + group.Id));
     }
-
-    // True when the task has a tag "<prefix><group>" for one of the user's groups.
-    private static bool InTaggedGroup(UserTask task, UserTaskActor actor, string prefix) =>
-        actor.Groups.Any(group => task.Tags.Contains(prefix + group.Id));
 }

@@ -37,11 +37,10 @@ public static class SetupFactory
     ], Attributes: TestAttributes);
 }
 
-/// <summary>Stands in for Elsa Identity: only the listed users have the Approver role.</summary>
-public sealed class FakeDirectory(params string[] approvers) : IApproverDirectory
+/// <summary>Stands in for Elsa Identity: only the listed users' roles grant user-tasks:claim and complete (reviewers).</summary>
+public sealed class FakeDirectory(params string[] canComplete) : ITaskPermissions
 {
-    public Task<bool> HasRoleAsync(string id, string role, CancellationToken ct) =>
-        Task.FromResult(role == WorkflowConfigurationValidator.ApproverRole && approvers.Contains(id));
+    public Task<bool> CanReviewTasksAsync(string userId, CancellationToken ct) => Task.FromResult(canComplete.Contains(userId));
 }
 
 /// <summary>Stands in for our group tables: group id -> user ids. Groups not listed do not exist.</summary>

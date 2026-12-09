@@ -107,6 +107,17 @@ public sealed class WorkflowConfigurationService(
         return row;
     }
 
+    public async Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct)
+    {
+        var definition = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = workflowDefinitionId, VersionOptions = VersionOptions.Published }, ct)
+            ?? throw new ApiException(404, "Published definition not found.");
+        var row = await db.WorkflowConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.DefinitionVersionId == definition.Id, ct)
+            ?? throw new ApiException(403, "Only configured published workflows can be submitted.");
+        if (!row.Ready || !row.Frozen || Hash(definition.StringData) != row.DefinitionHash)
+            throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
+        return new(definition.Id, ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));
+    }
+
     /// <summary>SHA-256 of the generated Elsa JSON. Used to detect edits made outside this API.</summary>
     public static string Hash(string? elsaJson) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(elsaJson ?? "")));
 

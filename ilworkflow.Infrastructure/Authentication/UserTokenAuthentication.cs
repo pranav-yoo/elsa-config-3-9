@@ -1,16 +1,17 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using Elsa.Identity.Contracts;
 using Elsa.Identity.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace IlWorkflow.Infrastructure.Authentication;
 
 /// <summary>
-/// Accepts an HS256 token signed with UserToken:SigningKey that identifies an Elsa Identity user by
-/// "uid" (user ID), else "name", else "email" (both matched against the Elsa user name). The first one present wins.
+/// Accepts a JWT that identifies an Elsa Identity user by "uid" (user ID), else "name", else "email" (both matched against
+/// the Elsa user name). The first one present wins. The signature is NOT checked here: the company gateway in front of this
+/// API has already validated the token, so this API must only be reachable through that gateway.
 /// The token only says WHO the caller is. Roles and permissions always come from that Elsa user;
 /// claims such as "admin" or "roles" inside the token are ignored.
 ///
@@ -27,17 +28,14 @@ public static class UserTokenAuthentication
     public static void AddUserTokenAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection("UserToken");
-        var key = section["SigningKey"];
-        if (string.IsNullOrWhiteSpace(key)) return; // feature off
-        if (Encoding.UTF8.GetByteCount(key) < 32) throw new InvalidOperationException("UserToken:SigningKey must be at least 32 bytes for HS256.");
-
         services.AddAuthentication().AddJwtBearer(Scheme, options =>
         {
             options.MapInboundClaims = false;
             options.TokenValidationParameters = new TokenValidationParameters
             {
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
-                ValidateIssuerSigningKey = true, RequireSignedTokens = true, ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                // The gateway checked the signature already; we only read who the caller is.
+                ValidateIssuerSigningKey = false, RequireSignedTokens = false,
+                SignatureValidator = (token, _) => new JsonWebToken(token),
                 ValidateIssuer = !string.IsNullOrWhiteSpace(section["Issuer"]), ValidIssuer = section["Issuer"],
                 ValidateAudience = !string.IsNullOrWhiteSpace(section["Audience"]), ValidAudience = section["Audience"],
                 // Tokens without "exp" never expire. Keep this true outside quick local tests.

@@ -33,15 +33,11 @@ public sealed record TaskSnapshot(
         ? [new(TaskActionKeys.Resubmit, "Resubmit")]
         : Stage!.Actions!.Select(action => new UserTaskActionDefinition(action.ActionKey, action.DisplayLabel)).ToArray();
 
-    /// <summary>
-    /// The task's tags: "observe:&lt;group&gt;" for the workflow's and this stage's observer groups and
-    /// "supervise:&lt;group&gt;" for the workflow's supervisor groups.
-    /// </summary>
+    /// <summary>The task's tags: "monitor:&lt;group&gt;" for each of the workflow's monitor groups (read by TaskAccessPolicy).</summary>
     [JsonIgnore]
     public string[] Tags =>
     [
-        .. (Setup.ObserverGroups ?? []).Concat(Stage?.ObserverGroups ?? []).Distinct().Select(group => TaskSnapshotTags.Observe + group),
-        .. (Setup.SupervisorGroups ?? []).Select(group => TaskSnapshotTags.Supervise + group)
+        .. (Setup.MonitorGroups ?? []).Select(group => TaskSnapshotTags.Monitor + group)
     ];
 
     /// <summary>A user with the display name looked up when the task was created.</summary>
@@ -59,9 +55,8 @@ public sealed record TaskSnapshot(
     public static TaskSnapshot Read(string json) => ConfigurationJson.Read<TaskSnapshot>(json);
 }
 
-/// <summary>Tag prefixes that carry observer and supervisor rights on the task itself (read by TaskAccessPolicy).</summary>
+/// <summary>The tag prefix that marks a task's monitor groups (read by TaskAccessPolicy).</summary>
 public static class TaskSnapshotTags
 {
-    public const string Observe = "observe:";
-    public const string Supervise = "supervise:";
+    public const string Monitor = "monitor:";
 }

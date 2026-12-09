@@ -2,10 +2,12 @@ using System.Text.Json;
 
 namespace IlWorkflow.Core.Tasks;
 
-/// <summary>Answers whether a user has a role (Infrastructure reads Elsa Identity).</summary>
-public interface IApproverDirectory
+/// <summary>What a user may do with tasks, from the permissions of their Elsa role (Infrastructure reads Elsa Identity).</summary>
+public interface ITaskPermissions
 {
-    Task<bool> HasRoleAsync(string id, string role, CancellationToken ct);
+    /// <summary>True when the user's role grants user-tasks:claim and user-tasks:complete: a reviewer (Agent, Configurator).
+    /// A Requester completes only their own corrections, so complete alone is not enough.</summary>
+    Task<bool> CanReviewTasksAsync(string userId, CancellationToken ct);
 }
 
 /// <summary>Our member groups (Infrastructure reads the group tables). Deleted groups count as unknown and empty.</summary>
@@ -38,15 +40,15 @@ public sealed record ResolvedAssignment(string[] Groups, string? Assignee, bool 
 /// <list type="bullet">
 /// <item><b>Bucket</b>: the stage groups get the task and one member claims it (blocked if the groups are empty).</item>
 /// <item><b>Specific</b>: the first rule that matches the ticket assigns it to that rule's user (who must be in the stage
-/// groups and have the Approver role); no match, or that user left the groups = the stage groups share it.</item>
+/// groups and have the user-tasks:claim and user-tasks:complete permissions); no match, or that user left the groups = the stage groups share it.</item>
 /// <item><b>RoundRobin</b>: all members of the stage groups (sorted by id) take turns. The turn number is how many tasks
 /// Elsa has already created for this stage, so we store nothing.</item>
 /// <item><b>BestAvailable</b>: the member with the fewest open tasks; ties go to the lowest user id.</item>
 /// </list>
-/// RoundRobin, BestAvailable and a Specific rule assign one person directly, so they only pick members with the Approver
-/// role (a person without it could never complete the task). The groups stay candidates, so a released task goes back to them.
+/// RoundRobin, BestAvailable and a Specific rule assign one person directly, so they only pick members with the user-tasks:complete
+/// permission (a person without it could never complete the task). The groups stay candidates, so a released task goes back to them.
 /// </summary>
-public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory users, IAssignmentLoad load)
+public sealed class AssignmentResolver(IMemberGroups groups, ITaskPermissions users, IAssignmentLoad load)
 {
     /// <param name="attributes">The ticket attributes, for the Specific rules.</param>
     /// <param name="workflowDefinitionId">With <paramref name="stageKey"/>, identifies the stage whose turn round robin takes.</param>
@@ -83,16 +85,16 @@ public sealed class AssignmentResolver(IMemberGroups groups, IApproverDirectory 
     private async Task<ResolvedAssignment> PoolAsync(string[] groupIds, CancellationToken ct) =>
         (await groups.MembersAsync(groupIds, ct)).Length == 0 ? new([], null, true) : new(groupIds, null, false);
 
-    // In one of the groups and has the Approver role (it may have changed since the configuration was saved).
+    // In one of the groups and has the user-tasks:claim and user-tasks:complete permissions (it may have changed since the configuration was saved).
     private async Task<bool> IsReviewerAsync(string user, string[] groupIds, CancellationToken ct) =>
-        (await groups.MembersAsync(groupIds, ct)).Contains(user) && await users.HasRoleAsync(user, WorkflowConfigurationValidator.ApproverRole, ct);
+        (await groups.MembersAsync(groupIds, ct)).Contains(user) && await users.CanReviewTasksAsync(user, ct);
 
-    // The members of the groups who have the Approver role, sorted by user id.
+    // The members of the groups who have the user-tasks:claim and user-tasks:complete permissions, sorted by user id.
     private async Task<List<string>> ReviewersAsync(string[] groupIds, CancellationToken ct)
     {
         var reviewers = new List<string>();
         foreach (var user in await groups.MembersAsync(groupIds, ct))
-            if (await users.HasRoleAsync(user, WorkflowConfigurationValidator.ApproverRole, ct))
+            if (await users.CanReviewTasksAsync(user, ct))
                 reviewers.Add(user);
         return reviewers;
     }

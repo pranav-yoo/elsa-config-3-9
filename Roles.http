@@ -1,11 +1,15 @@
 # Elsa roles (a role is a named list of permissions; users get roles), managed through our API (Elsa stores them).
 # One POST: no id = create (the server generates the id), with id = edit name and permissions. GET returns one role
 # (?id=) or all. Configurators only. Run Authentication.http first.
-# Safety rules, so nobody can become an overall supervisor through a role: permissions that grant it ("*",
-# "user-tasks:*", "user-tasks:supervise") are refused, roles that already grant it cannot be edited here, and nobody
-# can edit a role they hold themselves.
+# The current workflow configuration needs exactly five roles (a user has exactly one); sections R1-R5 set each one's
+# permissions by id. On a database without them, drop the "id" line to create the role instead.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
+@requesterRoleId = PASTE_REQUESTER_ROLE_ID
+@viewerRoleId = PASTE_VIEWER_ROLE_ID
+@agentRoleId = PASTE_AGENT_ROLE_ID
+@supervisorRoleId = PASTE_SUPERVISOR_ROLE_ID
+@configuratorRoleId = PASTE_CONFIGURATOR_ROLE_ID
 
 ### Login: configured-configurator
 # @name configuratorLogin
@@ -15,6 +19,90 @@ Content-Type: application/json
 {
   "username": "configured-configurator",
   "password": "{{samplePassword}}"
+}
+
+
+### R1. Role Requester: Raise tickets and correct their own.
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{requesterRoleId}}",
+  "name": "Requester",
+  "permissions": [
+    "workflows/definitions:view",
+    "workflows/definitions:execute",
+    "workflows/instances:view",
+    "user-tasks:view",
+    "user-tasks:complete"
+  ]
+}
+
+
+### R2. Role Viewer: Read tasks of their stages and of the workflows they monitor; never claim.
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{viewerRoleId}}",
+  "name": "Viewer",
+  "permissions": [
+    "workflows/instances:view",
+    "user-tasks:view"
+  ]
+}
+
+
+### R3. Role Agent: Requester rights plus claim and complete tasks of their stages.
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{agentRoleId}}",
+  "name": "Agent",
+  "permissions": [
+    "workflows/definitions:view",
+    "workflows/definitions:execute",
+    "workflows/instances:view",
+    "user-tasks:view",
+    "user-tasks:claim",
+    "user-tasks:complete"
+  ]
+}
+
+
+### R4. Role Supervisor: In workflows they monitor: read, assign, release and cancel tasks (never complete).
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{supervisorRoleId}}",
+  "name": "Supervisor",
+  "permissions": [
+    "workflows/instances:view",
+    "user-tasks:view",
+    "user-tasks:assign",
+    "user-tasks:cancel",
+    "user-tasks:update"
+  ]
+}
+
+
+### R5. Role Configurator: Administrator: everything, in every workflow.
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "id": "{{configuratorRoleId}}",
+  "name": "Configurator",
+  "permissions": [
+    "*"
+  ]
 }
 
 
@@ -49,41 +137,15 @@ Content-Type: application/json
 }
 
 
-### 4. EXPECTED 400: every problem at once (name taken, a malformed permission, permissions that make an overall supervisor)
+### 4. EXPECTED 400: every problem at once (name taken, a malformed permission)
 # @expect 400
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 {
-  "name": "Approver",
-  "permissions": ["not a permission", "user-tasks:supervise", "*"]
-}
-
-
-### 5. EXPECTED 400: a role that makes overall supervisors cannot be edited here
-# @expect 400
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "id": "Supervisor",
-  "name": "Supervisor",
-  "permissions": ["user-tasks:view"]
-}
-
-
-### 5b. EXPECTED 400: you cannot change a role you hold yourself (here: Configurator)
-# @expect 400
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "id": "Configurator",
-  "name": "Configurator",
-  "permissions": ["workflows/definitions:*", "workflows/instances:*", "identity/users:*"]
+  "name": "Agent",
+  "permissions": ["not a permission"]
 }
 
 

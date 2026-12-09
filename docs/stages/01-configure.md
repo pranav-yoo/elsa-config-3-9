@@ -17,15 +17,15 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 | `workflow_definition_id` + `configuration` | New definition with that ID (409 if it already exists) |
 | `workflow_definition_id` + `workflow_version` + `configuration` | Update that draft (409 if published) |
 
-The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
+The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
 
 ## The setup JSON (`ilworkflow.Contracts/WorkflowConfigurations/Model`)
 
 ```json
 {
   "start_stage": "A",
-  "supervisor_groups": ["<groupId>"],
-  "observer_groups": ["<groupId>"],
+  "monitor_groups": ["<groupId>"],
+  "requester_groups": ["<groupId>"],
   "stages": [
     { "stage_key": "A", "stage_title": "Initial review",
       "assignment": { "policy": "Bucket", "groups": ["<groupId>"] },
@@ -42,8 +42,8 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 
 | Type | Meaning |
 |---|---|
-| `WorkflowSetup` | Start stage, stages, optional `supervisor_groups` and `observer_groups` |
-| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6), optional `ObserverGroups` |
+| `WorkflowSetup` | Start stage, stages, optional `monitor_groups` and `requester_groups` |
+| `StageDefinition` | Key, title, `Assignment`, `Actions`, optional `Join` (only for a stage where parallel branches meet: stage 6) |
 | `AssignmentDefinition` | `Groups` (member group ids) and a policy: `Bucket`, `Specific` (a matching rule assigns its `assign_to` user, a member of the groups), `RoundRobin`, `BestAvailable` |
 | `StageAction` | A button: `action_key`, optional `action_label`, a route (`kind` + `stage_keys`), `require_reason`, optional `rules` (conditional routes). Two or more stage keys = a fork (`IsFork()`) |
 | `Destination` | `Stage` + key, `Correction` + key (back to requester, then that stage), or `End` |
@@ -77,7 +77,7 @@ The policy needs permission `workflows/definitions:write` (`PermissionChecks.IsC
 | `CheckGroupsExistAsync` | Every group the setup names (stage groups, observer and supervisor groups) exists and is not deleted |
 | `CheckRuleUsersAsync` | A rule's `assign_to` user is a member of that stage's groups and has the `Approver` role |
 
-Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `Application.MemberGroups`).
+Group checks call `IMemberGroups.UnknownAsync`, implemented by `MemberGroups` (reads `ilworkflow.member_groups`).
 
 ## How the flowchart is built (`WorkflowDefinitionBuilder`)
 

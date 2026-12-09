@@ -1,7 +1,7 @@
 namespace IlWorkflow.Core.WorkflowConfigurations;
 
 /// <summary>
-/// Database row (Application.WorkflowConfigurations) for ONE version of an Elsa workflow definition.
+/// Database row (ilworkflow.workflow_configurations) for ONE version of an Elsa workflow definition.
 /// Elsa stores the generated flowchart; this row stores the readable setup it was generated from.
 /// </summary>
 public sealed class WorkflowConfiguration
@@ -32,4 +32,14 @@ public interface IWorkflowConfigurationService
     Task<WorkflowConfiguration> SaveAsync(SaveConfigurationRequest request, CancellationToken ct);
     Task ValidateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
     Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
+
+    /// <summary>
+    /// The version tickets start on: Elsa's published version of the definition, with the setup it was built from.
+    /// 404 when nothing is published, 403 when that version was not made through this API, 409 when it is not fully
+    /// published (Ready and Frozen) or its Elsa JSON was changed outside this API.
+    /// </summary>
+    Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct);
 }
+
+/// <param name="DefinitionVersionId">Elsa's id of the exact published version: start tickets on this, never on "the latest".</param>
+public sealed record PublishedSetup(string DefinitionVersionId, WorkflowSetup Setup);

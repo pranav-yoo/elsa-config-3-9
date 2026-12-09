@@ -16,7 +16,7 @@ POST /api/v1/tickets
 | Signed in; no `tenant` claim (default organization only) | 401 / 403 |
 | `StartTicketRequestValidator`: definition ID format, `attributes` is an object; body ≤ 1 MB | 400 / 413 |
 | Permission `workflows/definitions:execute` | 403 |
-| A **published** Elsa definition with this ID exists | 404 |
+| A **published** Elsa definition with this ID exists (this and the next two: `IWorkflowConfigurationService.GetPublishedAsync`) | 404 |
 | It was created through `/api/v1/workflow-configurations` | 403 |
 | Our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 409 |
 | `TicketAttributesValidator`: only the version's declared attributes, each of its type, required ones present | 400 |

@@ -12,7 +12,7 @@ namespace IlWorkflow.Infrastructure.Authorization;
 
 /// <summary>
 /// Decides whether a user may read one workflow instance (a ticket). Elsa's own instance permission is all-or-nothing;
-/// this allows: overall supervisors, the requester, members of the workflow's supervisor or observer groups, and anyone who
+/// this allows: configurators, the requester, members of the workflow's monitor groups, and anyone who
 /// has (or had) one of its tasks.
 /// </summary>
 public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUserTaskRepository tasks,
@@ -23,18 +23,19 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         // 1. The instance must exist and belong to the caller's organization.
         var instance = await instances.FindAsync(new WorkflowInstanceFilter { Id = id }, ct);
         if (instance is null) return false;
-        var tenant = user.FindFirstValue("tenant") ?? "";
+        var caller = Caller.From(user);
+        var tenant = caller.Tenant;
         if ((instance.TenantId ?? "") != tenant) return false;
 
-        // 2. Global supervisors and the requester may always read it.
-        if (PermissionChecks.IsSupervisor(user)) return true;
-        var subject = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        if (subject is not null && TicketState.GetRequester(instance.WorkflowState.Output) == subject) return true;
+        // 2. Configurators, the requester and monitors (of the configuration version this instance runs).
+        // Only monitors need the setup; skip the query for callers in no group.
+        var configuration = caller.Groups.Count == 0 ? null : await db.WorkflowConfigurations.AsNoTracking()
+            .Where(x => x.TenantId == tenant && x.DefinitionVersionId == instance.DefinitionVersionId)
+            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
+        var setup = configuration is null ? NoSetup : ConfigurationJson.Read<WorkflowSetup>(configuration);
+        if (WorkflowAccess.CanRead(caller, TicketState.GetRequester(instance.WorkflowState.Output), setup)) return true;
 
-        // 3. Members of the workflow's supervisor or observer groups (of the configuration version this instance runs).
-        if (await IsWorkflowSupervisorOrObserverAsync(instance.DefinitionVersionId, GroupClaims.Of(user), ct)) return true;
-
-        // 4. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
+        // 3. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
         //    scope (never load all tasks and filter afterwards). History lets previous participants follow the ticket.
         var actor = await identities.ResolveAsync(user, ct);
         if (actor is null) return false;
@@ -48,13 +49,6 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         return false;
     }
 
-    private async Task<bool> IsWorkflowSupervisorOrObserverAsync(string definitionVersionId, HashSet<string> userGroups, CancellationToken ct)
-    {
-        if (userGroups.Count == 0) return false;
-        var configuration = await db.WorkflowConfigurations.Where(x => x.DefinitionVersionId == definitionVersionId)
-            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
-        if (configuration is null) return false;
-        var setup = ConfigurationJson.Read<WorkflowSetup>(configuration);
-        return (setup.SupervisorGroups ?? []).Concat(setup.ObserverGroups ?? []).Any(userGroups.Contains);
-    }
+    /// <summary>Stands in for a missing configuration: nobody monitors it.</summary>
+    private static readonly WorkflowSetup NoSetup = new("", []);
 }

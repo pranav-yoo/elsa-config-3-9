@@ -65,10 +65,10 @@ public class WorkflowConfigurationValidatorTests
     [Fact]
     public async Task Every_group_the_setup_names_must_exist()
     {
-        var setup = TwoStages() with { SupervisorGroups = ["ghost-1"], ObserverGroups = ["ghost-2"] };
-        setup = setup with { Stages = [setup.Stages[0] with { ObserverGroups = ["ghost-3"] }, Stage("B", ["ghost-4"], [Action("APPROVE", DestinationKind.End)])] };
+        var setup = TwoStages() with { MonitorGroups = ["ghost-1"], RequesterGroups = ["ghost-2"] };
+        setup = setup with { Stages = [setup.Stages[0], Stage("B", ["ghost-3"], [Action("APPROVE", DestinationKind.End)])] };
         var errors = await ErrorsAsync(setup);
-        foreach (var ghost in new[] { "ghost-1", "ghost-2", "ghost-3", "ghost-4" })
+        foreach (var ghost in new[] { "ghost-1", "ghost-2", "ghost-3" })
             Assert.Contains($"Group '{ghost}' does not exist.", errors);
     }
 
@@ -167,7 +167,7 @@ public class WorkflowConfigurationValidatorTests
         var unknownUser = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "nobody" }]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(unknownUser), e => e.Contains("assign_to 'nobody' is not a member of the stage's groups"));
         var notApprover = setup with { Stages = [Stage("A", ["g-amy"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule with { AssignTo = "amy" }]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(notApprover), e => e.Contains("assign_to 'amy' lacks the Approver role"));
+        Assert.Contains(await ErrorsAsync(notApprover), e => e.Contains("assign_to 'amy' cannot review tasks (needs user-tasks:claim and user-tasks:complete)"));
         var fine = setup with { Stages = [Stage("A", ["alice", "bob"], [Action("APPROVE", DestinationKind.End)], AssignmentPolicy.Specific, rules: [rule]), setup.Stages[1]] };
         Assert.Empty(await ErrorsAsync(fine));
     }

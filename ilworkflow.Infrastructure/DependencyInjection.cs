@@ -78,10 +78,10 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables (workflow configurations), kept in the "Application" schema with their own migration history.</summary>
+    /// <summary>Our own tables (workflow configurations), kept in the "ilworkflow" schema with their own migration history.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
-            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", "Application")));
+            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
@@ -106,9 +106,10 @@ public static class DependencyInjection
     {
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
-        services.AddScoped<IApproverDirectory, ApproverDirectory>();
+        services.AddScoped<ITaskPermissions, TaskPermissions>();
         // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
-        services.AddScoped<IMemberGroups, MemberGroups>();
+        services.AddScoped<MemberGroups>();
+        services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
         services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<GroupService>();
         services.AddScoped<UserService>();

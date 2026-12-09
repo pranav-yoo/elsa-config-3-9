@@ -48,9 +48,10 @@ Approver token
 | ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
 | ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
 | ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, overall supervisors and the workflow's supervisor/observer groups. |
-| ilworkflow.Infrastructure/Authorization/PermissionChecks.cs | permission helpers | Match Elsa permission grants, including wildcard grants. |
-| ilworkflow.Infrastructure/Identity/ApproverDirectory.cs | HasRoleAsync | Resolve approver roles through native Elsa Identity. |
+| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
+| ilworkflow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
+| ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
+| ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
 | Program.cs | DI, middleware order and migrations | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
@@ -109,7 +110,7 @@ Native User Tasks still enforce candidate claim rights, current owner completion
 
 Elsa Identity EF persists local users, password hashes, roles and permissions. Native user creation returns a generated ID. Username and email are not interchangeable with that ID.
 
-User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`Application.MemberGroups`, managed through `/api/v1/groups`).
+User Tasks EF persists tasks and references to participant IDs. It does not create login accounts. Approvers, requesters and supervisors are all local Elsa Identity users; configurations name member groups of them (`ilworkflow.member_groups`, managed through `/api/v1/groups`).
 
 ## PostgreSQL compatibility fixes
 
@@ -138,4 +139,4 @@ Native completion is asynchronous: 202 is acceptance, not proof the next task ex
 
 ## Named definitions
 
-Pass workflow_definition_id in the configuration POST to set the native Elsa family ID. The attribute catalog and conditional routing were removed; migration 202611260001_DropWorkflowAttributes drops the old table. `Tests/smoke_workflow.py` is the current end-to-end check; the C# live tests still reference the removed features.
+Pass workflow_definition_id in the configuration POST to set the native Elsa family ID. The attribute catalog and conditional routing were removed; migration 202611260001_DropWorkflowAttributes drops the old table.

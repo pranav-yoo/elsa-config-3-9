@@ -1,6 +1,6 @@
 # 0001: Member groups live in our table; observer and supervisor groups ride on task tags
 
-Status: accepted (2026-12-02)
+Status: accepted (2026-12-02); its supervisor and observer group lists are replaced by ADR 0002 (monitor_groups + roles).
 
 ## Context
 
