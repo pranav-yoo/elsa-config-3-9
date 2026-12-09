@@ -16,3 +16,8 @@ CREATE TABLE il_workflow.attribute_configuration
     CONSTRAINT pk_attribute_configuration PRIMARY KEY (id)
 );
 --rollback DROP TABLE il_workflow.attribute_configuration;
+
+--changeset ilworkflow:attribute_configuration-add-status
+-- The version's state (for example Draft, Active, Inactive). Existing rows count as Active.
+ALTER TABLE il_workflow.attribute_configuration ADD COLUMN status character varying(50) NOT NULL DEFAULT 'Active';
+--rollback ALTER TABLE il_workflow.attribute_configuration DROP COLUMN status;

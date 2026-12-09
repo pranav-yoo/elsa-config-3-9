@@ -23,7 +23,7 @@ public sealed class AttributeConfigurationService(ApplicationDbContext db)
             throw new ApiException(404, $"Attribute configuration version {version} of '{definitionId}' does not exist.");
 
         return [.. rows.Select(row => new AttributeConfigurationDto(row.Id, row.WorkflowDefinitionId, row.AttrConfigVersionId,
-            row.Revision, row.Frozen, JsonSerializer.Deserialize<JsonElement>(row.ConfigurationJson),
+            row.Revision, row.Frozen, row.Status, JsonSerializer.Deserialize<JsonElement>(row.ConfigurationJson),
             row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy))];
     }
 }

@@ -23,6 +23,7 @@ public record AttributeConfigurationDto(
     int AttrConfigVersionId,
     long Revision,
     bool Frozen,
+    string Status,
     JsonElement Configuration,
     DateTimeOffset? CreatedAt,
     string CreatedBy,

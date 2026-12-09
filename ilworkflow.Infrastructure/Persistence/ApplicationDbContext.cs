@@ -72,6 +72,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
             row.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
             row.Property(x => x.Frozen).HasColumnName("frozen");
+            row.Property(x => x.Status).HasColumnName("status").HasMaxLength(50);
             row.Property(x => x.ConfigurationJson).HasColumnName("configuration_json").HasColumnType("jsonb");
             row.Property(x => x.CreatedAt).HasColumnName("created_at");
             row.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100);

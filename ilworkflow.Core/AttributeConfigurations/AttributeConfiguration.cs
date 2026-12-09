@@ -12,6 +12,8 @@ public sealed class AttributeConfiguration
     public int AttrConfigVersionId { get; set; }
     public long Revision { get; set; } = 1;
     public bool Frozen { get; set; }
+    /// <summary>The version's state, for example Draft, Active or Inactive.</summary>
+    public string Status { get; set; } = "Active";
     /// <summary>The AttributeConfigurationPayload as snake_case JSON.</summary>
     public string ConfigurationJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; }
