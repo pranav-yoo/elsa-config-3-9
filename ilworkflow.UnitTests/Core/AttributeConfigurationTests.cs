@@ -19,6 +19,14 @@ public class AttributeConfigurationTests
     }
 
     [Fact]
+    public void A_saved_configuration_keeps_its_attribute_configuration_version()
+    {
+        var request = JsonSerializer.Deserialize<IlWorkflow.Contracts.WorkflowConfigurations.Requests.WorkflowSetupRequest>(
+            """{ "start_stage": "A", "stages": [], "attr_config_version_id": 2 }""", Api)!;
+        Assert.Equal(2, request.ToSetup().AttrConfigVersionId);
+    }
+
+    [Fact]
     public void The_sample_reads_as_a_save_request()
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Samples", "attribute-configuration.json"));

@@ -36,6 +36,17 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
         return ApiResultHelper.Ok(ToResponse(await service.GetAsync(request.WorkflowDefinitionId!, request.WorkflowVersion, ct)));
     }
 
+    /// <summary>The definition's versions, oldest first, each with its status (Draft, Published or Retired) and attribute
+    /// configuration version, without the configuration. workflow_version is optional: with it, only that version.
+    /// Nothing found: an empty list.</summary>
+    [HttpPost("get-version")]
+    [ProducesResponseType(typeof(Result<WorkflowVersionResponse[]>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetVersions([FromBody] GetConfigurationRequest request, CancellationToken ct)
+    {
+        await new GetConfigurationRequestValidator().ValidateAndThrowAsync(request, ct);
+        return ApiResultHelper.Ok(await service.GetVersionsAsync(request.WorkflowDefinitionId!, request.WorkflowVersion, ct));
+    }
+
     /// <summary>Run FluentValidation without changing or publishing the configuration.</summary>
     [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/validate")]
     [ProducesResponseType(typeof(Result<ValidateConfigurationResponse>), StatusCodes.Status200OK)]

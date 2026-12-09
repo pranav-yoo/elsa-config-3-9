@@ -34,7 +34,6 @@ public record AttributeConfigurationDto(
 public record AttributeConfigurationVersionDto(
     int AttrConfigVersionId,
     string Status,
-    bool Frozen,
     long Revision,
     DateTimeOffset CreatedAt,
     string CreatedBy,

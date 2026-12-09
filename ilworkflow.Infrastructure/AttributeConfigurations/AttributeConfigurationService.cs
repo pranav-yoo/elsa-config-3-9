@@ -18,7 +18,7 @@ public sealed class AttributeConfigurationService(ApplicationDbContext db)
             .Where(x => x.WorkflowDefinitionId == definitionId
                 && (request.AttrConfigVersionId == null || x.AttrConfigVersionId == request.AttrConfigVersionId))
             .OrderBy(x => x.AttrConfigVersionId)
-            .Select(x => new AttributeConfigurationVersionDto(x.AttrConfigVersionId, x.Status, x.Frozen, x.Revision,
+            .Select(x => new AttributeConfigurationVersionDto(x.AttrConfigVersionId, x.Status, x.Revision,
                 x.CreatedAt, x.CreatedBy, x.UpdatedAt, x.UpdatedBy))
             .ToArrayAsync(ct);
     }
