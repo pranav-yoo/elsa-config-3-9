@@ -66,7 +66,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         modelBuilder.Entity<AttributeConfiguration>(row =>
         {
             row.ToTable("attribute_configuration", Schema);
-            row.HasKey(x => x.Id).HasName("PK_attribute_configuration");
+            row.HasKey(x => x.Id).HasName("pk_attribute_configuration");
             row.Property(x => x.Id).HasColumnName("id");
             row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id").HasMaxLength(200);
             row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");

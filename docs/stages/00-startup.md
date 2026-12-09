@@ -38,7 +38,7 @@ builder.Services.AddApi();             // ilworkflow.API/Extensions/ApiServiceCo
 
 - `InitializeDevelopmentDatabaseAsync` (`DevelopmentDatabaseExtensions.cs`): in Development, creates the `ilworkflow` database if it is missing. Elsewhere the database must already exist.
 - Elsa applies **its own** migrations during startup (schemas `Elsa`, `UserTasks`, identity tables).
-- **Our** tables (schema `il_workflow`) are not migrated at startup: the schema is shared, so they are created by hand (the SQL is in `ilworkflow.Infrastructure/Persistence/Migrations/`).
+- **Our** tables (schema `il_workflow`) are not migrated at startup: Liquibase creates and changes them from `changelog/db.changelog-master.yaml`.
 
 ## 5. The request pipeline (order matters)
 

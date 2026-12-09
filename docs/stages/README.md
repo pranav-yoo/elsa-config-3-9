@@ -78,7 +78,7 @@ Configurator                         Requester                 Approvers        
 | `ilworkflow.Infrastructure/Authorization/Caller.cs` | 8 |
 | `ilworkflow.Infrastructure/Authentication/UserTokenAuthentication.cs` | 8 |
 | `ilworkflow.Infrastructure/Identity/ApproverDirectory.cs` | 1, 4 |
-| `ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs`, `Migrations/` | 0, 1 |
+| `ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs`, `changelog/` | 0, 1 |
 | `ilworkflow.Infrastructure/Persistence/UserTasks/UserTaskPostgreSqlModel.cs` | 9 |
 
 ## Words used everywhere
