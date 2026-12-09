@@ -1,9 +1,0 @@
-# Liquibase entry point for our il_workflow tables. Elsa creates and migrates its own schemas itself.
-# Run: liquibase --changelog-file=changelog/db.changelog-master.yaml --url=jdbc:postgresql://localhost:5432/ilworkflow --username=... --password=... update
-# One file per table. To change a table, append a new changeset to its file; never edit one that has already run.
-databaseChangeLog:
-  - include: { file: schema.sql, relativeToChangelogFile: true }
-  - include: { file: workflow_configurations.sql, relativeToChangelogFile: true }
-  - include: { file: member_groups.sql, relativeToChangelogFile: true }
-  - include: { file: member_group_users.sql, relativeToChangelogFile: true }
-  - include: { file: attribute_configuration.sql, relativeToChangelogFile: true }

@@ -5,7 +5,7 @@
 - **Verify**: `dotnet build ilworkflow.slnx --no-incremental` and `dotnet test ilworkflow.UnitTests`; then, with the API
   running in Development (`ElsaApi:Enabled`) and the Authentication.http users created, `dotnet test ilworkflow.Tests` (every `.http` sample).
 - **Running the API** needs PostgreSQL up (cloud containers: `service postgresql start`), the settings from `Setup.ps1`,
-  and our tables created by Liquibase from `changelog/db.changelog-master.yaml` (the API does not migrate them).
+  and our tables created from `changelog/*.sql`, run in file-number order (the API does not migrate them).
 - **Changing a table**: append a new changeset to its file in `changelog/`; never edit a changeset that has already run.
 - **Breaking stored data**: a change to a persisted shape needs a reset or migration plan, see `CODING_STANDARDS.md`.
 
