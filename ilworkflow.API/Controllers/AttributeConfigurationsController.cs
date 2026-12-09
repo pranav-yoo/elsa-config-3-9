@@ -18,10 +18,16 @@ namespace IlWorkflow.API.Controllers;
 [Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
 public sealed class AttributeConfigurationsController(AttributeConfigurationService service) : ControllerBase
 {
-    /// <summary>Every attribute configuration version of work_flow_definition_id, oldest first, each with its attributes.
-    /// attr_config_version_id is optional: with it, only that version (404 if missing). No versions yet: an empty list.</summary>
+    /// <summary>The versions of work_flow_definition_id's attribute configuration, oldest first, each with its status
+    /// (no attributes). No versions yet: an empty list. attr_config_version_id is ignored here.</summary>
     [HttpPost("get")]
-    [ProducesResponseType(typeof(Result<AttributeConfigurationDto[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get([FromBody] GetAttributeConfigurationRequest request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await service.GetAsync(request, ct));
+    [ProducesResponseType(typeof(Result<AttributeConfigurationVersionDto[]>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromBody] GetAttributeConfigurationRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.ListAsync(request, ct));
+
+    /// <summary>One version (work_flow_definition_id and attr_config_version_id, both required) with its sections and attributes.</summary>
+    [HttpPost("get-version")]
+    [ProducesResponseType(typeof(Result<AttributeConfigurationDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetVersion([FromBody] GetAttributeConfigurationRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.GetVersionAsync(request, ct));
 }

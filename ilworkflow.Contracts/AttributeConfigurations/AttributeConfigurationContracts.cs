@@ -30,6 +30,17 @@ public record AttributeConfigurationDto(
     DateTimeOffset? UpdatedAt,
     string? UpdatedBy);
 
+/// <summary>One entry of the version list: the version and its state, without its attributes.</summary>
+public record AttributeConfigurationVersionDto(
+    int AttrConfigVersionId,
+    string Status,
+    bool Frozen,
+    long Revision,
+    DateTimeOffset CreatedAt,
+    string CreatedBy,
+    DateTimeOffset? UpdatedAt,
+    string? UpdatedBy);
+
 /// <summary>What attribute_configuration.configuration_json holds.</summary>
 public record AttributeConfigurationPayload(
     IReadOnlyList<AttributeConfigurationSection> Section);
