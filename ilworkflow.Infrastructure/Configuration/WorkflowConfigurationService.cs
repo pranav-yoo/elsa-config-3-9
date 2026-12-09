@@ -39,6 +39,23 @@ public sealed class WorkflowConfigurationService(
         return row ?? throw new ApiException(404, "Configuration version not found.");
     }
 
+    public async Task<WorkflowVersionResponse[]> GetVersionsAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)
+    {
+        // All versions are read even for one: its status depends on which version was published last.
+        var rows = await db.WorkflowConfigurations.AsNoTracking()
+            .Where(x => x.TenantId == "" && x.DefinitionId == workflowDefinitionId)
+            .OrderBy(x => x.DefinitionVersion)
+            .ToListAsync(ct);
+        var latestPublished = rows.Where(x => x.Frozen && x.Ready).Select(x => (int?)x.DefinitionVersion).Max();
+        return [.. rows.Where(x => workflowVersion == null || x.DefinitionVersion == workflowVersion)
+            .Select(x => new WorkflowVersionResponse(x.DefinitionVersion, VersionStatus(x.Frozen, x.DefinitionVersion, latestPublished),
+                x.Revision, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).AttrConfigVersionId))];
+    }
+
+    /// <summary>Draft until published; then Published while it is the newest published version, Retired once a newer one is.</summary>
+    public static string VersionStatus(bool frozen, int version, int? latestPublishedVersion) =>
+        !frozen ? "Draft" : version == latestPublishedVersion ? "Published" : "Retired";
+
     public async Task<WorkflowConfiguration> SaveAsync(SaveConfigurationRequest request, CancellationToken ct)
     {
         await new SaveConfigurationRequestValidator().ValidateAndThrowAsync(request, ct);

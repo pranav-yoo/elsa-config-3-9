@@ -23,8 +23,19 @@ public record AttributeConfigurationDto(
     int AttrConfigVersionId,
     long Revision,
     bool Frozen,
+    string Status,
     JsonElement Configuration,
     DateTimeOffset? CreatedAt,
+    string CreatedBy,
+    DateTimeOffset? UpdatedAt,
+    string? UpdatedBy);
+
+/// <summary>One entry of the version list: the version and its state, without its attributes.</summary>
+public record AttributeConfigurationVersionDto(
+    int AttrConfigVersionId,
+    string Status,
+    long Revision,
+    DateTimeOffset CreatedAt,
     string CreatedBy,
     DateTimeOffset? UpdatedAt,
     string? UpdatedBy);

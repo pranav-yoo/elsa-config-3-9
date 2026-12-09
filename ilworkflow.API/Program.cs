@@ -34,25 +34,7 @@ builder.Logging.AddSimpleConsole(options =>
 var app = builder.Build();
 await app.InitializeDevelopmentDatabaseAsync(connectionString, swaggerPreview);
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL; Elsa startup migrations completed"));
-
-// Apply application migrations without touching Elsa's separate migration histories.
-// Preview is documentation-only and must work while PostgreSQL is unavailable.
-if (!swaggerPreview)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
-    // shortcut: databases from before 202612070001_SnakeCaseNames keep our tables and EF's history in "Application";
-    // move that schema first so EF finds its history there. Remove once every database has been migrated.
-    await database.ExecuteSqlRawAsync("""
-        DO $$ BEGIN
-            IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'Application')
-               AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'il_workflow') THEN
-                ALTER SCHEMA "Application" RENAME TO il_workflow;
-            END IF;
-        END $$;
-        """);
-    await database.MigrateAsync();
-}
+// Our il_workflow tables are not migrated at startup: Liquibase creates and changes them (changelog/).
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)

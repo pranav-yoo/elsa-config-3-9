@@ -21,9 +21,10 @@ public sealed record SaveConfigurationRequest(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GetConfigurationRequest(string? WorkflowDefinitionId, int? WorkflowVersion);
 
-/// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups and ticket attributes.</summary>
+/// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups, ticket
+/// attributes and the attribute configuration version.</summary>
 public sealed record WorkflowSetupRequest(string StartStage, StageDefinition[] Stages, string[]? MonitorGroups = null,
-    string[]? RequesterGroups = null, AttributeDefinition[]? Attributes = null)
+    string[]? RequesterGroups = null, AttributeDefinition[]? Attributes = null, int? AttrConfigVersionId = null)
 {
-    public WorkflowSetup ToSetup() => new(StartStage, Stages, MonitorGroups, RequesterGroups, Attributes);
+    public WorkflowSetup ToSetup() => new(StartStage, Stages, MonitorGroups, RequesterGroups, Attributes, AttrConfigVersionId);
 }

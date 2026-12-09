@@ -78,10 +78,9 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables (workflow configurations), kept in the "il_workflow" schema with their own migration history.</summary>
+    /// <summary>Our own tables in the "il_workflow" schema. Liquibase creates them (changelog/), not EF.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
-        services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString,
-            provider => provider.MigrationsHistoryTable("__EFMigrationsHistory", ApplicationDbContext.Schema)));
+        services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
@@ -112,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
         services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<GroupService>();
+        services.AddScoped<AttributeConfigurations.AttributeConfigurationService>();
         services.AddScoped<UserService>();
         services.AddScoped<RoleService>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();

@@ -38,7 +38,7 @@ builder.Services.AddApi();             // ilworkflow.API/Extensions/ApiServiceCo
 
 - `InitializeDevelopmentDatabaseAsync` (`DevelopmentDatabaseExtensions.cs`): in Development, creates the `ilworkflow` database if it is missing. Elsewhere the database must already exist.
 - Elsa applies **its own** migrations during startup (schemas `Elsa`, `UserTasks`, identity tables).
-- `Program.cs` then applies **our** migrations: `ApplicationDbContext.Database.MigrateAsync()` (schema `Application`, its own `__EFMigrationsHistory`).
+- **Our** tables (schema `il_workflow`) are not migrated at startup: they are created and changed by the `changelog/*.sql` files, run in file-number order.
 
 ## 5. The request pipeline (order matters)
 
