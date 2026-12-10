@@ -17,6 +17,15 @@ namespace IlWorkflow.API.Controllers;
 [Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
 public sealed class AttributeConfigurationsController(AttributeConfigurationService service) : ControllerBase
 {
+    /// <summary>Create attr_config_version_id of work_flow_definition_id, or replace its attributes while it is not frozen.
+    /// attribute_key must be unique across all sections and sub-sections.</summary>
+    [HttpPost]
+    [ProducesResponseType(typeof(Result<AttributeConfigurationVersionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
+    [RequestSizeLimit(1024 * 1024)]
+    public async Task<IActionResult> Save([FromBody] SaveAttributeConfigurationRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.SaveAsync(User, request, ct));
+
     /// <summary>The versions of work_flow_definition_id's attribute configuration, oldest first, each with its status
     /// (no attributes). attr_config_version_id is optional: with it, only that version. Nothing found: an empty list.</summary>
     [HttpPost("get-version")]

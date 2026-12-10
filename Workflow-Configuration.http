@@ -26,9 +26,37 @@ Content-Type: application/json
 }
 
 
+### Save the attribute configuration version the workflow pairs
+# The form's sections and attributes (see Attribute-Configurations.http). claimAmount is applicable_in_workflow, so the workflow may declare it.
+# @name saveAttributeConfiguration
+POST {{baseUrl}}/api/v1/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1,
+        "section_code": "CLAIM",
+        "section_title": "Claim details",
+        "attributes": [
+          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+            "is_mandatory": true, "is_searchable": true, "applicable_in_workflow": true },
+          { "sequence": 2, "attribute_key": "note", "display_name": "Note", "data_type": "Text",
+            "is_mandatory": false, "is_searchable": false, "applicable_in_workflow": false }
+        ]
+      }
+    ]
+  }
+}
+
+
 ### Create configuration + Elsa draft
-# attr_config_version_id (omitted here) pairs an attribute configuration version of the same definition; saving then fails unless every declared attribute is applicable_in_workflow in it.
-# No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one. Attributes are not configurable for now: the API stores an empty attributes list.
+# attr_config_version_id pairs that attribute configuration version: saving fails unless every declared attribute is applicable_in_workflow in it.
+# No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
@@ -38,6 +66,7 @@ Content-Type: application/json
   "workflow_definition_id": "{{definitionId}}",
   "configuration": {
     "start_stage": "A",
+    "attr_config_version_id": 1,
     "attributes": [
       { "key": "claimAmount", "type": "Number", "required": true }
     ],
@@ -134,6 +163,7 @@ Content-Type: application/json
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
+    "attr_config_version_id": {{readConfiguration.response.body.$.data.configuration.attr_config_version_id}},
     "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }
@@ -155,7 +185,7 @@ Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 
 ### List the definition's versions with their status
-# Oldest first, without the configuration: [{ "workflow_version": 1, "status": "Published", "revision": ..., "attr_config_version_id": null }].
+# Oldest first, without the configuration: [{ "workflow_version": 1, "status": "Published", "revision": ..., "attr_config_version_id": 1 }].
 # Status is Draft, Published (the newest published version) or Retired. Add "workflow_version" for just that version.
 POST {{baseUrl}}/api/v1/workflow-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
