@@ -79,9 +79,15 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     [HttpPost("{taskId}/complete")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
-    public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct) =>
-        TaskOutcomes.From(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
+    public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct)
+    {
+        // A review that changes the routing attributes must leave an audit row: only the workflow-instances API sends them.
+        if (request.Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("attributes", out _)
+            && !string.Equals(request.ActionKey, TaskActionKeys.Resubmit, StringComparison.OrdinalIgnoreCase))
+            throw new ApiException(400, "Review decisions take no attributes here; use POST /api/v1/workflow-instances/{instance_number}/actions.");
+        return TaskOutcomes.From(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
             await ActorAsync(ct), ct));
+    }
 
     private async Task<UserTaskActor> ActorAsync(CancellationToken ct) =>
         await identities.ResolveAsync(User, ct) ?? throw new ApiException(403, "Unknown task user.");

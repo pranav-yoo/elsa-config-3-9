@@ -6,7 +6,6 @@ using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using FluentValidation;
-using IlWorkflow.Contracts.AttributeConfigurations;
 using IlWorkflow.Core.WorkflowInstances;
 using IlWorkflow.Infrastructure.AttributeConfigurations;
 using IlWorkflow.Infrastructure.Persistence;
@@ -31,7 +30,8 @@ public sealed class WorkflowConfigurationService(
     IWorkflowDefinitionPublisher publisher,
     IWorkflowDefinitionStore definitions,
     WorkflowDefinitionBuilder builder,
-    WorkflowConfigurationValidator validator) : IWorkflowConfigurationService
+    WorkflowConfigurationValidator validator,
+    AttributeConfigurationService attributeConfigurations) : IWorkflowConfigurationService
 {
     public async Task<WorkflowConfiguration> GetAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)
     {
@@ -146,13 +146,8 @@ public sealed class WorkflowConfigurationService(
     private async Task CheckAttributeConfigurationAsync(string? definitionId, WorkflowSetup setup, CancellationToken ct)
     {
         if (setup.AttrConfigVersionId is not { } version) return;
-        var json = definitionId is null ? null : await db.AttributeConfigurations.AsNoTracking()
-            .Where(x => x.WorkflowDefinitionId == definitionId && x.AttrConfigVersionId == version)
-            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
-        if (json is null)
-            throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
-
-        var payload = System.Text.Json.JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, AttributeConfigurationService.Json)!;
+        var payload = (definitionId is null ? null : await attributeConfigurations.FindPayloadAsync(definitionId, version, ct))
+            ?? throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
         var missing = InstanceData.NotApplicableInWorkflow(setup.Attributes, InstanceData.Attributes(payload));
         if (missing.Count > 0)
             throw new ValidationException(missing.Select(key => new FluentValidation.Results.ValidationFailure("attributes",

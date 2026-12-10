@@ -12,13 +12,17 @@ public sealed class AttributeConfigurationService(ApplicationDbContext db)
         new(System.Text.Json.JsonSerializerDefaults.Web) { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower };
 
     /// <summary>One version's attributes; 409 when the version does not exist.</summary>
-    public async Task<AttributeConfigurationPayload> GetPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct)
+    public async Task<AttributeConfigurationPayload> GetPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct) =>
+        await FindPayloadAsync(workflowDefinitionId, version, ct)
+        ?? throw new ApiException(409, $"Attribute configuration version {version} of '{workflowDefinitionId}' does not exist.");
+
+    /// <summary>One version's attributes, or null when the version does not exist.</summary>
+    public async Task<AttributeConfigurationPayload?> FindPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct)
     {
         var json = await db.AttributeConfigurations.AsNoTracking()
             .Where(x => x.WorkflowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
-            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct)
-            ?? throw new ApiException(409, $"Attribute configuration version {version} of '{workflowDefinitionId}' does not exist.");
-        return System.Text.Json.JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, Json)!;
+            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
+        return json is null ? null : System.Text.Json.JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, Json);
     }
 
     /// <summary>The definition's versions, oldest first, with their status; only attr_config_version_id when given.

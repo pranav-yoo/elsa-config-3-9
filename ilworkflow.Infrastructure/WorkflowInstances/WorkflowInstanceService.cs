@@ -96,23 +96,24 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
 
         CheckMandatory(attributes, values);
         // The requester's first submit starts the Elsa instance; a correction's submit resumes it. An approver's does neither.
-        var toElsa = row.Status == InstanceStatus.Draft || task?.TaskType == TicketReview.CorrectionTaskType;
-        var forElsa = InstanceData.ForElsa(setup.Attributes, values);
-        if (toElsa) await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(JsonSerializer.SerializeToElement(forElsa), ct);
+        var callsElsa = row.Status == InstanceStatus.Draft || task?.TaskType == TicketReview.CorrectionTaskType;
+        var routingAttributes = InstanceData.ForElsa(setup.Attributes, values);
+        // Elsa checks the routing copy against the workflow's declared types; check before committing so it cannot fail after.
+        if (callsElsa) await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(JsonSerializer.SerializeToElement(routingAttributes), ct);
 
         row.CurrentData = data;
         row.DraftData = null;
         Touch(row);
         await ReplaceSearchRowsAsync(row, attributes, values, ct);
-        var submission = Audit(row, me, setup, task, "SUBMIT", null, toElsa);
+        var submission = Audit(row, me, setup, task, "SUBMIT", null, callsElsa);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        if (toElsa)
+        if (callsElsa)
             await CallElsaAsync(row, submission, async () =>
             {
-                if (task is null) await StartAsync(row, forElsa, ct);
-                else await CompleteAsync(user, task, TaskActionKeys.Resubmit, new() { ["attributes"] = forElsa }, submission, ct);
+                if (task is null) await StartAsync(row, routingAttributes, ct);
+                else await CompleteAsync(user, task, TaskActionKeys.Resubmit, new() { ["attributes"] = routingAttributes }, submission, ct);
             }, user, ct);
         return ToResponse(row);
     }
@@ -127,7 +128,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var task = await HolderTaskAsync(user, me, row, ct);
         if (task is null || task.TaskType == TicketReview.CorrectionTaskType)
             throw new ApiException(403, "Only the approver holding this stage's task can take an action; the requester submits.");
-        if (row.DraftData is { } draft && !JsonElement.DeepEquals(JsonDocument.Parse(draft).RootElement, JsonDocument.Parse(row.CurrentData).RootElement))
+        if (row.DraftData is { } draft && !SameJson(draft, row.CurrentData))
             throw new ApiException(409, "There are unsubmitted draft changes. Submit them (or save the draft back to the submitted data) first.");
 
         var setup = await SetupAsync(row, ct);
@@ -140,15 +141,15 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var attributes = InstanceData.Attributes(await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct));
         var values = InstanceData.Values(JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, Json));
         CheckMandatory(attributes, values);
-        var forElsa = InstanceData.ForElsa(setup.Attributes, values);
-        await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(JsonSerializer.SerializeToElement(forElsa), ct);
+        var routingAttributes = InstanceData.ForElsa(setup.Attributes, values);
+        await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(JsonSerializer.SerializeToElement(routingAttributes), ct);
 
         Touch(row);
         var submission = Audit(row, me, setup, task, action.ActionKey, request.Remark, toElsa: true);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        var completion = new Dictionary<string, object> { ["attributes"] = forElsa };
+        var completion = new Dictionary<string, object> { ["attributes"] = routingAttributes };
         if (!string.IsNullOrWhiteSpace(request.Remark)) completion["reason"] = request.Remark;
         await CallElsaAsync(row, submission, () => CompleteAsync(user, task, action.ActionKey, completion, submission, ct), user, ct);
         return ToResponse(row);
@@ -185,7 +186,10 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
         }
         if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == request.WorkflowDefinitionId);
-        if (request.Status?.ToUpperInvariant() is { Length: > 0 } status) query = query.Where(x => x.Status == status);
+        if (request.Status?.ToUpperInvariant() is { Length: > 0 } status)
+            query = status is InstanceStatus.Draft or InstanceStatus.Open or InstanceStatus.Completed or InstanceStatus.Cancelled
+                ? query.Where(x => x.Status == status)
+                : throw new ApiException(400, "status must be DRAFT, OPEN, COMPLETED or CANCELLED.");
         foreach (var filter in request.Filters ?? [])
         {
             var matches = Matching(filter);
@@ -222,10 +226,20 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     {
         if (row.Status == InstanceStatus.Draft)
             return row.CreatedBy == me.Id ? null : throw new ApiException(403, "Only the requester can change a draft.");
-        var actor = await identities.ResolveAsync(user, ct) ?? throw new ApiException(403, "Unknown task user.");
+        var actor = await ActorAsync(user, ct);
         // shortcut: when one person holds two branches of a fork, the first one is used; add stage_key to the request if that happens.
         return (await OpenTasksAsync(row, actor, ct)).FirstOrDefault(t => t.Status == UserTaskStatus.Assigned && t.Assignee?.Id == actor.Subject.Id)
             ?? throw new ApiException(403, "Claim this instance's task before changing it.");
+    }
+
+    private async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
+        await identities.ResolveAsync(user, ct) ?? throw new ApiException(403, "Unknown task user.");
+
+    private static bool SameJson(string a, string b)
+    {
+        using var left = JsonDocument.Parse(a);
+        using var right = JsonDocument.Parse(b);
+        return JsonElement.DeepEquals(left.RootElement, right.RootElement);
     }
 
     private async Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct)
@@ -324,7 +338,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     private async Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data,
         StageSubmission submission, CancellationToken ct)
     {
-        var actor = await identities.ResolveAsync(user, ct) ?? throw new ApiException(403, "Unknown task user.");
+        var actor = await ActorAsync(user, ct);
         // The audit row's id makes the operation id: Elsa ignores a repeat of the same operation.
         var result = await taskManager.CompleteAsync("", task.Id, new(task.Revision, $"workflow-instance-submission-{submission.Id}", actionKey,
             JsonSerializer.SerializeToElement(data)), actor, ct);
@@ -340,15 +354,19 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         try
         {
             await call();
+            // Save the Elsa instance id (and OPEN) at once, so a failure below can never lead to a second start.
+            if (row.ElsaInstanceId is not null && row.Status == InstanceStatus.Draft) row.Status = InstanceStatus.Open;
+            submission.ElsaSyncStatus = SyncStatus.Done;
+            await db.SaveChangesAsync(CancellationToken.None);
         }
-        catch
+        catch when (submission.ElsaSyncStatus == SyncStatus.Pending)
         {
             submission.ElsaSyncStatus = SyncStatus.Failed;
             await db.SaveChangesAsync(CancellationToken.None);
             throw;
         }
+        // Elsa has moved on; only where it went is left to record (a later GET catches up if this fails).
         submission.NextStageKeys = await FollowElsaAsync(row, user, ct) ?? [];
-        submission.ElsaSyncStatus = SyncStatus.Done;
         await db.SaveChangesAsync(ct);
     }
 
@@ -361,7 +379,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     {
         var instance = await elsaInstances.FindAsync(new WorkflowInstanceFilter { Id = row.ElsaInstanceId }, ct);
         if (instance is null) return null;
-        var actor = await identities.ResolveAsync(user, ct) ?? throw new ApiException(403, "Unknown task user.");
+        var actor = await ActorAsync(user, ct);
         var open = (await OpenTasksAsync(row, actor, ct)).Select(StageOf).OfType<string>().Distinct().ToArray();
 
         var status = instance.SubStatus == ElsaSubStatus.Cancelled ? InstanceStatus.Cancelled
@@ -369,9 +387,10 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var stage = open.Length > 0 ? string.Join(",", open) : TicketState.ToResponse(instance).CurrentStage;
         if (status == row.Status && stage == row.CurrentStageKey) return open;
 
+        // Not a change of the data, so row_version stays: a reader must not invalidate the holder's next save.
         row.Status = status;
         row.CurrentStageKey = stage;
-        Touch(row);
+        row.UpdatedAt = DateTimeOffset.UtcNow;
         return open;
     }
 
