@@ -11,9 +11,12 @@ public sealed record InstanceSubSection(string? SubSectionCode, IReadOnlyList<In
 /// <param name="AttributeValue">Any JSON value; null or an empty string counts as not filled in.</param>
 public sealed record InstanceAttribute(string AttributeKey, JsonElement? AttributeValue);
 
-/// <summary>Body of POST .../workflow-instances/draft and .../submit. A new instance names workflow_definition_id; every later
-/// save names instance_number and the row_version it last read.</summary>
-public sealed record SaveInstanceRequest(string? WorkflowDefinitionId, long? InstanceNumber, int? RowVersion, IReadOnlyList<InstanceSection>? Data);
+/// <summary>Body of POST .../workflow-instances/save. save_type: DRAFT (keep unsubmitted changes, no checks) or SUBMIT (commit them).
+/// A new instance names workflow_definition_id; every later save names instance_number and the row_version it last read.</summary>
+public sealed record SaveInstanceRequest(string? SaveType, string? WorkflowDefinitionId, long? InstanceNumber, int? RowVersion, IReadOnlyList<InstanceSection>? Data);
+
+/// <summary>Body of POST .../workflow-instances/get.</summary>
+public sealed record GetInstanceRequest(long InstanceNumber);
 
 /// <summary>Body of POST .../workflow-instances/{instance_number}/actions. No data: the action uses the submitted data.</summary>
 /// <param name="Remark">Sent to the task as its reason; required when the action requires a reason.</param>

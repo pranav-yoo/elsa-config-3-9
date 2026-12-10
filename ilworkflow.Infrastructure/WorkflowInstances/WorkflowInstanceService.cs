@@ -40,14 +40,15 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     private const string CorrectionStage = "CORRECTION";
     private static readonly JsonSerializerOptions Json = AttributeConfigurationService.Json;
 
-    public Task<WorkflowInstanceResponse> DraftAsync(ClaimsPrincipal user, SaveInstanceRequest request, CancellationToken ct) =>
-        SaveAsync(user, request, submit: false, ct);
-
-    public Task<WorkflowInstanceResponse> SubmitAsync(ClaimsPrincipal user, SaveInstanceRequest request, CancellationToken ct) =>
-        SaveAsync(user, request, submit: true, ct);
-
-    private async Task<WorkflowInstanceResponse> SaveAsync(ClaimsPrincipal user, SaveInstanceRequest request, bool submit, CancellationToken ct)
+    /// <summary>Draft or Submit, as save_type says.</summary>
+    public async Task<WorkflowInstanceResponse> SaveAsync(ClaimsPrincipal user, SaveInstanceRequest request, CancellationToken ct)
     {
+        var submit = request.SaveType?.ToUpperInvariant() switch
+        {
+            "DRAFT" => false,
+            "SUBMIT" => true,
+            _ => throw new ApiException(400, "save_type must be DRAFT or SUBMIT.")
+        };
         var me = Me(user);
         WorkflowInstanceRecord row;
         WorkflowSetup setup;
