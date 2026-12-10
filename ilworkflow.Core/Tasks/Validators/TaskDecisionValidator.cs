@@ -20,14 +20,12 @@ public sealed class TaskDecisionValidator : AbstractValidator<DecisionData>
         RuleFor(x => x.Data.ValueKind).Equal(JsonValueKind.Object).WithMessage("Supply a data object.");
         When(x => x.Data.ValueKind == JsonValueKind.Object, () =>
         {
-            if (stage is null)
-            {
-                RuleFor(x => x).Custom(CheckResubmit);
-                // The new attributes replace the old ones, so they are checked as a whole ticket (required ones included).
-                RuleFor(x => x.Data.GetProperty("attributes")).SetValidator(new TicketAttributesValidator(attributes))
-                    .When(x => x.Data.TryGetProperty("attributes", out var a) && a.ValueKind == JsonValueKind.Object);
-            }
+            if (stage is null) RuleFor(x => x).Custom(CheckResubmit);
             else RuleFor(x => x).Custom((decision, context) => CheckReview(stage, decision, context));
+            // New attributes (a RESUBMIT, or an action from the workflow-instances API) replace the old ones, so they are
+            // checked as a whole ticket (required ones included).
+            RuleFor(x => x.Data.GetProperty("attributes")).SetValidator(new TicketAttributesValidator(attributes))
+                .When(x => x.Data.TryGetProperty("attributes", out var a) && a.ValueKind == JsonValueKind.Object);
         });
     }
 
@@ -40,12 +38,14 @@ public sealed class TaskDecisionValidator : AbstractValidator<DecisionData>
             context.AddFailure("RESUBMIT accepts only \"attributes\".");
     }
 
-    /// <summary>A review task accepts an optional comment and a reason (required when the action says so).</summary>
+    /// <summary>A review task accepts an optional comment, a reason (required when the action says so) and the ticket's
+    /// current attributes (sent by the workflow-instances API, which owns the data).</summary>
     private static void CheckReview(StageDefinition stage, DecisionData decision, ValidationContext<DecisionData> context)
     {
         foreach (var field in decision.Data.EnumerateObject())
-            if (field.Name is not ("reason" or "comment") || field.Value.ValueKind != JsonValueKind.String)
-                context.AddFailure("Only string \"reason\" and \"comment\" fields are accepted.");
+            if (field.Name == "attributes" ? field.Value.ValueKind != JsonValueKind.Object
+                : field.Name is not ("reason" or "comment") || field.Value.ValueKind != JsonValueKind.String)
+                context.AddFailure("Only string \"reason\" and \"comment\" fields and an \"attributes\" object are accepted.");
 
         var action = stage.Actions?.FirstOrDefault(x => string.Equals(x.ActionKey, decision.Action, StringComparison.OrdinalIgnoreCase));
         if (action is null)

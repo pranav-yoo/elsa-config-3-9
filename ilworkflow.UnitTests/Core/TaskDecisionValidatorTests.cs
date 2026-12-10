@@ -17,7 +17,11 @@ public class TaskDecisionValidatorTests
     [Fact] public void A_reason_is_required_when_the_action_says_so() => Assert.Contains(Errors(Review, "REJECT", "{}"), e => e.Contains("requires a reason"));
     [Fact] public void A_blank_reason_does_not_count() => Assert.NotEmpty(Errors(Review, "REJECT", """{"reason":"  "}"""));
     [Fact] public void A_reason_satisfies_the_requirement() => Assert.Empty(Errors(Review, "REJECT", """{"reason":"too high"}"""));
-    [Fact] public void Reviewers_cannot_change_attributes() => Assert.NotEmpty(Errors(Review, "APPROVE", """{"attributes":{"amount":1}}"""));
+    // An action from the workflow-instances API carries the submitted attributes, so the rules route on them.
+    [Fact] public void A_review_may_carry_the_submitted_attributes() => Assert.Empty(Errors(Review, "APPROVE", """{"attributes":{"amount":1}}"""));
+    [Fact] public void A_review_checks_the_attributes_it_carries() =>
+        Assert.Contains(Errors(Review, "APPROVE", """{"attributes":{"amount":"1"}}"""), e => e.Contains("'amount' must be a number"));
+    [Fact] public void A_review_accepts_no_other_fields() => Assert.NotEmpty(Errors(Review, "APPROVE", """{"attributes":{"amount":1},"extra":"x"}"""));
     [Fact] public void Data_must_be_an_object() => Assert.Contains(Errors(Review, "APPROVE", "[]"), e => e.Contains("data object"));
 
     [Fact] public void A_correction_needs_attributes() => Assert.NotEmpty(Errors(null, "RESUBMIT", "{}"));

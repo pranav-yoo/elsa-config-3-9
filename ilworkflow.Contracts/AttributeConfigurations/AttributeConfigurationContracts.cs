@@ -79,7 +79,6 @@ public record AttributeConfigurationAttribute(
     IReadOnlyList<string>? DependantAttributes,
     DefaultValueConfiguration? DefaultValue,
     bool? IsSearchable,
-    bool? IsIndexed,
     int? MaxLength,
     string? RegexExpression,
     string? MasterCode,

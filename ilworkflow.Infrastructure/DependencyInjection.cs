@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddSingleton<WorkflowDefinitionBuilder>();
         services.AddScoped<WorkflowAccessService>();
         services.AddScoped<IlWorkflow.Infrastructure.Tickets.TicketService>();
+        services.AddScoped<IlWorkflow.Infrastructure.WorkflowInstances.WorkflowInstanceService>();
         return services;
     }
 

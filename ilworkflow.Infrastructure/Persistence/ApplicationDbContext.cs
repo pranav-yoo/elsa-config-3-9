@@ -1,3 +1,4 @@
+using IlWorkflow.Core.WorkflowInstances;
 using Microsoft.EntityFrameworkCore;
 
 namespace IlWorkflow.Infrastructure.Persistence;
@@ -11,6 +12,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<MemberGroup> MemberGroups => Set<MemberGroup>();
     public DbSet<MemberGroupUser> MemberGroupUsers => Set<MemberGroupUser>();
     public DbSet<AttributeConfiguration> AttributeConfigurations => Set<AttributeConfiguration>();
+    public DbSet<WorkflowInstanceRecord> WorkflowInstances => Set<WorkflowInstanceRecord>();
+    public DbSet<StageSubmission> StageSubmissions => Set<StageSubmission>();
+    public DbSet<InstanceSearchRow> InstanceSearchIndex => Set<InstanceSearchRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,6 +82,60 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100);
             row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             row.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<WorkflowInstanceRecord>(row =>
+        {
+            row.ToTable("workflow_instances", Schema);
+            row.HasKey(x => x.InstanceNumber).HasName("pk_workflow_instances");
+            row.Property(x => x.InstanceNumber).HasColumnName("instance_number").ValueGeneratedNever();
+            row.Property(x => x.TenantId).HasColumnName("tenant_id");
+            row.Property(x => x.ElsaInstanceId).HasColumnName("elsa_instance_id");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
+            row.Property(x => x.WorkflowVersion).HasColumnName("workflow_version");
+            row.Property(x => x.DefinitionVersionId).HasColumnName("definition_version_id");
+            row.Property(x => x.AttributeConfigVersion).HasColumnName("attribute_config_version");
+            row.Property(x => x.Status).HasColumnName("status").HasMaxLength(20);
+            row.Property(x => x.CurrentStageKey).HasColumnName("current_stage_key");
+            row.Property(x => x.CurrentData).HasColumnName("current_data").HasColumnType("jsonb");
+            row.Property(x => x.DraftData).HasColumnName("draft_data").HasColumnType("jsonb");
+            // Updates add "WHERE row_version = <value read>", so two saves of the same version cannot both win.
+            row.Property(x => x.RowVersion).HasColumnName("row_version").IsConcurrencyToken();
+            row.Property(x => x.CreatedBy).HasColumnName("created_by");
+            row.Property(x => x.CreatedAt).HasColumnName("created_at");
+            row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<StageSubmission>(row =>
+        {
+            row.ToTable("stage_submissions", Schema);
+            row.HasKey(x => x.Id).HasName("pk_stage_submissions");
+            row.Property(x => x.Id).HasColumnName("id");
+            row.Property(x => x.InstanceNumber).HasColumnName("instance_number");
+            row.Property(x => x.SubmissionStageKey).HasColumnName("submission_stage_key");
+            row.Property(x => x.NextStageKeys).HasColumnName("next_stage_keys");
+            row.Property(x => x.SubmissionAction).HasColumnName("submission_action");
+            row.Property(x => x.SubmissionRemark).HasColumnName("submission_remark");
+            row.Property(x => x.SubmittedBy).HasColumnName("submitted_by");
+            row.Property(x => x.SubmittedByGroup).HasColumnName("submitted_by_group");
+            row.Property(x => x.SubmittedPayload).HasColumnName("submitted_payload").HasColumnType("jsonb");
+            row.Property(x => x.FieldDiffs).HasColumnName("field_diffs").HasColumnType("jsonb");
+            row.Property(x => x.ElsaSyncStatus).HasColumnName("elsa_sync_status").HasMaxLength(20);
+            row.Property(x => x.CreatedAt).HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<InstanceSearchRow>(row =>
+        {
+            row.ToTable("instance_search_index", Schema);
+            row.HasKey(x => new { x.InstanceNumber, x.AttrKey }).HasName("pk_instance_search_index");
+            row.Property(x => x.InstanceNumber).HasColumnName("instance_number");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
+            row.Property(x => x.AttrKey).HasColumnName("attr_key");
+            row.Property(x => x.ValText).HasColumnName("val_text");
+            row.Property(x => x.ValNum).HasColumnName("val_num");
+            row.Property(x => x.ValDateTime).HasColumnName("val_datetime");
+            row.Property(x => x.ValDate).HasColumnName("val_date");
+            row.Property(x => x.ValTime).HasColumnName("val_time");
         });
     }
 }

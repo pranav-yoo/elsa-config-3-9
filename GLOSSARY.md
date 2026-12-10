@@ -10,7 +10,7 @@ Domain terms used in code and docs. Keep names in code matching these.
 - **Ticket**: one run of a published configuration (an Elsa workflow instance), started with `POST /api/v1/tickets`.
 - **Ticket record**: what a ticket holds (requester, current stage, last decision, attributes with revisions), kept in the workflow output. Only `TicketState` knows its keys.
 - **Ticket intake**: the rules for starting and reading a ticket (`TicketService`).
-- **Attributes**: a ticket's business data; only the keys the configuration declares, each of its type. A correction's resubmit replaces them as the next revision.
+- **Attributes**: a ticket's business data; only the keys the configuration declares, each of its type. A workflow instance owns the values (section data in our tables); its Elsa instance keeps a routing copy of the declared ones, which each submit or action replaces as the next revision.
 - **Task snapshot**: what a review or correction task carries from creation to completion: setup version, stage, task kind, assignment and display names (`TaskSnapshot`). It is the task form's binding.
 - **Route**: where a ticket goes when a button is pressed: `kind` plus `stage_keys`, from the action or from its first matching rule.
 - **Fork topology**: the parallel forks of a configuration: fork routes, their branch stages and the one join stage they lead to (`ForkTopology`).

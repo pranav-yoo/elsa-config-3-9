@@ -13,7 +13,8 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// anyone whose role may submit tickets.</param>
 /// <param name="Attributes">The ticket attributes this workflow accepts. None declared: tickets carry no attributes.</param>
 /// <param name="AttrConfigVersionId">The one attribute_configuration version (of the same workflow definition) this workflow
-/// version uses. Stored only for now: nothing reads or checks it yet.</param>
+/// version uses. Saving fails unless every declared attribute is applicable_in_workflow in it; workflow instances store their
+/// data against it.</param>
 public sealed record WorkflowSetup(
     string StartStage,
     StageDefinition[] Stages,

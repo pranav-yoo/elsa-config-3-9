@@ -124,6 +124,11 @@ public sealed class TicketReview : Activity
         // which leaves through its own port (see WorkflowDefinitionBuilder).
         var action = snapshot.Action(stimulus.ActionKey!);
         TicketState.SetDecision(workflow.Output, action.ActionKey);
+        // An action from the workflow-instances API carries the instance's submitted attributes (already checked by
+        // TicketFormProvider): route on them. A parallel fork reads them after this, in ParallelReview.
+        if (stimulus.CompletionData is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("attributes", out var sent)
+            && !JsonElement.DeepEquals(sent, TicketState.GetAttributes(workflow.Output)))
+            TicketState.AddAttributeRevision(workflow.Output, sent.Clone());
         await context.CompleteActivityWithOutcomesAsync(RuleEvaluator.ChooseRoute(action, TicketState.GetAttributes(workflow.Output)).Port);
     }
 

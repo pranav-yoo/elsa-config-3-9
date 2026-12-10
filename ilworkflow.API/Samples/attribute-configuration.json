@@ -18,7 +18,6 @@
             "dependant_attributes": ["region"],
             "default_value": { "mode": "Fixed", "value": "0", "round": { "scale": 2, "mode": "HalfUp", "is_editable": false } },
             "is_searchable": true,
-            "is_indexed": true,
             "regex_expression": "^\\d+(\\.\\d{1,2})?$",
             "status": "Active",
             "applicable_in_workflow": true,

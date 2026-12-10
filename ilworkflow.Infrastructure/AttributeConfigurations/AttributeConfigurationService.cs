@@ -7,6 +7,20 @@ namespace IlWorkflow.Infrastructure.AttributeConfigurations;
 /// <summary>Reads attribute configuration versions (POST /api/v1/attribute-configurations/get-version).</summary>
 public sealed class AttributeConfigurationService(ApplicationDbContext db)
 {
+    /// <summary>How configuration_json is stored: the API's snake_case JSON.</summary>
+    public static readonly System.Text.Json.JsonSerializerOptions Json =
+        new(System.Text.Json.JsonSerializerDefaults.Web) { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower };
+
+    /// <summary>One version's attributes; 409 when the version does not exist.</summary>
+    public async Task<AttributeConfigurationPayload> GetPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct)
+    {
+        var json = await db.AttributeConfigurations.AsNoTracking()
+            .Where(x => x.WorkflowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
+            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct)
+            ?? throw new ApiException(409, $"Attribute configuration version {version} of '{workflowDefinitionId}' does not exist.");
+        return System.Text.Json.JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, Json)!;
+    }
+
     /// <summary>The definition's versions, oldest first, with their status; only attr_config_version_id when given.
     /// No attributes: configuration_json is never read, so the list stays small however large the configurations are.</summary>
     public async Task<AttributeConfigurationVersionDto[]> GetVersionsAsync(GetAttributeConfigurationRequest request, CancellationToken ct)

@@ -6,6 +6,9 @@ using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using FluentValidation;
+using IlWorkflow.Contracts.AttributeConfigurations;
+using IlWorkflow.Core.WorkflowInstances;
+using IlWorkflow.Infrastructure.AttributeConfigurations;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
@@ -63,6 +66,7 @@ public sealed class WorkflowConfigurationService(
         var setup = request.Configuration.ToSetup();
         // Validate before touching Elsa, so a bad request never leaves an orphan draft behind.
         await validator.ValidateAndThrowAsync(setup, ct);
+        await CheckAttributeConfigurationAsync(definitionId, setup, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var (row, definition) = request.WorkflowVersion is { } version
@@ -133,6 +137,26 @@ public sealed class WorkflowConfigurationService(
         if (!row.Ready || !row.Frozen || Hash(definition.StringData) != row.DefinitionHash)
             throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
         return new(definition.Id, ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));
+    }
+
+    /// <summary>
+    /// The attributes a workflow declares are the ones its Elsa instances route on, so each must be marked
+    /// applicable_in_workflow in the paired attribute configuration version (attr_config_version_id). Nothing is saved otherwise.
+    /// </summary>
+    private async Task CheckAttributeConfigurationAsync(string? definitionId, WorkflowSetup setup, CancellationToken ct)
+    {
+        if (setup.AttrConfigVersionId is not { } version) return;
+        var json = definitionId is null ? null : await db.AttributeConfigurations.AsNoTracking()
+            .Where(x => x.WorkflowDefinitionId == definitionId && x.AttrConfigVersionId == version)
+            .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
+        if (json is null)
+            throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
+
+        var payload = System.Text.Json.JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, AttributeConfigurationService.Json)!;
+        var missing = InstanceData.NotApplicableInWorkflow(setup.Attributes, InstanceData.Attributes(payload));
+        if (missing.Count > 0)
+            throw new ValidationException(missing.Select(key => new FluentValidation.Results.ValidationFailure("attributes",
+                $"Attribute '{key}' is not applicable_in_workflow in attribute configuration version {version}.")));
     }
 
     /// <summary>SHA-256 of the generated Elsa JSON. Used to detect edits made outside this API.</summary>
