@@ -26,36 +26,8 @@ Content-Type: application/json
 }
 
 
-### Save the attribute configuration version the workflow pairs
-# The form's sections and attributes (see Attribute-Configurations.http). claimAmount is applicable_in_workflow, so the workflow may declare it.
-# @name saveAttributeConfiguration
-POST {{baseUrl}}/api/v1/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "work_flow_definition_id": "{{definitionId}}",
-  "attr_config_version_id": 1,
-  "configuration": {
-    "section": [
-      {
-        "section_sequence": 1,
-        "section_code": "CLAIM",
-        "section_title": "Claim details",
-        "attributes": [
-          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
-            "is_mandatory": true, "is_searchable": true, "applicable_in_workflow": true },
-          { "sequence": 2, "attribute_key": "note", "display_name": "Note", "data_type": "Text",
-            "is_mandatory": false, "is_searchable": false, "applicable_in_workflow": false }
-        ]
-      }
-    ]
-  }
-}
-
-
 ### Create configuration + Elsa draft
-# attr_config_version_id pairs that attribute configuration version: saving fails unless every declared attribute is applicable_in_workflow in it.
+# attr_config_version_id pairs an attribute configuration version of the same definition (save it first in the attribute configuration API): saving fails unless every declared attribute is applicable_in_workflow in it.
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations

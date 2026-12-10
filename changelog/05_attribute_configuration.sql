@@ -21,9 +21,3 @@ CREATE TABLE il_workflow.attribute_configuration
 -- The version's state (for example Draft, Active, Inactive). Existing rows count as Active.
 ALTER TABLE il_workflow.attribute_configuration ADD COLUMN status character varying(50) NOT NULL DEFAULT 'Active';
 --rollback ALTER TABLE il_workflow.attribute_configuration DROP COLUMN status;
-
---changeset ilworkflow:attribute_configuration-unique-version
--- One row per version of a definition: saves look a version up by these two columns.
-CREATE UNIQUE INDEX ix_attribute_configuration_definition_version
-    ON il_workflow.attribute_configuration (workflow_definition_id, attr_config_version_id);
---rollback DROP INDEX il_workflow.ix_attribute_configuration_definition_version;

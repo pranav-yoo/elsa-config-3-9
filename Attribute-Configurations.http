@@ -1,5 +1,5 @@
 # Attribute configurations: the versioned ticket attributes of a workflow definition (table il_workflow.attribute_configuration).
-# POST /api/v1/attribute-configurations saves a version (attribute_key unique across all sections); POST .../get-version lists the definition's versions with their status (no attributes), oldest first;
+# POST .../get-version lists the definition's versions with their status (no attributes), oldest first;
 # add attr_config_version_id for just that version. Configurators only. Run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
@@ -16,49 +16,7 @@ Content-Type: application/json
 }
 
 
-### 0. Save version 1 (again: replaces its attributes while it is not frozen)
-POST {{baseUrl}}/api/v1/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "work_flow_definition_id": "{{definitionId}}",
-  "attr_config_version_id": 1,
-  "configuration": {
-    "section": [
-      {
-        "section_sequence": 1,
-        "section_code": "CLAIM",
-        "section_title": "Claim details",
-        "attributes": [
-          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
-            "is_mandatory": true, "is_searchable": true, "applicable_in_workflow": true },
-          { "sequence": 2, "attribute_key": "note", "display_name": "Note", "data_type": "Text",
-            "is_mandatory": false, "is_searchable": false, "applicable_in_workflow": false }
-        ]
-      }
-    ]
-  }
-}
-
-
-### 0b. EXPECTED 400: an attribute_key may appear only once in the whole configuration
-# @expect 400
-POST {{baseUrl}}/api/v1/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
-Content-Type: application/json
-
-{
-  "work_flow_definition_id": "{{definitionId}}",
-  "attr_config_version_id": 2,
-  "configuration": { "section": [
-    { "section_sequence": 1, "section_code": "A", "attributes": [ { "sequence": 1, "attribute_key": "claimAmount" } ] },
-    { "section_sequence": 2, "section_code": "B", "attributes": [ { "sequence": 1, "attribute_key": "claimAmount" } ] }
-  ] }
-}
-
-
-### 1. Every version and its status
+### 1. Every version and its status (an empty list when the definition has none)
 POST {{baseUrl}}/api/v1/attribute-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
@@ -66,7 +24,7 @@ Content-Type: application/json
 { "work_flow_definition_id": "{{definitionId}}" }
 
 
-### 2. Only version 1
+### 2. Only version 1 (an empty list when it does not exist)
 POST {{baseUrl}}/api/v1/attribute-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json

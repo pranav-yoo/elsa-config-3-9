@@ -82,8 +82,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100);
             row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
             row.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
-            row.HasIndex(x => new { x.WorkflowDefinitionId, x.AttrConfigVersionId }).IsUnique()
-                .HasDatabaseName("ix_attribute_configuration_definition_version");
         });
 
         modelBuilder.Entity<WorkflowInstanceRecord>(row =>
