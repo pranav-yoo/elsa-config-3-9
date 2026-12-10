@@ -36,9 +36,9 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attr_config_version_id": 1,
     "attributes": [
       { "key": "claimAmount", "type": "Number", "required": true }
     ],
@@ -133,9 +133,9 @@ Content-Type: application/json
 {
   "workflow_definition_id": "{{readConfiguration.response.body.$.data.workflow_definition_id}}",
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
+  "attr_config_version_id": {{readConfiguration.response.body.$.data.attr_config_version_id}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
-    "attr_config_version_id": {{readConfiguration.response.body.$.data.configuration.attr_config_version_id}},
     "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }
@@ -158,7 +158,7 @@ Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 ### List the definition's versions with their status
 # Oldest first, without the configuration: [{ "workflow_version": 1, "status": "Published", "revision": ..., "attr_config_version_id": 1 }].
-# Status is Draft, Published (the newest published version) or Retired. Add "workflow_version" for just that version.
+# Status is Draft (also an unpublished version), Published (the newest published version) or Retired. Add "workflow_version" for just that version.
 POST {{baseUrl}}/api/v1/workflow-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
@@ -166,3 +166,27 @@ Content-Type: application/json
 { "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}" }
 
 # END MAIN SEQUENCE
+# The requests below are examples; the sample runner stops above (Ticket-Workflow.http needs version 1 published).
+
+
+### Create the next version (a published definition is never edited: its changes go into a new version)
+# workflow_definition_id WITHOUT workflow_version: once the latest version is published this opens version 2 as a draft,
+# with whatever configuration you send. 409 while a draft version exists: update that one with workflow_version instead.
+# Then validate and publish version 2 as above; publishing it retires version 1 (running instances keep version 1).
+# @name createNextVersion
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{readConfiguration.response.body.$.data.workflow_definition_id}}",
+  "attr_config_version_id": {{readConfiguration.response.body.$.data.attr_config_version_id}},
+  "configuration": {{readConfiguration.response.body.$.data.configuration}}
+}
+
+
+### Unpublish the published version
+# Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 409, with the counts).
+# The version becomes an editable draft again (status Draft): update it with workflow_version, then publish it again.
+POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/unpublish
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}

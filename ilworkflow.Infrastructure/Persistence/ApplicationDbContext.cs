@@ -27,6 +27,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.DefinitionId).HasColumnName("definition_id");
             row.Property(x => x.DefinitionVersionId).HasColumnName("definition_version_id");
             row.Property(x => x.DefinitionVersion).HasColumnName("definition_version");
+            row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
             row.Property(x => x.Frozen).HasColumnName("frozen");
             row.Property(x => x.Ready).HasColumnName("ready");
             row.Property(x => x.DefinitionHash).HasColumnName("definition_hash");

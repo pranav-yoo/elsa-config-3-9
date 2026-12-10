@@ -127,8 +127,12 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 | Body contains | Result |
 |---|---|
 | `configuration` only | New definition with a generated `workflow_definition_id`, version 1. |
-| `workflow_definition_id` + `configuration` | Creates that definition (409 if it exists). |
+| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published, opens the next version (409 while a draft version exists). |
 | `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 409 if already published). |
+
+`attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
+`POST .../versions/{n}/unpublish` takes the published version down and makes it an editable draft again, only while no
+instance runs on it and no newer version exists (else 409).
 
 ```json
 {

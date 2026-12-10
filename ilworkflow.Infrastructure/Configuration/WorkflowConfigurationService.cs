@@ -21,7 +21,7 @@ namespace IlWorkflow.Infrastructure.Configuration;
 /// Save request rules:
 /// <list type="bullet">
 /// <item>No workflow_definition_id: create a new definition (Elsa generates the ID) at version 1.</item>
-/// <item>workflow_definition_id only: create that definition (409 if it exists).</item>
+/// <item>workflow_definition_id only: create that definition, or its next version once the latest is published (409 while a draft exists).</item>
 /// <item>workflow_definition_id + workflow_version: update that draft (published versions are read-only).</item>
 /// </list>
 /// </summary>
@@ -31,7 +31,8 @@ public sealed class WorkflowConfigurationService(
     IWorkflowDefinitionStore definitions,
     WorkflowDefinitionBuilder builder,
     WorkflowConfigurationValidator validator,
-    AttributeConfigurationService attributeConfigurations) : IWorkflowConfigurationService
+    AttributeConfigurationService attributeConfigurations,
+    IWorkflowInstanceStore elsaInstances) : IWorkflowConfigurationService
 {
     public async Task<WorkflowConfiguration> GetAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)
     {
@@ -52,7 +53,7 @@ public sealed class WorkflowConfigurationService(
         var latestPublished = rows.Where(x => x.Frozen && x.Ready).Select(x => (int?)x.DefinitionVersion).Max();
         return [.. rows.Where(x => workflowVersion == null || x.DefinitionVersion == workflowVersion)
             .Select(x => new WorkflowVersionResponse(x.DefinitionVersion, VersionStatus(x.Frozen, x.DefinitionVersion, latestPublished),
-                x.Revision, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson).AttrConfigVersionId))];
+                x.Revision, x.AttrConfigVersionId))];
     }
 
     /// <summary>Draft until published; then Published while it is the newest published version, Retired once a newer one is.</summary>
@@ -66,7 +67,7 @@ public sealed class WorkflowConfigurationService(
         var setup = request.Configuration.ToSetup();
         // Validate before touching Elsa, so a bad request never leaves an orphan draft behind.
         await validator.ValidateAndThrowAsync(setup, ct);
-        await CheckAttributeConfigurationAsync(definitionId, setup, ct);
+        await CheckAttributeConfigurationAsync(definitionId, request.AttrConfigVersionId, setup, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var (row, definition) = request.WorkflowVersion is { } version
@@ -85,6 +86,7 @@ public sealed class WorkflowConfigurationService(
         row.DefinitionVersionId = definition.Id;
         row.DefinitionVersion = definition.Version;
         row.ConfigurationJson = ConfigurationJson.Write(setup);
+        row.AttrConfigVersionId = request.AttrConfigVersionId;
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
         row.Ready = false;
 
@@ -120,8 +122,46 @@ public sealed class WorkflowConfigurationService(
             throw new ApiException(400, "Elsa rejected the definition: " + string.Join("; ", result.ValidationErrors.Select(error => error.Message)));
 
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
-        row.Frozen = true; // never reset: running tickets may still use this version
+        row.Frozen = true; // reset only by UnpublishAsync, once no instance uses this version
         row.Ready = true;
+        row.Revision++;
+        // Elsa keeps one published version per definition: the one it replaced can take no new tickets.
+        await db.WorkflowConfigurations.Where(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId && x.Id != row.Id && x.Ready)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Ready, false), ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return row;
+    }
+
+    /// <summary>
+    /// Takes the published version down (Elsa retracts it) and makes it an editable draft again. Refused (409) while an
+    /// Elsa instance runs on it or a workflow instance (draft or open) is pinned to it.
+    /// </summary>
+    public async Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var row = await GetAsync(workflowDefinitionId, workflowVersion, ct);
+        await LockDefinitionAsync(row.DefinitionId, ct);
+        await db.Entry(row).ReloadAsync(ct);
+        var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
+        if (!row.Ready || !definition.IsPublished) throw new ApiException(409, "Only the published version can be unpublished.");
+        if (await db.WorkflowConfigurations.AnyAsync(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId
+                && x.DefinitionVersion > row.DefinitionVersion, ct))
+            throw new ApiException(409, "A newer version exists: publish or update that one instead of unpublishing this.");
+
+        // shortcut: an instance started between this count and the retract is not seen; take the definition lock in
+        // WorkflowInstanceService and TicketService too if unpublishing ever happens under load.
+        var running = await elsaInstances.CountAsync(new WorkflowInstanceFilter
+            { DefinitionVersionId = row.DefinitionVersionId, WorkflowStatus = Elsa.Workflows.WorkflowStatus.Running }, ct);
+        var pinned = await db.WorkflowInstances.CountAsync(x => x.DefinitionVersionId == row.DefinitionVersionId
+            && (x.Status == InstanceStatus.Draft || x.Status == InstanceStatus.Open), ct);
+        if (running + pinned > 0)
+            throw new ApiException(409, $"Version {row.DefinitionVersion} is in use: {running} running Elsa instance(s), {pinned} draft or open workflow instance(s). Unpublish it once they finish.");
+
+        await publisher.RetractAsync(definition, ct);
+        row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
+        row.Frozen = false;
+        row.Ready = false;
         row.Revision++;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -143,9 +183,9 @@ public sealed class WorkflowConfigurationService(
     /// The attributes a workflow declares are the ones its Elsa instances route on, so each must be marked
     /// applicable_in_workflow in the paired attribute configuration version (attr_config_version_id). Nothing is saved otherwise.
     /// </summary>
-    private async Task CheckAttributeConfigurationAsync(string? definitionId, WorkflowSetup setup, CancellationToken ct)
+    private async Task CheckAttributeConfigurationAsync(string? definitionId, int? attrConfigVersionId, WorkflowSetup setup, CancellationToken ct)
     {
-        if (setup.AttrConfigVersionId is not { } version) return;
+        if (attrConfigVersionId is not { } version) return;
         var payload = (definitionId is null ? null : await attributeConfigurations.FindPayloadAsync(definitionId, version, ct))
             ?? throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
         var missing = InstanceData.NotApplicableInWorkflow(setup.Attributes, InstanceData.Attributes(payload));
@@ -178,12 +218,27 @@ public sealed class WorkflowConfigurationService(
         if (definitionId is not null)
         {
             await LockDefinitionAsync(definitionId, ct);
-            if (await DefinitionExistsAsync(definitionId, ct))
-                throw new ApiException(409, "Definition already exists. Send workflow_version to update a draft.");
+            if (await DefinitionExistsAsync(definitionId, ct)) return await NextVersionAsync(definitionId, ct);
         }
 
         var definition = await publisher.NewAsync(cancellationToken: ct);
         if (definitionId is not null) definition.DefinitionId = definitionId;
+        return (AddRow(definition), definition);
+    }
+
+    /// <summary>The definition exists: open its next version, Elsa's copy of the latest. One draft at a time, so 409 while the
+    /// latest version is still a draft.</summary>
+    private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> NextVersionAsync(string definitionId, CancellationToken ct)
+    {
+        var latest = await db.WorkflowConfigurations.Where(x => x.TenantId == "" && x.DefinitionId == definitionId)
+            .OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct)
+            ?? throw new ApiException(409, "This definition was not created through the configuration API.");
+        if (!latest.Frozen)
+            throw new ApiException(409, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
+
+        var definition = await publisher.GetDraftAsync(definitionId, VersionOptions.Latest, ct);
+        if (definition is null || definition.Version <= latest.DefinitionVersion)
+            throw new ApiException(409, "Elsa could not open a new version of this definition.");
         return (AddRow(definition), definition);
     }
 

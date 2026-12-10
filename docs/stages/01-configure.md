@@ -54,7 +54,8 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 2. `WorkflowConfigurationValidator`: the business rules (below). Runs **before** touching Elsa, so a bad request leaves nothing behind.
 3. Opens a database transaction.
 4. Either `OpenDraftAsync` (version given: advisory-lock the definition, re-read the row, refuse if `Frozen` or published in Elsa, `Revision++`)
-   or `CreateDefinitionAsync` (lock the ID, 409 if it exists, `publisher.NewAsync()`).
+   or `CreateDefinitionAsync` (lock the ID; a new ID gets `publisher.NewAsync()`, an existing one `NextVersionAsync`:
+   409 while the latest version is a draft, else `publisher.GetDraftAsync` opens the next version).
 5. Fills the Elsa definition: name (= the definition ID), `MaterializerName = "Json"`, `StringData = WorkflowDefinitionBuilder.Build(setup)`, inputs (`attributes`, `requesterId`) and outputs (see stage 7).
 6. `publisher.SaveDraftAsync`: Elsa stores the draft.
 7. Updates our row (`WorkflowConfiguration`): Elsa IDs/version, the setup JSON, the SHA-256 `DefinitionHash` of the stored Elsa JSON, `Ready = false`.

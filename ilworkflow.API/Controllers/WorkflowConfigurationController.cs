@@ -62,7 +62,14 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
     public async Task<IActionResult> Publish(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.PublishAsync(workflowDefinitionId, workflowVersion, ct)));
 
+    /// <summary>Take the published version down so no new instance starts on it, and make it an editable draft again.
+    /// 409 while any instance runs on it or a workflow instance (draft or open) is pinned to it.</summary>
+    [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/unpublish")]
+    [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Unpublish(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
+        ApiResultHelper.Ok(ToResponse(await service.UnpublishAsync(workflowDefinitionId, workflowVersion, ct)));
+
     private static WorkflowConfigurationResponse ToResponse(WorkflowConfiguration row) => new(
-        row.DefinitionId, row.DefinitionVersion, row.Revision, row.Ready,
+        row.DefinitionId, row.DefinitionVersion, row.AttrConfigVersionId, row.Revision, row.Ready,
         ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));
 }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using IlWorkflow.Contracts.WorkflowConfigurations.Requests;
 
 namespace IlWorkflow.UnitTests.Core;
 
@@ -8,23 +9,21 @@ public class AttributeConfigurationTests
     private static readonly JsonSerializerOptions Api = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     [Fact]
-    public void A_setup_names_its_attribute_configuration_version()
+    public void A_save_request_names_its_attribute_configuration_version_next_to_the_definition()
     {
-        var setup = JsonSerializer.Deserialize<WorkflowSetup>("""{ "start_stage": "A", "stages": [], "attr_config_version_id": 2 }""", Api)!;
-        Assert.Equal(2, setup.AttrConfigVersionId);
-
-        // Stored JSON keeps it, and a setup without one stays as it was before.
-        Assert.Equal(2, ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Write(setup)).AttrConfigVersionId);
-        Assert.DoesNotContain("attrConfigVersionId", ConfigurationJson.Write(setup with { AttrConfigVersionId = null }));
+        var request = JsonSerializer.Deserialize<SaveConfigurationRequest>(
+            """{ "workflow_definition_id": "claims", "attr_config_version_id": 2, "configuration": { "start_stage": "A", "stages": [] } }""", Api)!;
+        Assert.Equal(2, request.AttrConfigVersionId);
     }
 
     [Fact]
-    public void A_saved_configuration_keeps_its_attribute_configuration_version()
-    {
-        var request = JsonSerializer.Deserialize<IlWorkflow.Contracts.WorkflowConfigurations.Requests.WorkflowSetupRequest>(
-            """{ "start_stage": "A", "stages": [], "attr_config_version_id": 2 }""", Api)!;
-        Assert.Equal(2, request.ToSetup().AttrConfigVersionId);
-    }
+    public void Inside_configuration_it_is_rejected_rather_than_silently_dropped() =>
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SaveConfigurationRequest>(
+            """{ "workflow_definition_id": "claims", "configuration": { "start_stage": "A", "stages": [], "attr_config_version_id": 2 } }""", Api));
+
+    [Fact]
+    public void A_stored_setup_that_still_holds_the_old_key_reads() =>
+        Assert.Equal("A", ConfigurationJson.Read<WorkflowSetup>("""{ "startStage": "A", "stages": [], "attrConfigVersionId": 2 }""").StartStage);
 
     [Fact]
     public void The_sample_reads_as_a_save_request()

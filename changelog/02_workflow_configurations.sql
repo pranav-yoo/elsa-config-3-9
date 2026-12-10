@@ -18,3 +18,14 @@ CREATE TABLE il_workflow.workflow_configurations
 CREATE UNIQUE INDEX ix_workflow_configurations_tenant_id_definition_version_id
     ON il_workflow.workflow_configurations (tenant_id, definition_version_id);
 --rollback DROP TABLE il_workflow.workflow_configurations;
+
+--changeset ilworkflow:workflow_configurations-add-attr_config_version_id
+-- The attribute configuration version a workflow version uses, moved out of configuration_json (where it was
+-- "attrConfigVersionId") into its own column. Existing rows keep their pairing; the old JSON key is ignored from now on.
+ALTER TABLE il_workflow.workflow_configurations ADD COLUMN attr_config_version_id integer;
+UPDATE il_workflow.workflow_configurations
+SET attr_config_version_id = (configuration_json ->> 'attrConfigVersionId')::integer,
+    configuration_json = configuration_json - 'attrConfigVersionId'
+WHERE configuration_json ? 'attrConfigVersionId';
+--rollback UPDATE il_workflow.workflow_configurations SET configuration_json = configuration_json || jsonb_build_object('attrConfigVersionId', attr_config_version_id) WHERE attr_config_version_id IS NOT NULL;
+--rollback ALTER TABLE il_workflow.workflow_configurations DROP COLUMN attr_config_version_id;

@@ -12,16 +12,12 @@ namespace IlWorkflow.Contracts.WorkflowConfigurations.Model;
 /// <param name="RequesterGroups">When given, only members of these groups may raise tickets for this workflow; omitted =
 /// anyone whose role may submit tickets.</param>
 /// <param name="Attributes">The ticket attributes this workflow accepts. None declared: tickets carry no attributes.</param>
-/// <param name="AttrConfigVersionId">The one attribute_configuration version (of the same workflow definition) this workflow
-/// version uses. Saving fails unless every declared attribute is applicable_in_workflow in it; workflow instances store their
-/// data against it.</param>
 public sealed record WorkflowSetup(
     string StartStage,
     StageDefinition[] Stages,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? MonitorGroups = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? RequesterGroups = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttributeDefinition[]? Attributes = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? AttrConfigVersionId = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AttributeDefinition[]? Attributes = null)
 {
     public StageDefinition? FindStage(string key) => Stages.FirstOrDefault(stage => stage.StageKey == key);
 }

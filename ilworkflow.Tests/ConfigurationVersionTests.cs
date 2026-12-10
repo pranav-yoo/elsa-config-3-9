@@ -7,7 +7,7 @@ namespace ilworkflow.Tests;
 /// Live checks for the configuration contract: ONE save endpoint keyed by workflow_definition_id / workflow_version (the Elsa version number).
 /// <list type="bullet">
 /// <item>No IDs: new definition with a generated ID and its first version.</item>
-/// <item>workflow_definition_id only: that definition (409 if it exists).</item>
+/// <item>workflow_definition_id only: that definition, or its next version once the latest is published (409 while a draft exists).</item>
 /// <item>Both IDs: update that draft version.</item>
 /// <item>Revision is internal: returned, grows on every save and publish, never sent by clients.</item>
 /// </list>
@@ -111,9 +111,13 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // 7. A published version is immutable.
         await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 409);
 
-        // 8. Definition ID only for an existing definition is refused: versions are not auto-created.
+        // 8. Definition ID only, once the latest version is published: the next version opens as a draft. One draft at a time.
+        var v2 = await Save(definitionId, null, "Second version");
+        Assert.Equal((2, false), ((int)v2["workflowVersion"]!, (bool)v2["isPublished"]!));
+        Assert.Equal(2, (int)(await Get(definitionId))["workflowVersion"]!);
         await Save(definitionId, null, "x", "admin", 409);
-        Assert.Equal(1, (int)(await Get(definitionId))["workflowVersion"]!);
+        // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
+        await api.PostAsync(Path(v1c, "/unpublish"), null, "admin", 409);
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver", "Password123!");

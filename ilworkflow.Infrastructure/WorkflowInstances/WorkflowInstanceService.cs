@@ -63,14 +63,14 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             setup = published;
             if (!WorkflowAccess.CanRaise(me, setup))
                 throw new ApiException(403, "Only members of this workflow's requester groups can raise it.");
-            var version = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.DefinitionVersionId == versionId)
-                .Select(x => x.DefinitionVersion).SingleAsync(ct);
+            var pinned = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.DefinitionVersionId == versionId)
+                .Select(x => new { x.DefinitionVersion, x.AttrConfigVersionId }).SingleAsync(ct);
             var now = DateTimeOffset.UtcNow;
             row = new WorkflowInstanceRecord
             {
                 InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = request.WorkflowDefinitionId,
-                WorkflowVersion = version, DefinitionVersionId = versionId,
-                AttributeConfigVersion = setup.AttrConfigVersionId ?? throw new ApiException(409, "This workflow has no attribute configuration version (attr_config_version_id)."),
+                WorkflowVersion = pinned.DefinitionVersion, DefinitionVersionId = versionId,
+                AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new ApiException(409, "This workflow has no attribute configuration version (attr_config_version_id)."),
                 Status = InstanceStatus.Draft, CreatedBy = me.Id!, CreatedAt = now
             };
             db.WorkflowInstances.Add(row);

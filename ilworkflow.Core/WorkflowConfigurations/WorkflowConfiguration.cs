@@ -13,9 +13,12 @@ public sealed class WorkflowConfiguration
     /// <summary>Elsa's ID of this exact version.</summary>
     public string DefinitionVersionId { get; set; } = "";
     public int DefinitionVersion { get; set; }
+    /// <summary>The attribute configuration version (of the same definition) this version uses; null when not paired.</summary>
+    public int? AttrConfigVersionId { get; set; }
     /// <summary>Grows on every save/publish. Used by EF Core as a concurrency token.</summary>
     public long Revision { get; set; } = 1;
-    /// <summary>Set once on publish and never cleared: a published setup can never be edited again.</summary>
+    /// <summary>Set on publish: a published setup cannot be edited. Cleared only by unpublishing, which requires that no
+    /// instance runs on the version.</summary>
     public bool Frozen { get; set; }
     /// <summary>True once Elsa has successfully published this version, so tickets may start.</summary>
     public bool Ready { get; set; }
@@ -34,6 +37,8 @@ public interface IWorkflowConfigurationService
     Task<WorkflowConfiguration> SaveAsync(SaveConfigurationRequest request, CancellationToken ct);
     Task ValidateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
     Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
+    /// <summary>Takes the published version down and makes it an editable draft again; 409 while any instance uses it.</summary>
+    Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
 
     /// <summary>
     /// The version tickets start on: Elsa's published version of the definition, with the setup it was built from.
