@@ -123,6 +123,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.FieldDiffs).HasColumnName("field_diffs").HasColumnType("jsonb");
             row.Property(x => x.ElsaSyncStatus).HasColumnName("elsa_sync_status").HasMaxLength(20);
             row.Property(x => x.CreatedAt).HasColumnName("created_at");
+            // Declared so EF inserts a new instance before its first audit row in the same save (the database has the same key).
+            row.HasOne<WorkflowInstanceRecord>().WithMany().HasForeignKey(x => x.InstanceNumber)
+                .HasConstraintName("fk_stage_submissions_workflow_instances_instance_number").OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<InstanceSearchRow>(row =>
@@ -137,6 +140,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             row.Property(x => x.ValDateTime).HasColumnName("val_datetime");
             row.Property(x => x.ValDate).HasColumnName("val_date");
             row.Property(x => x.ValTime).HasColumnName("val_time");
+            row.HasOne<WorkflowInstanceRecord>().WithMany().HasForeignKey(x => x.InstanceNumber)
+                .HasConstraintName("fk_instance_search_index_workflow_instances_instance_number").OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
