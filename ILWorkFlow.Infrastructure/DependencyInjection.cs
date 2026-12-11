@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddIdentityAdapters(configuration);
 
         services.AddSingleton<WorkflowDefinitionBuilder>();
+        services.AddScoped<IWorkflowConfigurationVersionInfra, Services.WorkflowConfigurationVersionInfra>();
         services.AddScoped<WorkflowAccessService>();
         return services;
     }

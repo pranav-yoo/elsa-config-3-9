@@ -32,7 +32,8 @@ ILWorkFlow.Application/
   DependencyInjection.cs    AddApplication()
 ILWorkFlow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
-  Configuration/            WorkflowConfigurationService (save / validate / publish)
+  Services/                 WorkflowConfigurationVersionInfra (rows + Elsa drafts/publish), AttributeConfigurationLookup
+  Interface/                I*Infra the Application services call
   Persistence/              WorkFlowDbContext (incl. table mapping; tables come from changelog-files/), UserTasks/ (PostgreSQL fixes)
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity

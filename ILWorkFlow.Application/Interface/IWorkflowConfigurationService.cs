@@ -19,6 +19,3 @@ public interface IWorkflowConfigurationService
     /// </summary>
     Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct);
 }
-
-/// <param name="DefinitionVersionId">Elsa's id of the exact published version: start tickets on this, never on "the latest".</param>
-public sealed record PublishedSetup(string DefinitionVersionId, WorkflowSetup Setup);

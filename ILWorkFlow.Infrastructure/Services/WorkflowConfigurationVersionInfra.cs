@@ -1,0 +1,228 @@
+using System.Security.Cryptography;
+using System.Text;
+using Elsa.Common.Models;
+using Elsa.Workflows.Management;
+using Elsa.Workflows.Management.Entities;
+using Elsa.Workflows.Management.Filters;
+using Elsa.Workflows.Models;
+using ILWorkFlow.Infrastructure.Persistence;
+using ILWorkFlow.Infrastructure.Workflows;
+using Microsoft.EntityFrameworkCore;
+
+namespace ILWorkFlow.Infrastructure.Services;
+
+/// <summary>
+/// Elsa owns drafts, versions and publishing; this keeps one <see cref="WorkflowConfiguration"/> row next to each Elsa version.
+/// The office's unrelated workflow master uses WorkFlowConfigurationInfra, hence the Version in this name.
+/// </summary>
+public sealed class WorkflowConfigurationVersionInfra(
+    WorkFlowDbContext db,
+    IWorkflowDefinitionPublisher publisher,
+    IWorkflowDefinitionStore definitions,
+    WorkflowDefinitionBuilder builder,
+    IWorkflowInstanceStore elsaInstances) : IWorkflowConfigurationVersionInfra
+{
+    public Task<WorkflowConfiguration?> FindAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)
+    {
+        var versions = db.WorkflowConfigurations.Where(x => x.TenantId == "" && x.DefinitionId == workflowDefinitionId);
+        return workflowVersion is { } version
+            ? versions.SingleOrDefaultAsync(x => x.DefinitionVersion == version, ct)
+            : versions.OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct);
+    }
+
+    public Task<List<WorkflowConfiguration>> ListAsync(string workflowDefinitionId, CancellationToken ct) =>
+        db.WorkflowConfigurations.AsNoTracking()
+            .Where(x => x.TenantId == "" && x.DefinitionId == workflowDefinitionId)
+            .OrderBy(x => x.DefinitionVersion)
+            .ToListAsync(ct);
+
+    public async Task<WorkflowConfiguration> SaveDraftAsync(string? workflowDefinitionId, int? workflowVersion, WorkflowSetup setup,
+        int? attrConfigVersionId, CancellationToken ct)
+    {
+        var definitionId = workflowDefinitionId;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var (row, definition) = workflowVersion is { } version
+            ? await OpenDraftAsync(definitionId!, version, ct)
+            : await CreateDefinitionAsync(definitionId, ct);
+
+        definition.Name = definition.DefinitionId;
+        definition.MaterializerName = "Json";
+        definition.StringData = builder.Build(setup);
+        definition.Inputs = TicketState.Inputs();
+        definition.Outputs = TicketState.Outputs();
+        await publisher.SaveDraftAsync(definition, ct);
+
+        // Elsa assigns these when the draft is stored, so copy them afterwards.
+        row.DefinitionId = definition.DefinitionId;
+        row.DefinitionVersionId = definition.Id;
+        row.DefinitionVersion = definition.Version;
+        row.ConfigurationJson = ConfigurationJson.Write(setup);
+        row.AttrConfigVersionId = attrConfigVersionId;
+        row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
+        row.Ready = false;
+
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return row;
+    }
+
+    /// <summary>Publishes through Elsa. The row becomes Ready (tickets may start) only after Elsa succeeds.</summary>
+    public async Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion,
+        Func<WorkflowSetup, CancellationToken, Task> validate, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var row = await GetAsync(workflowDefinitionId, workflowVersion, ct);
+        await LockDefinitionAsync(row.DefinitionId, ct);
+        await db.Entry(row).ReloadAsync(ct);
+        if (row.Ready) return row; // already published: publishing twice is harmless
+
+        // Users or roles may have changed since the draft was saved.
+        await validate(ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson), ct);
+
+        var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
+        if (Hash(definition.StringData) != row.DefinitionHash)
+            throw new DomainException(ErrorCode.Conflict, "The Elsa draft was changed outside this API. Save the configuration again.");
+
+        var result = await publisher.PublishAsync(definition, ct);
+        if (!result.Succeeded)
+            throw Errors.Validation("Elsa rejected the definition: " + string.Join("; ", result.ValidationErrors.Select(error => error.Message)));
+
+        row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
+        row.Frozen = true; // reset only by UnpublishAsync, once no instance uses this version
+        row.Ready = true;
+        row.Revision++;
+        // Elsa keeps one published version per definition: the one it replaced can take no new tickets.
+        await db.WorkflowConfigurations.Where(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId && x.Id != row.Id && x.Ready)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Ready, false), ct);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return row;
+    }
+
+    /// <summary>
+    /// Takes the published version down (Elsa retracts it) and makes it an editable draft again. Refused (409) while an
+    /// Elsa instance runs on it or a workflow instance (draft or open) is pinned to it.
+    /// </summary>
+    public async Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var row = await GetAsync(workflowDefinitionId, workflowVersion, ct);
+        await LockDefinitionAsync(row.DefinitionId, ct);
+        await db.Entry(row).ReloadAsync(ct);
+        var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
+        if (!row.Ready || !definition.IsPublished) throw new DomainException(ErrorCode.Conflict, "Only the published version can be unpublished.");
+        if (await db.WorkflowConfigurations.AnyAsync(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId
+                && x.DefinitionVersion > row.DefinitionVersion, ct))
+            throw new DomainException(ErrorCode.Conflict, "A newer version exists: publish or update that one instead of unpublishing this.");
+
+        // shortcut: an instance started between this count and the retract is not seen; take the definition lock in
+        // WorkflowInstanceService and TicketService too if unpublishing ever happens under load.
+        var running = await elsaInstances.CountAsync(new WorkflowInstanceFilter
+            { DefinitionVersionId = row.DefinitionVersionId, WorkflowStatus = Elsa.Workflows.WorkflowStatus.Running }, ct);
+        var pinned = await db.WorkflowInstances.CountAsync(x => x.DefinitionVersionId == row.DefinitionVersionId
+            && (x.Status == InstanceStatus.Draft || x.Status == InstanceStatus.Open), ct);
+        if (running + pinned > 0)
+            throw new DomainException(ErrorCode.Conflict, $"Version {row.DefinitionVersion} is in use: {running} running Elsa instance(s), {pinned} draft or open workflow instance(s). Unpublish it once they finish.");
+
+        await publisher.RetractAsync(definition, ct);
+        row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
+        row.Frozen = false;
+        row.Ready = false;
+        row.Revision++;
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return row;
+    }
+
+    public async Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct)
+    {
+        var definition = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = workflowDefinitionId, VersionOptions = VersionOptions.Published }, ct)
+            ?? throw new DomainException(ErrorCode.NotFound, "Published definition not found.");
+        var row = await db.WorkflowConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.DefinitionVersionId == definition.Id, ct)
+            ?? throw new DomainException(ErrorCode.Forbidden, "Only configured published workflows can be submitted.");
+        if (!row.Ready || !row.Frozen || Hash(definition.StringData) != row.DefinitionHash)
+            throw new DomainException(ErrorCode.Conflict, "This workflow version is not fully published or was changed outside the configuration API.");
+        return new(definition.Id, ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));
+    }
+
+    /// <summary>SHA-256 of the generated Elsa JSON. Used to detect edits made outside this API.</summary>
+    public static string Hash(string? elsaJson) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(elsaJson ?? "")));
+
+    private async Task<WorkflowConfiguration> GetAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
+        await FindAsync(workflowDefinitionId, workflowVersion, ct) ?? throw new DomainException(ErrorCode.NotFound, "Configuration version not found.");
+
+    private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> OpenDraftAsync(string definitionId, int version, CancellationToken ct)
+    {
+        var row = await GetAsync(definitionId, version, ct);
+        await LockDefinitionAsync(row.DefinitionId, ct);
+        await db.Entry(row).ReloadAsync(ct); // re-read inside the lock
+
+        if (row.Frozen)
+            throw new DomainException(ErrorCode.Conflict, "Published versions cannot be edited.");
+        var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
+        if (definition.IsPublished)
+            throw new DomainException(ErrorCode.Conflict, "This Elsa version is already published.");
+
+        row.Revision++;
+        return (row, definition);
+    }
+
+    private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> CreateDefinitionAsync(string? definitionId, CancellationToken ct)
+    {
+        if (definitionId is not null)
+        {
+            await LockDefinitionAsync(definitionId, ct);
+            if (await DefinitionExistsAsync(definitionId, ct)) return await NextVersionAsync(definitionId, ct);
+        }
+
+        var definition = await publisher.NewAsync(cancellationToken: ct);
+        if (definitionId is not null) definition.DefinitionId = definitionId;
+        return (AddRow(definition), definition);
+    }
+
+    /// <summary>The definition exists: open its next version, Elsa's copy of the latest. One draft at a time, so 409 while the
+    /// latest version is still a draft.</summary>
+    private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> NextVersionAsync(string definitionId, CancellationToken ct)
+    {
+        var latest = await db.WorkflowConfigurations.Where(x => x.TenantId == "" && x.DefinitionId == definitionId)
+            .OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            // Elsa stores its draft outside our transaction, so a save that failed afterwards leaves an unpublished Elsa
+            // draft with no row of ours: this save takes it over. A published version made elsewhere stays refused.
+            var orphan = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = definitionId, VersionOptions = VersionOptions.Latest }, ct);
+            return orphan is { IsPublished: false }
+                ? (AddRow(orphan), orphan)
+                : throw new DomainException(ErrorCode.Conflict, "This definition was published outside the configuration API.");
+        }
+        if (!latest.Frozen)
+            throw new DomainException(ErrorCode.Conflict, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
+
+        var definition = await publisher.GetDraftAsync(definitionId, VersionOptions.Latest, ct);
+        if (definition is null || definition.Version <= latest.DefinitionVersion)
+            throw new DomainException(ErrorCode.Conflict, "Elsa could not open a new version of this definition.");
+        return (AddRow(definition), definition);
+    }
+
+    private WorkflowConfiguration AddRow(WorkflowDefinition definition)
+    {
+        var row = new WorkflowConfiguration { DefinitionId = definition.DefinitionId, DefinitionVersionId = definition.Id, DefinitionVersion = definition.Version };
+        db.WorkflowConfigurations.Add(row);
+        return row;
+    }
+
+    private async Task<bool> DefinitionExistsAsync(string definitionId, CancellationToken ct) =>
+        await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = definitionId, VersionOptions = VersionOptions.Latest }, ct) is not null;
+
+    private async Task<WorkflowDefinition> FindVersionAsync(string versionId, CancellationToken ct) =>
+        await definitions.FindAsync(new WorkflowDefinitionFilter { Id = versionId }, ct) ?? throw new DomainException(ErrorCode.Conflict, "The Elsa draft is missing.");
+
+    private async Task<string> StoredHashAsync(string versionId, CancellationToken ct) => Hash((await FindVersionAsync(versionId, ct)).StringData);
+
+    /// <summary>
+    /// PostgreSQL advisory lock held until the transaction ends. Two saves of the same definition (even on
+    /// different servers) run one after the other instead of racing.
+    /// </summary>
+    private Task<int> LockDefinitionAsync(string definitionId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({definitionId}, 0))", ct);
+}
