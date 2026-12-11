@@ -1,6 +1,4 @@
 using Elsa.Authorization;
-using Elsa.Identity.Contracts;
-using Elsa.Identity.Models;
 using FluentValidation;
 using ILWorkFlow.Contracts.Roles;
 
@@ -9,9 +7,9 @@ namespace ILWorkFlow.Application.Validator.Roles;
 /// <summary>Checks a role save before anything is written: a unique name and valid permissions. Every problem is reported together (400).</summary>
 public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest>
 {
-    private readonly IRoleStore _roles;
+    private readonly IRoleInfra _roles;
 
-    public SaveRoleRequestValidator(IRoleStore roles)
+    public SaveRoleRequestValidator(IRoleInfra roles)
     {
         _roles = roles;
 
@@ -23,14 +21,14 @@ public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest
 
     private async Task CheckRoleExistsAsync(SaveRoleRequest request, ValidationContext<SaveRoleRequest> context, CancellationToken ct)
     {
-        if (await _roles.FindAsync(new RoleFilter { Id = request.Id }, ct) is null)
+        if (await _roles.FindAsync(request.Id!, ct) is null)
             context.AddFailure($"Role '{request.Id}' does not exist.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveRoleRequest request, ValidationContext<SaveRoleRequest> context, CancellationToken ct)
     {
         var name = request.Name!.Trim();
-        var existing = await _roles.FindAsync(new RoleFilter { Name = name }, ct);
+        var existing = await _roles.FindByNameAsync(name, ct);
         if (existing is not null && existing.Id != request.Id)
             context.AddFailure($"A role named '{name}' already exists.");
     }

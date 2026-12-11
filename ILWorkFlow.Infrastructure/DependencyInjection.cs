@@ -42,6 +42,9 @@ public static class DependencyInjection
         services.AddScoped<IWorkflowInstanceInfra, Services.WorkflowInstanceInfra>();
         services.AddScoped<ITicketInfra, Services.TicketInfra>();
         services.AddScoped<ITaskInfra, Services.TaskInfra>();
+        services.AddScoped<IUserInfra, Services.UserInfra>();
+        services.AddScoped<IRoleInfra, Services.RoleInfra>();
+        services.AddScoped<IGroupInfra, Services.GroupInfra>();
         services.AddScoped<WorkflowAccessService>();
         return services;
     }

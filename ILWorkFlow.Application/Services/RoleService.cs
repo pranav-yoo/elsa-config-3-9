@@ -1,15 +1,12 @@
 using System.Security.Claims;
-using Elsa.Identity.Contracts;
 using Elsa.Identity.Entities;
-using Elsa.Identity.Models;
-using Elsa.Workflows;
 using FluentValidation;
 using ILWorkFlow.Contracts.Roles;
 
 namespace ILWorkFlow.Application.Services;
 
 /// <summary>Create, edit and read Elsa roles (POST and GET /api/v1/roles). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
-public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
+public sealed class RoleService(IRoleInfra roles)
 {
     /// <summary>Creates (no id) or updates (with id) a role.</summary>
     public async Task<RoleResponse> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
@@ -17,8 +14,8 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
         await new SaveRoleRequestValidator(roles).ValidateAndThrowAsync(request, ct);
 
         var role = request.Id is { Length: > 0 }
-            ? (await roles.FindAsync(new RoleFilter { Id = request.Id }, ct))!
-            : new Role { Id = ids.GenerateId(), TenantId = Caller.From(caller).Tenant };
+            ? (await roles.FindAsync(request.Id, ct))!
+            : new Role { Id = roles.NewId(), TenantId = Caller.From(caller).Tenant };
         role.Name = request.Name!.Trim();
         role.Permissions = [.. (request.Permissions ?? []).Distinct()];
 
@@ -30,8 +27,8 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
     public async Task<RoleResponse[]> GetAsync(string? id, CancellationToken ct)
     {
         if (id is not null)
-            return [ToResponse(await roles.FindAsync(new RoleFilter { Id = id }, ct) ?? throw new DomainException(ErrorCode.NotFound, $"Role '{id}' does not exist."))];
-        return (await roles.FindManyAsync(new RoleFilter(), ct)).OrderBy(role => role.Name).Select(ToResponse).ToArray();
+            return [ToResponse(await roles.FindAsync(id, ct) ?? throw new DomainException(ErrorCode.NotFound, $"Role '{id}' does not exist."))];
+        return (await roles.ListAsync(ct)).OrderBy(role => role.Name).Select(ToResponse).ToArray();
     }
 
     private static RoleResponse ToResponse(Role role) => new(role.Id, role.Name, [.. role.Permissions]);

@@ -1,30 +1,24 @@
 using System.Security.Claims;
-using Elsa.Identity.Contracts;
-using Elsa.Identity.Models;
-using Elsa.Workflows;
 using FluentValidation;
-using ILWorkFlow.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace ILWorkFlow.Application.Services;
 
 /// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only (GroupsController's policy).</summary>
-public sealed class GroupService(WorkFlowDbContext db, IUserStore users, IIdentityGenerator ids)
+public sealed class GroupService(IGroupInfra groups)
 {
     /// <summary>Creates (no id) or updates (with id) a group. Returns the saved group, or null when it was deleted.</summary>
     public async Task<GroupResponse?> SaveAsync(ClaimsPrincipal caller, SaveGroupRequest request, CancellationToken ct)
     {
         var tenant = Caller.From(caller).Tenant;
-        await new SaveGroupRequestValidator(db, users, tenant).ValidateAndThrowAsync(request, ct);
+        await new SaveGroupRequestValidator(groups, tenant).ValidateAndThrowAsync(request, ct);
 
-        var group = request.Id is { Length: > 0 }
-            ? await db.MemberGroups.Include(x => x.Users).SingleAsync(x => x.Id == request.Id, ct)
-            : db.MemberGroups.Add(new MemberGroup { Id = ids.GenerateId(), TenantId = tenant }).Entity;
+        var group = request.Id is { Length: > 0 } ? await groups.GetWithUsersAsync(request.Id, ct) : new MemberGroup { Id = groups.NewId(), TenantId = tenant };
+        if (request.Id is not { Length: > 0 }) groups.Add(group);
 
         if (request.Deleted)
         {
             group.IsDeleted = true;
-            await db.SaveChangesAsync(ct);
+            await groups.SaveChangesAsync(ct);
             return null;
         }
 
@@ -35,7 +29,7 @@ public sealed class GroupService(WorkFlowDbContext db, IUserStore users, IIdenti
                 group.Users.Add(new MemberGroupUser { GroupId = group.Id, UserId = userId });
         group.Users.RemoveAll(member => request.RemoveUsers?.Contains(member.UserId) == true);
 
-        await db.SaveChangesAsync(ct); // one transaction: the group and all its member changes, or nothing
+        await groups.SaveChangesAsync(ct); // one transaction: the group and all its member changes, or nothing
         return await ToResponseAsync(group, ct);
     }
 
@@ -43,14 +37,11 @@ public sealed class GroupService(WorkFlowDbContext db, IUserStore users, IIdenti
     public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, CancellationToken ct)
     {
         var tenant = Caller.From(caller).Tenant;
-        var groups = await db.MemberGroups.Include(x => x.Users)
-            .Where(x => x.TenantId == tenant && (id == null || x.Id == id))
-            .OrderBy(x => x.Name)
-            .ToListAsync(ct);
-        if (id is not null && groups.Count == 0) throw new DomainException(ErrorCode.NotFound, $"Group '{id}' does not exist.");
+        var found = await groups.ListAsync(tenant, id, ct);
+        if (id is not null && found.Count == 0) throw new DomainException(ErrorCode.NotFound, $"Group '{id}' does not exist.");
 
         var result = new List<GroupResponse>();
-        foreach (var group in groups) result.Add(await ToResponseAsync(group, ct));
+        foreach (var group in found) result.Add(await ToResponseAsync(group, ct));
         return [.. result];
     }
 
@@ -58,7 +49,7 @@ public sealed class GroupService(WorkFlowDbContext db, IUserStore users, IIdenti
     {
         var members = new List<GroupUser>();
         foreach (var member in group.Users.OrderBy(x => x.UserId, StringComparer.Ordinal))
-            members.Add(new(member.UserId, (await users.FindAsync(new UserFilter { Id = member.UserId }, ct))?.Name ?? member.UserId));
+            members.Add(new(member.UserId, await groups.UserNameAsync(member.UserId, ct) ?? member.UserId));
         return new(group.Id, group.Name, group.Description, [.. members]);
     }
 }

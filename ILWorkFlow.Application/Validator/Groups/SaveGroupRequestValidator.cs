@@ -1,8 +1,4 @@
-using Elsa.Identity.Contracts;
-using Elsa.Identity.Models;
 using FluentValidation;
-using ILWorkFlow.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace ILWorkFlow.Application.Validator.Groups;
 
@@ -12,13 +8,12 @@ namespace ILWorkFlow.Application.Validator.Groups;
 /// </summary>
 public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupRequest>
 {
-    private readonly WorkFlowDbContext _db;
-    private readonly IUserStore _users;
+    private readonly IGroupInfra _groups;
     private readonly string _tenant;
 
-    public SaveGroupRequestValidator(WorkFlowDbContext db, IUserStore users, string tenant)
+    public SaveGroupRequestValidator(IGroupInfra groups, string tenant)
     {
-        (_db, _users, _tenant) = (db, users, tenant);
+        (_groups, _tenant) = (groups, tenant);
 
         RuleFor(x => x).CustomAsync(CheckGroupExistsAsync).When(x => !string.IsNullOrWhiteSpace(x.Id));
 
@@ -40,14 +35,14 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
 
     private async Task CheckGroupExistsAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
     {
-        if (!await _db.MemberGroups.AnyAsync(group => group.Id == request.Id && group.TenantId == _tenant, ct))
+        if (!await _groups.ExistsAsync(_tenant, request.Id!, ct))
             context.AddFailure($"Group '{request.Id}' does not exist.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
     {
         var name = request.Name!.Trim();
-        if (await _db.MemberGroups.AnyAsync(group => group.TenantId == _tenant && group.Name == name && group.Id != request.Id, ct))
+        if (await _groups.NameTakenAsync(_tenant, name, request.Id, ct))
             context.AddFailure($"A group named '{name}' already exists.");
     }
 
@@ -60,7 +55,7 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
     private async Task CheckAddedUsersExistAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
     {
         foreach (var userId in (request.AddUsers ?? []).Distinct())
-            if (string.IsNullOrWhiteSpace(userId) || await _users.FindAsync(new UserFilter { Id = userId }, ct) is null)
+            if (string.IsNullOrWhiteSpace(userId) || !await _groups.UserExistsAsync(userId, ct))
                 context.AddFailure($"User '{userId}' does not exist.");
     }
 
@@ -68,7 +63,7 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
     {
         var removed = (request.RemoveUsers ?? []).Distinct().ToArray();
         if (removed.Length == 0) return;
-        var members = await _db.MemberGroupUsers.Where(member => member.GroupId == request.Id).Select(member => member.UserId).ToListAsync(ct);
+        var members = await _groups.MemberIdsAsync(request.Id!, ct);
         foreach (var userId in removed.Except(members))
             context.AddFailure($"User '{userId}' is not in this group.");
     }
