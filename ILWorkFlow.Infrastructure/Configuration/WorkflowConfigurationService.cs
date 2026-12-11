@@ -6,7 +6,6 @@ using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using FluentValidation;
-using ILWorkFlow.Core.WorkflowInstances;
 using ILWorkFlow.Infrastructure.Services;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;

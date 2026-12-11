@@ -1,0 +1,16 @@
+global using ILWorkFlow.Contracts.Common;
+global using ILWorkFlow.Contracts.SharedContracts;
+global using static ILWorkFlow.Contracts.Enums.WorkFlowEnum;
+global using ILWorkFlow.Contracts.Tasks.Requests;
+global using ILWorkFlow.Contracts.Tickets;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Model;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Responses;
+global using ILWorkFlow.Application.Common;
+global using ILWorkFlow.Application.Interface;
+global using ILWorkFlow.Application.Services;
+global using ILWorkFlow.Application.Rules;
+global using ILWorkFlow.Application.Validator.WorkflowConfigurations;
+global using ILWorkFlow.Application.Validator.WorkflowInstances;
+global using ILWorkFlow.Application.Validator.Tasks;
+global using ILWorkFlow.Application.Validator.Tickets;

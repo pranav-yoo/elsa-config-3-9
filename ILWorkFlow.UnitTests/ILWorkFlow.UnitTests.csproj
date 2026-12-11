@@ -11,7 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
-    <ProjectReference Include="../ILWorkFlow.Core/ILWorkFlow.Core.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Application/ILWorkFlow.Application.csproj" />
     <ProjectReference Include="../ILWorkFlow.Infrastructure/ILWorkFlow.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -19,16 +19,18 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ILWorkFlow.Application.Common" />
+    <Using Include="ILWorkFlow.Application.Interface" />
+    <Using Include="ILWorkFlow.Application.Services" />
+    <Using Include="ILWorkFlow.Application.Rules" />
+    <Using Include="ILWorkFlow.Application.Validator.WorkflowConfigurations" />
+    <Using Include="ILWorkFlow.Application.Validator.WorkflowInstances" />
+    <Using Include="ILWorkFlow.Application.Validator.Tasks" />
+    <Using Include="ILWorkFlow.Application.Validator.Tickets" />
     <Using Include="ILWorkFlow.Contracts.Common" />
     <Using Include="ILWorkFlow.Contracts.Enums.WorkFlowEnum" Static="true" />
-    <Using Include="ILWorkFlow.Core.Common" />
-    <Using Include="ILWorkFlow.Core.Tasks" />
-    <Using Include="ILWorkFlow.Core.Tasks.Validators" />
-    <Using Include="ILWorkFlow.Core.Tickets" />
-    <Using Include="ILWorkFlow.Core.WorkflowConfigurations" />
     <Using Include="ILWorkFlow.Contracts.WorkflowConfigurations.Model" />
     <Using Include="ILWorkFlow.Contracts.WorkFlow.Attributes" />
     <Using Include="ILWorkFlow.Contracts.Tasks.Requests" />
-    <Using Include="ILWorkFlow.Core.WorkflowConfigurations.Validators" />
   </ItemGroup>
 </Project>

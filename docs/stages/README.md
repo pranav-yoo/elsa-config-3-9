@@ -54,19 +54,19 @@ Configurator                         Requester                 Approvers        
 | `ILWorkFlow.API/Controllers/TasksController.cs` | 4 |
 | `ILWorkFlow.API/Controllers/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
 | `ILWorkFlow.Infrastructure/WorkflowInstances/WorkflowInstanceService.cs` | 3, 4, 5: saves instance data in our tables, then starts or resumes Elsa |
-| `ILWorkFlow.Core/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |
+| `ILWorkFlow.Application/Rules/Instance*.cs`, `Validator/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |
 | `ILWorkFlow.API/Common/ApiResultHelper.cs` | 8 (response envelope) |
 | `ILWorkFlow.Contracts/WorkflowConfigurations/Model/*` | 1 (the setup JSON) |
 | `ILWorkFlow.Contracts/WorkflowConfigurations/Requests,Responses/*` | 1, 2 |
 | `ILWorkFlow.Contracts/Tasks/Requests/TaskRequests.cs` | 4 |
 | `ILWorkFlow.Contracts/Common/Result.cs` | 8 |
-| `ILWorkFlow.Core/DependencyInjection.cs` (`AddCore`) | 0 |
-| `ILWorkFlow.Core/WorkflowConfigurations/Validators/*` | 1, 2 |
-| `ILWorkFlow.Core/WorkflowConfigurations/WorkflowConfiguration.cs` (DB row + service interface) | 1, 2 |
-| `ILWorkFlow.Core/Tickets/Validators/StartTicketRequestValidator.cs` | 3 |
-| `ILWorkFlow.Core/Tasks/AssignmentResolver.cs` | 4 |
-| `ILWorkFlow.Core/Tasks/Validators/TaskDecisionValidator.cs` | 4, 5 |
-| `ILWorkFlow.Core/Common/ConfigurationJson.cs`, `ApiException.cs` | all |
+| `ILWorkFlow.Application/DependencyInjection.cs` (`AddApplication`) | 0 |
+| `ILWorkFlow.Application/Validator/WorkflowConfigurations/*` | 1, 2 |
+| `ILWorkFlow.Application/Interface/IWorkflowConfigurationService.cs` | 1, 2 |
+| `ILWorkFlow.Application/Validator/Tickets/StartTicketRequestValidator.cs` | 3 |
+| `ILWorkFlow.Application/Services/AssignmentResolver.cs` | 4 |
+| `ILWorkFlow.Application/Validator/Tasks/TaskDecisionValidator.cs` | 4, 5 |
+| `ILWorkFlow.Application/Common/ConfigurationJson.cs`; `ILWorkFlow.Contracts/Common/Exception.cs` (`DomainException`) | all |
 | `ILWorkFlow.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) | 0, 9 |
 | `ILWorkFlow.Infrastructure/Configuration/WorkflowConfigurationService.cs` | 1, 2 |
 | `ILWorkFlow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs` | 1 |

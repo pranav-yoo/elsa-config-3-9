@@ -4,7 +4,7 @@
     <UserSecretsId>ilworkflow-elsa-local</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../ILWorkFlow.Core/ILWorkFlow.Core.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Application/ILWorkFlow.Application.csproj" />
     <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
     <ProjectReference Include="../ILWorkFlow.Infrastructure/ILWorkFlow.Infrastructure.csproj" />
   </ItemGroup>

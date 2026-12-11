@@ -9,7 +9,7 @@ user tasks (inbox items with buttons such as Approve / Reject).
 | Project | What it contains |
 |---|---|
 | ILWorkFlow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
-| ILWorkFlow.Core | The business rules, one folder per feature: validators, `AssignmentResolver`, service interfaces. No Elsa, EF Core or ASP.NET. |
+| ILWorkFlow.Application | The business rules: `Interface/` (what Infrastructure supplies), `Services/`, `Rules/` (pure logic), `Validator/<Feature>/`. No Elsa, EF Core or ASP.NET. |
 | ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
 | ILWorkFlow.API | `Program.cs`, controllers, middleware, settings. |
 | ILWorkFlow.UnitTests | Fast tests (no server, no database): `dotnet test ILWorkFlow.UnitTests`. |
@@ -21,13 +21,15 @@ user tasks (inbox items with buttons such as Approve / Reject).
 ILWorkFlow.Contracts/
   WorkflowConfigurations/   Model/ (WorkflowSetup, StageDefinition, StageAction, ...), Requests/, Responses/
   Tasks/Requests/
-  Common/                   Result<T>
-ILWorkFlow.Core/
-  WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
-  Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
-  Tickets/                  Validators/ (StartTicketRequestValidator)
-  Common/                   ConfigurationJson
-  DependencyInjection.cs    AddCore()
+  SharedContracts/          Result<T> (office)
+  Common/                   DomainException, Errors (office)
+ILWorkFlow.Application/
+  Interface/                IWorkflowConfigurationService, IAttributeConfigurationLookup, ITaskPermissions, IMemberGroups, IAssignmentLoad
+  Services/                 AssignmentResolver
+  Rules/                    RuleEvaluator, ForkTopology, InstanceData, InstanceNumber, InstanceStatus
+  Validator/<Feature>/      FluentValidation validators
+  Common/                   ConfigurationJson, ValidationPatterns
+  DependencyInjection.cs    AddApplication()
 ILWorkFlow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
@@ -38,8 +40,8 @@ ILWorkFlow.API/
   Controllers/ Middleware/ Extensions/ (AddApi)
 ```
 
-Dependencies: API → Infrastructure → Core → Contracts (API also references Core and Contracts). Contracts has no dependencies and Core only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
-Infrastructure implements Core's interfaces (for example `IApproverDirectory`). Package versions live in `Directory.Packages.props`
+Dependencies: API → Infrastructure → Application → Contracts (API also references Application and Contracts). Contracts has no dependencies and Application only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
+Infrastructure implements Application's interfaces (for example `ITaskPermissions`). Package versions live in each `.csproj`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
 New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
 the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).

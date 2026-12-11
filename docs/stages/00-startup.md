@@ -23,7 +23,7 @@ Two switches are read from these settings:
 ## 3. Each layer registers its own services
 
 ```csharp
-builder.Services.AddCore();            // ILWorkFlow.Core/DependencyInjection.cs
+builder.Services.AddApplication();     // ILWorkFlow.Application/DependencyInjection.cs
 builder.Services.AddInfrastructure(…); // ILWorkFlow.Infrastructure/DependencyInjection.cs
 builder.Services.AddApi();             // ILWorkFlow.API/Extensions/ApiServiceCollectionExtensions.cs
 ```

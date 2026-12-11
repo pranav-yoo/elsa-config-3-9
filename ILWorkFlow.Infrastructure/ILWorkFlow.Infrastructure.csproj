@@ -11,7 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../ILWorkFlow.Core/ILWorkFlow.Core.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Application/ILWorkFlow.Application.csproj" />
     <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
   </ItemGroup>
 </Project>

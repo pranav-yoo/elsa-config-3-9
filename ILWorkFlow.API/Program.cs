@@ -1,5 +1,5 @@
 using Elsa.Extensions;
-using ILWorkFlow.Core;
+using ILWorkFlow.Application;
 using ILWorkFlow.Infrastructure;
 using ILWorkFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +21,7 @@ if (!swaggerPreview && builder.Environment.IsDevelopment() && string.IsNullOrWhi
     throw new InvalidOperationException("Set Identity:Admin:Password using dotnet user-secrets.");
 
 // Each layer registers its own services.
-builder.Services.AddCore();
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(configuration, builder.Environment, swaggerPreview);
 builder.Services.AddApi();
 
