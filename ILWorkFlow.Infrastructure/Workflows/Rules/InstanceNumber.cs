@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Rules;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>
 /// A workflow instance's number: two-digit year, month, then a six-digit counter that restarts every month

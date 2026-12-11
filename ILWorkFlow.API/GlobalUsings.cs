@@ -16,7 +16,6 @@ global using Asp.Versioning;
 global using ILWorkFlow.Application.Common;
 global using ILWorkFlow.Application.Interface;
 global using ILWorkFlow.Application.Services;
-global using ILWorkFlow.Application.Rules;
 global using ILWorkFlow.Application.Validator.WorkflowConfigurations;
 global using ILWorkFlow.Application.Validator.WorkflowInstances;
 global using ILWorkFlow.Application.Validator.Tickets;

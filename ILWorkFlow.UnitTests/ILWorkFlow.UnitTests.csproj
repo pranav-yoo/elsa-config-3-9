@@ -29,7 +29,6 @@
     <Using Include="ILWorkFlow.Application.Common" />
     <Using Include="ILWorkFlow.Application.Interface" />
     <Using Include="ILWorkFlow.Application.Services" />
-    <Using Include="ILWorkFlow.Application.Rules" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowConfigurations" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowInstances" />
     <Using Include="ILWorkFlow.Application.Validator.Tickets" />

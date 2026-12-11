@@ -1,0 +1,28 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Elsa.UserTasks.Models;
+using ILWorkFlow.Contracts.WorkFlow.Attributes;
+using ILWorkFlow.Contracts.WorkflowInstances;
+using Microsoft.EntityFrameworkCore.Storage;
+using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
+
+namespace ILWorkFlow.Infrastructure.Interface;
+
+/// <summary>Storage and Elsa operations of a workflow instance; see WorkflowInstanceInfra.</summary>
+public interface IWorkflowInstanceInfra
+{
+    Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
+    Task SaveChangesAsync(CancellationToken ct);
+    Task<WorkflowInstanceRecord?> FindAsync(string tenantId, long instanceNumber, CancellationToken ct);
+    void AddSubmission(StageSubmission submission);
+    Task<WorkflowInstanceRecord> CreateAsync(Caller me, string workflowDefinitionId, string definitionVersionId, CancellationToken ct);
+    Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct);
+    Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct);
+    Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct);
+    Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct);
+    Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row, IEnumerable<AttributeConfigurationAttribute> attributes,
+        IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
+    Task StartAsync(WorkflowInstanceRecord row, Dictionary<string, JsonElement> attributes, CancellationToken ct);
+    Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data, long submissionId, CancellationToken ct);
+    Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, ClaimsPrincipal user, CancellationToken ct);
+}

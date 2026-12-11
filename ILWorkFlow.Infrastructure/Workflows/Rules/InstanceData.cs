@@ -1,7 +1,7 @@
 using System.Text.Json;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
-namespace ILWorkFlow.Application.Rules;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>Reads a workflow instance's section data against its attribute configuration. Keys are unique across the
 /// whole configuration, so the sections are only layout: every check works on attribute_key alone.</summary>

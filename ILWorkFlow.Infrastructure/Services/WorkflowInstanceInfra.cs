@@ -1,0 +1,219 @@
+using System.Linq.Expressions;
+using System.Security.Claims;
+using ILWorkFlow.Contracts.WorkFlow.Attributes;
+using System.Text.Json;
+using Elsa.Workflows.Management;
+using Elsa.Workflows.Management.Filters;
+using Elsa.Workflows.Models;
+using Elsa.Workflows.Runtime;
+using Elsa.UserTasks.Contracts;
+using Elsa.UserTasks.Models;
+using ILWorkFlow.Contracts.WorkflowInstances;
+using ILWorkFlow.Infrastructure.Persistence;
+using ILWorkFlow.Infrastructure.Workflows;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using ElsaStatus = Elsa.Workflows.WorkflowStatus;
+using ElsaSubStatus = Elsa.Workflows.WorkflowSubStatus;
+using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
+
+namespace ILWorkFlow.Infrastructure.Services;
+
+/// <summary>Workflow instance rows, their audit and search index, and the Elsa side of an instance (start, task completion,
+/// open tasks, following Elsa's status). The rules for who may do what live in the Application's WorkflowInstanceService.</summary>
+public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
+    IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities) : IWorkflowInstanceInfra
+{
+    /// <summary>The stage key recorded for the requester's correction task.</summary>
+    public const string CorrectionStage = "CORRECTION";
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => db.Database.BeginTransactionAsync(ct);
+
+    public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+
+    public Task<WorkflowInstanceRecord?> FindAsync(string tenantId, long instanceNumber, CancellationToken ct) =>
+        db.WorkflowInstances.SingleOrDefaultAsync(x => x.InstanceNumber == instanceNumber && x.TenantId == tenantId, ct);
+
+    public void AddSubmission(StageSubmission submission) => db.StageSubmissions.Add(submission);
+
+    /// <summary>A new DRAFT row pinned to <paramref name="definitionVersionId"/> and its attribute configuration version,
+    /// numbered from the month's counter (locked until the caller's transaction ends).</summary>
+    public async Task<WorkflowInstanceRecord> CreateAsync(Caller me, string workflowDefinitionId, string definitionVersionId, CancellationToken ct)
+    {
+        var pinned = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.DefinitionVersionId == definitionVersionId)
+            .Select(x => new { x.DefinitionVersion, x.AttrConfigVersionId }).SingleAsync(ct);
+        var now = DateTimeOffset.UtcNow;
+        var row = new WorkflowInstanceRecord
+        {
+            InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = workflowDefinitionId,
+            WorkflowVersion = pinned.DefinitionVersion, DefinitionVersionId = definitionVersionId,
+            AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new DomainException(ErrorCode.Conflict, "This workflow has no attribute configuration version (attr_config_version_id)."),
+            Status = InstanceStatus.Draft, CreatedBy = me.Id!, CreatedAt = now
+        };
+        db.WorkflowInstances.Add(row);
+        return row;
+    }
+
+    /// <summary>Instances matching the (already validated) request that <paramref name="me"/> may list, newest first.</summary>
+    public async Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct)
+    {
+        var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant);
+        if (!WorkflowAccess.CanListAll(me))
+        {
+            // shortcut: reads every configuration row of the tenant, as TicketService.ListAsync does; index monitor groups if that grows.
+            var monitored = (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant)
+                    .Select(x => new { x.DefinitionId, x.ConfigurationJson }).ToListAsync(ct))
+                .Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
+                .Select(x => x.DefinitionId).Distinct().ToList();
+            query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
+        }
+        if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == request.WorkflowDefinitionId);
+        if (request.Status?.ToUpperInvariant() is { Length: > 0 } status) query = query.Where(x => x.Status == status);
+        foreach (var filter in request.Filters ?? [])
+        {
+            var matches = Matching(filter);
+            query = query.Where(x => matches.Any(v => v.InstanceNumber == x.InstanceNumber));
+        }
+
+        var total = await query.LongCountAsync(ct);
+        var items = await query.OrderByDescending(x => x.InstanceNumber).Skip(Math.Max(request.Skip, 0)).Take(Math.Clamp(request.Take, 1, 100))
+            .Select(x => new InstanceSummary(x.InstanceNumber, x.WorkflowDefinitionId, x.Status, x.CurrentStageKey, x.CreatedBy, x.CreatedAt, x.UpdatedAt))
+            .ToListAsync(ct);
+        return new(items, total);
+    }
+
+    public async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
+        await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
+
+    public async Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct)
+    {
+        var scope = new UserTaskQueryScope(row.TenantId, actor.Subject, [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
+        var result = await tasks.QueryAsync(new UserTaskQuery
+        {
+            TenantId = row.TenantId, Scope = scope, WorkflowInstanceId = row.ElsaInstanceId, Limit = 100,
+            Statuses = [UserTaskStatus.Unassigned, UserTaskStatus.Available, UserTaskStatus.Assigned]
+        }, ct);
+        return result.Items.ToList();
+    }
+
+    public async Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct) =>
+        ConfigurationJson.Read<WorkflowSetup>(await db.WorkflowConfigurations.AsNoTracking()
+            .Where(x => x.DefinitionVersionId == row.DefinitionVersionId).Select(x => x.ConfigurationJson).SingleAsync(ct));
+
+    public static string? StageOf(ElsaUserTask? task) => task?.TaskType switch
+    {
+        null => null,
+        TicketReview.CorrectionTaskType => CorrectionStage,
+        var type when type.StartsWith(TicketReview.StageTaskType("")) => type[TicketReview.StageTaskType("").Length..],
+        _ => null
+    };
+
+    /// <summary>yyMM + the month's next counter, from il_workflow.instance_number_counters. The row lock is held until the
+    /// caller's transaction ends, so two new instances never get the same number.</summary>
+    private async Task<long> NextNumberAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var month = InstanceNumber.Month(now);
+        var counter = await db.Database.SqlQuery<int>($"""
+            INSERT INTO il_workflow.instance_number_counters (month, last_value) VALUES ({month}, 1)
+            ON CONFLICT (month) DO UPDATE SET last_value = il_workflow.instance_number_counters.last_value + 1
+            RETURNING last_value AS "Value"
+            """).ToListAsync(ct);
+        return InstanceNumber.Compose(month, counter.Single());
+    }
+
+    public async Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row,
+        IEnumerable<AttributeConfigurationAttribute> attributes,
+        IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct)
+    {
+        await db.InstanceSearchIndex.Where(x => x.InstanceNumber == row.InstanceNumber).ExecuteDeleteAsync(ct);
+        db.InstanceSearchIndex.AddRange(InstanceData.SearchValues(attributes, values).Select(v => new InstanceSearchRow
+        {
+            InstanceNumber = row.InstanceNumber, WorkflowDefinitionId = row.WorkflowDefinitionId, AttrKey = v.Key,
+            ValText = v.Text, ValNum = v.Number, ValDateTime = v.DateTime, ValDate = v.Date, ValTime = v.Time
+        }));
+    }
+
+    public async Task StartAsync(WorkflowInstanceRecord row, Dictionary<string, JsonElement> attributes, CancellationToken ct)
+    {
+        var started = await starter.StartWorkflowAsync(new StartWorkflowRequest
+        {
+            // The version pinned when the instance was created, even if a newer one was published meanwhile.
+            WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(row.DefinitionVersionId),
+            CorrelationId = row.InstanceNumber.ToString(),
+            Input = TicketState.StartInput(row.CreatedBy, attributes)
+        }, ct);
+        if (started.CannotStart) throw new DomainException(ErrorCode.Conflict, "The workflow could not be started.");
+        row.ElsaInstanceId = started.WorkflowInstanceId;
+    }
+
+    public async Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data,
+        long submissionId, CancellationToken ct)
+    {
+        var actor = await ActorAsync(user, ct);
+        // The audit row's id makes the operation id: Elsa ignores a repeat of the same operation.
+        var result = await taskManager.CompleteAsync("", task.Id, new(task.Revision, $"workflow-instance-submission-{submissionId}", actionKey,
+            JsonSerializer.SerializeToElement(data)), actor, ct);
+        if (!result.Accepted)
+            throw new DomainException(result.ConflictCode switch { "not-found" => ErrorCode.NotFound, "forbidden" => ErrorCode.Forbidden, _ => ErrorCode.Conflict },
+                $"The task refused this step ({result.ConflictCode ?? "conflict"}). Read the instance again and retry.");
+    }
+
+    /// <summary>
+    /// Copies the Elsa instance's state onto the row: OPEN while it runs, COMPLETED when it finished, CANCELLED when cancelled;
+    /// the open stages from its open tasks. Elsa resumes inside the request, so this is current right after a start or completion.
+    /// Returns the open stage keys, or null when nothing changed.
+    /// </summary>
+    public async Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, ClaimsPrincipal user, CancellationToken ct)
+    {
+        var instance = await elsaInstances.FindAsync(new WorkflowInstanceFilter { Id = row.ElsaInstanceId }, ct);
+        if (instance is null) return null;
+        var actor = await ActorAsync(user, ct);
+        var open = (await OpenTasksAsync(row, actor, ct)).Select(StageOf).OfType<string>().Distinct().ToArray();
+
+        var status = instance.SubStatus == ElsaSubStatus.Cancelled ? InstanceStatus.Cancelled
+            : instance.Status == ElsaStatus.Finished ? InstanceStatus.Completed : InstanceStatus.Open;
+        var stage = open.Length > 0 ? string.Join(",", open) : TicketState.ToResponse(instance).CurrentStage;
+        if (status == row.Status && stage == row.CurrentStageKey) return open;
+
+        // Not a change of the data, so row_version stays: a reader must not invalidate the holder's next save.
+        row.Status = status;
+        row.CurrentStageKey = stage;
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+        return open;
+    }
+
+    private IQueryable<InstanceSearchRow> Matching(InstanceSearchFilter filter)
+    {
+        var rows = db.InstanceSearchIndex.Where(x => x.AttrKey == filter.AttributeKey);
+        // InstanceSearchRequestValidator has checked the operator and that the value fits it.
+        var op = filter.Operator!.ToLowerInvariant();
+        if (filter.Value.ValueKind == JsonValueKind.Number) return Compare(rows, x => x.ValNum, op, (decimal?)filter.Value.GetDecimal());
+
+        var text = filter.Value.GetString()!;
+        if (op == "contains") return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
+        if (op == "eq") return rows.Where(x => x.ValText == text);
+        return InstanceData.ParseMoment(text) switch
+        {
+            ({ } date, _, _) => Compare(rows, x => x.ValDate, op, (DateOnly?)date),
+            (_, { } at, _) => Compare(rows, x => x.ValDateTime, op, (DateTimeOffset?)at),
+            (_, _, var time) => Compare(rows, x => x.ValTime, op, time)
+        };
+    }
+
+    private static IQueryable<InstanceSearchRow> Compare<T>(IQueryable<InstanceSearchRow> rows, Expression<Func<InstanceSearchRow, T>> column, string op, T value)
+    {
+        Expression<Func<T>> parameter = () => value; // a closure, so EF sends the value as a query parameter
+        var left = column.Body;
+        var right = parameter.Body;
+        Expression body = op switch
+        {
+            "eq" => Expression.Equal(left, right),
+            "gt" => Expression.GreaterThan(left, right),
+            "gte" => Expression.GreaterThanOrEqual(left, right),
+            "lt" => Expression.LessThan(left, right),
+            "lte" => Expression.LessThanOrEqual(left, right),
+            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Checked by InstanceSearchRequestValidator.")
+        };
+        return rows.Where(Expression.Lambda<Func<InstanceSearchRow, bool>>(body, column.Parameters));
+    }
+}
