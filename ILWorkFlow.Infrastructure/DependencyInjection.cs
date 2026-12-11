@@ -40,6 +40,8 @@ public static class DependencyInjection
         services.AddSingleton<WorkflowDefinitionBuilder>();
         services.AddScoped<IWorkflowConfigurationVersionInfra, Services.WorkflowConfigurationVersionInfra>();
         services.AddScoped<IWorkflowInstanceInfra, Services.WorkflowInstanceInfra>();
+        services.AddScoped<ITicketInfra, Services.TicketInfra>();
+        services.AddScoped<ITaskInfra, Services.TaskInfra>();
         services.AddScoped<WorkflowAccessService>();
         return services;
     }

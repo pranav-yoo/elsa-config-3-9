@@ -1,31 +1,15 @@
 using System.Security.Claims;
 using System.Text.Json;
-using Elsa.Common.Entities;
-using Elsa.Common.Models;
-using Elsa.Workflows.Management;
-using Elsa.Workflows.Management.Filters;
-using Elsa.Workflows.Models;
-using Elsa.Workflows.Runtime;
-using Elsa.Workflows.Runtime.Filters;
-using Elsa.Workflows.Runtime.OrderDefinitions;
 using FluentValidation;
-using Elsa.UserTasks.Contracts;
-using Elsa.UserTasks.Models;
-using ILWorkFlow.Infrastructure.Groups;
-using ILWorkFlow.Infrastructure.Persistence;
-using ILWorkFlow.Infrastructure.Workflows;
-using Microsoft.EntityFrameworkCore;
 
 namespace ILWorkFlow.Application.Services;
 
 /// <summary>
-/// Ticket intake and reading. Elsa's engine runs the ticket (IWorkflowStarter, IWorkflowInstanceStore); this module decides
-/// who may start or read one, pins the exact published version and checks the declared attributes.
-/// Errors are thrown (<see cref="DomainException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
+/// Ticket intake and reading: who may start or read a ticket, the pinned published version and the declared attributes.
+/// <see cref="ITicketInfra"/> talks to Elsa. Errors are thrown (<see cref="DomainException"/>, <see cref="ValidationException"/>)
+/// and become HTTP responses in the API.
 /// </summary>
-public sealed class TicketService(IWorkflowConfigurationService configurations, IWorkflowInstanceStore instances, IWorkflowStarter starter,
-    IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, IUserTaskIdentityResolver identities, IUserTaskAccessPolicy taskAccess,
-    WorkFlowDbContext db, WorkflowAccessService access)
+public sealed class TicketService(IWorkflowConfigurationService configurations, ITicketInfra tickets, WorkflowAccessService access)
 {
     /// <summary>Start a ticket on the published version. The requester is always <paramref name="caller"/>, never the request.</summary>
     public async Task<TicketResponse> StartAsync(ClaimsPrincipal caller, StartTicketRequest request, CancellationToken ct)
@@ -44,33 +28,22 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
         var sent = request.Attributes is { ValueKind: JsonValueKind.Object } a ? a : JsonSerializer.SerializeToElement(new { });
         await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(sent, ct);
 
-        var started = await starter.StartWorkflowAsync(new StartWorkflowRequest
-        {
-            // The exact version this configuration row belongs to: never a draft or a version published meanwhile.
-            WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(versionId),
-            CorrelationId = request.CorrelationId,
-            Input = TicketState.StartInput(requester, sent.Deserialize<Dictionary<string, JsonElement>>()!)
-        }, ct);
-        if (started.CannotStart) throw new DomainException(ErrorCode.Conflict, "The workflow could not be started.");
-        return await ReadAsync(started.WorkflowInstanceId!, ct);
+        var id = await tickets.StartAsync(versionId, request.CorrelationId, requester, sent.Deserialize<Dictionary<string, JsonElement>>()!, ct);
+        return await tickets.ReadAsync(id, ct);
     }
 
     /// <summary>Read a ticket: configurators, the requester, the workflow's monitors and task participants only (else 404).</summary>
     public async Task<TicketResponse> GetAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
-        return await ReadAsync(id, ct);
+        return await tickets.ReadAsync(id, ct);
     }
 
     /// <summary>The ticket's journey as Elsa recorded it, oldest first. Same read rule as the ticket itself.</summary>
     public async Task<TicketJournal> GetJournalAsync(ClaimsPrincipal caller, string id, int skip, int take, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
-        var page = await journal.FindManyAsync(new WorkflowExecutionLogRecordFilter { WorkflowInstanceId = id },
-            PageArgs.FromRange(Math.Max(skip, 0), Math.Clamp(take, 1, 500)),
-            new WorkflowExecutionLogRecordOrder<long>(x => x.Sequence, OrderDirection.Ascending), ct);
-        var items = page.Items.Select(x => new TicketJournalEntry(x.Timestamp, x.ActivityId, x.ActivityType, x.ActivityName, x.EventName, x.Message)).ToList();
-        return new(items, page.TotalCount);
+        return await tickets.JournalAsync(id, Math.Max(skip, 0), Math.Clamp(take, 1, 500), ct);
     }
 
     /// <summary>
@@ -82,10 +55,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     {
         var scope = request.Scope;
         var me = Caller.From(caller);
-        var tenant = me.Tenant;
-        // shortcut: reads every configuration row of the tenant (one per version); fine for hundreds of versions, index monitor groups if that grows.
-        var versions = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == tenant)
-            .Select(x => new { x.DefinitionVersionId, x.ConfigurationJson }).ToListAsync(ct);
+        var versions = await tickets.VersionsAsync(me.Tenant, ct);
 
         string[] versionIds;
         if (scope == "all")
@@ -95,8 +65,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
         }
         else if (scope == "monitored")
         {
-            versionIds = versions.Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
-                .Select(x => x.DefinitionVersionId).ToArray();
+            versionIds = versions.Where(x => WorkflowAccess.IsMonitor(me, x.Setup)).Select(x => x.DefinitionVersionId).ToArray();
         }
         else throw Errors.Validation("scope must be monitored or all.");
 
@@ -104,50 +73,19 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
             throw Errors.Validation("attributes must be an object.");
         if (versionIds.Length == 0) return new([], 0);
 
-        var filter = new WorkflowInstanceFilter { DefinitionVersionIds = versionIds };
-        var newestFirst = new WorkflowInstanceOrder<DateTimeOffset>(x => x.CreatedAt, OrderDirection.Descending);
-        var skip = Math.Max(request.Skip, 0);
-        var take = Math.Clamp(request.Take, 1, 100);
         var wanted = request.Attributes is { ValueKind: JsonValueKind.Object } w ? w.EnumerateObject().ToList() : [];
-        if (wanted.Count == 0)
-        {
-            // Elsa's own store does the filtering, paging and counting.
-            var page = await instances.FindManyAsync(filter, PageArgs.FromRange(skip, take), newestFirst, ct);
-            return new(page.Items.Select(TicketState.ToResponse).ToList(), page.TotalCount);
-        }
-
-        // Attributes live inside Elsa's serialized workflow state, which its store cannot query: filter in memory.
-        // shortcut: loads every ticket of these versions; fine for thousands, add an indexed attributes table if that grows.
-        var matching = (await instances.FindManyAsync(filter, newestFirst, ct)).Select(TicketState.ToResponse)
-            .Where(ticket => ticket.Attributes is { ValueKind: JsonValueKind.Object } has && wanted.All(pair =>
-                has.TryGetProperty(pair.Name, out var value) && JsonElement.DeepEquals(value, pair.Value)))
-            .ToList();
-        return new(matching.Skip(skip).Take(take).ToList(), matching.Count);
+        return await tickets.ListAsync(versionIds, wanted, Math.Max(request.Skip, 0), Math.Clamp(request.Take, 1, 100), ct);
     }
 
     /// <summary>The tasks of a ticket that the caller may read (the same rule as opening each task), oldest first.</summary>
     public async Task<IReadOnlyList<TicketTask>> GetTasksAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         await EnsureCanReadAsync(caller, id, ct);
-        var tenant = Caller.From(caller).Tenant;
-        var actor = await identities.ResolveAsync(caller, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
-        // Elsa's list cannot be scoped to "tasks I may read", so read the ticket's tasks and keep only those the caller could open
-        // (Elsa's own rules plus the monitor grant, see TaskAccessPolicy).
-        // shortcut: at most 100 tasks per ticket; page this if tickets ever get that many tasks.
-        var scope = new UserTaskQueryScope(tenant, actor.Subject, [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
-        var result = await tasks.QueryAsync(new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowInstanceId = id, Limit = 100, Sort = "created" }, ct);
-        var readable = new List<Elsa.UserTasks.Models.UserTask>();
-        foreach (var task in result.Items)
-            if (await taskAccess.AuthorizeAsync(task, actor, UserTaskAccessOperation.ReadSummary, ct)) readable.Add(task);
-        return readable.Select(task => new TicketTask(task.Id, task.Title, task.Status.ToString(), task.Revision, task.Assignee?.Id, task.Assignee?.DisplayName,
-            task.CreatedAt, task.CompletedAt, task.CompletionActionKey)).ToList();
+        return await tickets.ReadableTasksAsync(caller, Caller.From(caller).Tenant, id, ct);
     }
 
     private async Task EnsureCanReadAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
         if (!await access.CanReadInstanceAsync(id, caller, ct)) throw new DomainException(ErrorCode.NotFound, "Ticket not found.");
     }
-
-    private async Task<TicketResponse> ReadAsync(string id, CancellationToken ct) =>
-        TicketState.ToResponse(await instances.FindAsync(new WorkflowInstanceFilter { Id = id }, ct) ?? throw new DomainException(ErrorCode.NotFound, "Ticket not found."));
 }
