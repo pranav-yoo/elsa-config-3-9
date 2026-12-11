@@ -3,6 +3,7 @@
 Domain terms used in code and docs. Keep names in code matching these.
 
 - **Configuration (setup)**: one version of a workflow as a configurator writes it: start stage, stages, supervisors and declared attributes (`WorkflowSetup`). A published version never changes.
+- **Workflow master**: the office application's own list of workflows. Unrelated to a configuration; the two never share names.
 - **Stage**: one approval step; each visit creates one review task.
 - **Workflow instance**: our record of one request through a workflow, from its first draft to its end; it holds the attribute values. Not Elsa's `WorkflowInstance`.
 - **Instance number**: a workflow instance's identity, year, month and a counter that restarts monthly (`2612000001`).
