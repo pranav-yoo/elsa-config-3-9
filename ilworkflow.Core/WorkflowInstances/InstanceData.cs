@@ -122,6 +122,15 @@ public static class InstanceData
         return (declared ?? []).Select(field => field.Key).Where(key => !applicable.Contains(key)).ToList();
     }
 
+    /// <summary>A search value as the first moment it parses as: a date (yyyy-MM-dd), else a date-time (UTC), else a time.</summary>
+    public static (DateOnly? Date, DateTimeOffset? DateTime, TimeOnly? Time) ParseMoment(string text)
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", invariant, System.Globalization.DateTimeStyles.None, out var date)) return (date, null, null);
+        if (DateTimeOffset.TryParse(text, invariant, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)) return (null, at.ToUniversalTime(), null);
+        return TimeOnly.TryParse(text, invariant, out var time) ? (null, null, time) : (null, null, null);
+    }
+
     public static bool IsFilled(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Undefined or JsonValueKind.Null => false,

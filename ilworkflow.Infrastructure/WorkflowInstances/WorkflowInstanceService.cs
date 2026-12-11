@@ -11,6 +11,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using IlWorkflow.Contracts.WorkflowInstances;
 using IlWorkflow.Core.WorkflowInstances;
+using IlWorkflow.Core.WorkflowInstances.Validators;
 using IlWorkflow.Infrastructure.AttributeConfigurations;
 using IlWorkflow.Infrastructure.Persistence;
 using IlWorkflow.Infrastructure.Workflows;
@@ -43,12 +44,8 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     /// <summary>Draft or Submit, as save_type says.</summary>
     public async Task<WorkflowInstanceResponse> SaveAsync(ClaimsPrincipal user, SaveInstanceRequest request, CancellationToken ct)
     {
-        var submit = request.SaveType?.ToUpperInvariant() switch
-        {
-            "DRAFT" => false,
-            "SUBMIT" => true,
-            _ => throw new ApiException(400, "save_type must be DRAFT or SUBMIT.")
-        };
+        await new SaveInstanceRequestValidator().ValidateAndThrowAsync(request, ct);
+        var submit = request.SaveType!.ToUpperInvariant() == "SUBMIT";
         var me = Me(user);
         WorkflowInstanceRecord row;
         WorkflowSetup setup;
@@ -57,9 +54,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
 
         if (request.InstanceNumber is not { } number)
         {
-            if (string.IsNullOrWhiteSpace(request.WorkflowDefinitionId))
-                throw new ApiException(400, "A new instance needs workflow_definition_id; later saves send instance_number.");
-            var (versionId, published) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId, ct);
+            var (versionId, published) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId!, ct);
             setup = published;
             if (!WorkflowAccess.CanRaise(me, setup))
                 throw new ApiException(403, "Only members of this workflow's requester groups can raise it.");
@@ -68,7 +63,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             var now = DateTimeOffset.UtcNow;
             row = new WorkflowInstanceRecord
             {
-                InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = request.WorkflowDefinitionId,
+                InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = request.WorkflowDefinitionId!,
                 WorkflowVersion = pinned.DefinitionVersion, DefinitionVersionId = versionId,
                 AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new ApiException(409, "This workflow has no attribute configuration version (attr_config_version_id)."),
                 Status = InstanceStatus.Draft, CreatedBy = me.Id!, CreatedAt = now
@@ -83,10 +78,8 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         }
 
         var configuration = await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct);
+        await new InstanceDataValidator(configuration, submit).ValidateAndThrowAsync(request.Data ?? [], ct);
         var attributes = InstanceData.Attributes(configuration);
-        // Draft and Submit alike: the data must follow the configuration's sections, sub-sections and attribute keys.
-        var layoutErrors = InstanceData.LayoutErrors(configuration, request.Data);
-        if (layoutErrors.Count > 0) throw new ValidationException(layoutErrors.Select(error => new ValidationFailure("data", error)));
         var values = InstanceData.Values(request.Data);
         var data = JsonSerializer.Serialize(request.Data ?? [], Json);
 
@@ -99,7 +92,6 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             return ToResponse(row);
         }
 
-        CheckMandatory(attributes, values);
         // The requester's first submit starts the Elsa instance; a correction's submit resumes it. An approver's does neither.
         var callsElsa = row.Status == InstanceStatus.Draft || task?.TaskType == TicketReview.CorrectionTaskType;
         var routingAttributes = InstanceData.ForElsa(setup.Attributes, values);
@@ -127,7 +119,6 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     public async Task<WorkflowInstanceResponse> ActAsync(ClaimsPrincipal user, long instanceNumber, InstanceActionRequest request, CancellationToken ct)
     {
         var me = Me(user);
-        if (string.IsNullOrWhiteSpace(request.ActionKey)) throw new ApiException(400, "action_key is required.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var row = await LoadAsync(me, instanceNumber, request.RowVersion, ct);
         var task = await HolderTaskAsync(user, me, row, ct);
@@ -138,14 +129,14 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
 
         var setup = await SetupAsync(row, ct);
         var stage = setup.FindStage(StageOf(task)!);
-        var action = stage?.Actions?.FirstOrDefault(a => string.Equals(a.ActionKey, request.ActionKey, StringComparison.OrdinalIgnoreCase))
-            ?? throw new ApiException(400, $"Unknown action '{request.ActionKey}' for this stage.");
-        if (action.RequireReason && string.IsNullOrWhiteSpace(request.Remark))
-            throw new ValidationException([new ValidationFailure("remark", $"{action.DisplayLabel} requires a remark.")]);
+        await new InstanceActionRequestValidator(stage).ValidateAndThrowAsync(request, ct);
+        var action = InstanceActionRequestValidator.Find(stage, request.ActionKey)!;
 
-        var attributes = InstanceData.Attributes(await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct));
-        var values = InstanceData.Values(JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, Json));
-        CheckMandatory(attributes, values);
+        // The submitted data must still be complete: the action routes on it.
+        var current = JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, Json) ?? [];
+        await new InstanceDataValidator(await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct), submit: true)
+            .ValidateAndThrowAsync(current, ct);
+        var values = InstanceData.Values(current);
         var routingAttributes = InstanceData.ForElsa(setup.Attributes, values);
         await new TicketAttributesValidator(setup.Attributes).ValidateAndThrowAsync(JsonSerializer.SerializeToElement(routingAttributes), ct);
 
@@ -179,6 +170,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     /// </summary>
     public async Task<InstanceSearchPage> SearchAsync(ClaimsPrincipal user, InstanceSearchRequest request, CancellationToken ct)
     {
+        await new InstanceSearchRequestValidator().ValidateAndThrowAsync(request, ct);
         var me = Me(user);
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant);
         if (!WorkflowAccess.CanListAll(me))
@@ -191,10 +183,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
         }
         if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == request.WorkflowDefinitionId);
-        if (request.Status?.ToUpperInvariant() is { Length: > 0 } status)
-            query = status is InstanceStatus.Draft or InstanceStatus.Open or InstanceStatus.Completed or InstanceStatus.Cancelled
-                ? query.Where(x => x.Status == status)
-                : throw new ApiException(400, "status must be DRAFT, OPEN, COMPLETED or CANCELLED.");
+        if (request.Status?.ToUpperInvariant() is { Length: > 0 } status) query = query.Where(x => x.Status == status);
         foreach (var filter in request.Filters ?? [])
         {
             var matches = Matching(filter);
@@ -291,12 +280,6 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         row.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    private static void CheckMandatory(IEnumerable<IlWorkflow.Contracts.AttributeConfigurations.AttributeConfigurationAttribute> attributes,
-        IReadOnlyDictionary<string, JsonElement> values)
-    {
-        var missing = InstanceData.MissingMandatory(attributes, values);
-        if (missing.Count > 0) throw new ValidationException(missing.Select(key => new ValidationFailure(key, $"'{key}' is mandatory.")));
-    }
 
     private async Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row,
         IEnumerable<IlWorkflow.Contracts.AttributeConfigurations.AttributeConfigurationAttribute> attributes,
@@ -404,20 +387,19 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     private IQueryable<InstanceSearchRow> Matching(InstanceSearchFilter filter)
     {
         var rows = db.InstanceSearchIndex.Where(x => x.AttrKey == filter.AttributeKey);
-        var op = filter.Operator?.ToLowerInvariant() ?? "";
-        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        // InstanceSearchRequestValidator has checked the operator and that the value fits it.
+        var op = filter.Operator!.ToLowerInvariant();
         if (filter.Value.ValueKind == JsonValueKind.Number) return Compare(rows, x => x.ValNum, op, (decimal?)filter.Value.GetDecimal());
-        if (filter.Value.ValueKind != JsonValueKind.String) throw new ApiException(400, $"Filter on '{filter.AttributeKey}': value must be a number or a string.");
 
         var text = filter.Value.GetString()!;
         if (op == "contains") return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
         if (op == "eq") return rows.Where(x => x.ValText == text);
-        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", invariant, System.Globalization.DateTimeStyles.None, out var date))
-            return Compare(rows, x => x.ValDate, op, (DateOnly?)date);
-        if (DateTimeOffset.TryParse(text, invariant, System.Globalization.DateTimeStyles.AssumeUniversal, out var at))
-            return Compare(rows, x => x.ValDateTime, op, (DateTimeOffset?)at.ToUniversalTime());
-        if (TimeOnly.TryParse(text, invariant, out var time)) return Compare(rows, x => x.ValTime, op, (TimeOnly?)time);
-        throw new ApiException(400, $"Filter on '{filter.AttributeKey}': {op} needs a number, date (yyyy-MM-dd), date-time or time.");
+        return InstanceData.ParseMoment(text) switch
+        {
+            ({ } date, _, _) => Compare(rows, x => x.ValDate, op, (DateOnly?)date),
+            (_, { } at, _) => Compare(rows, x => x.ValDateTime, op, (DateTimeOffset?)at),
+            (_, _, var time) => Compare(rows, x => x.ValTime, op, time)
+        };
     }
 
     private static IQueryable<InstanceSearchRow> Compare<T>(IQueryable<InstanceSearchRow> rows, Expression<Func<InstanceSearchRow, T>> column, string op, T value)
@@ -432,7 +414,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             "gte" => Expression.GreaterThanOrEqual(left, right),
             "lt" => Expression.LessThan(left, right),
             "lte" => Expression.LessThanOrEqual(left, right),
-            _ => throw new ApiException(400, $"Unknown operator '{op}'. Use eq, gt, gte, lt, lte or contains.")
+            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Checked by InstanceSearchRequestValidator.")
         };
         return rows.Where(Expression.Lambda<Func<InstanceSearchRow, bool>>(body, column.Parameters));
     }
