@@ -231,8 +231,16 @@ public sealed class WorkflowConfigurationService(
     private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> NextVersionAsync(string definitionId, CancellationToken ct)
     {
         var latest = await db.WorkflowConfigurations.Where(x => x.TenantId == "" && x.DefinitionId == definitionId)
-            .OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct)
-            ?? throw new ApiException(409, "This definition was not created through the configuration API.");
+            .OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct);
+        if (latest is null)
+        {
+            // Elsa stores its draft outside our transaction, so a save that failed afterwards leaves an unpublished Elsa
+            // draft with no row of ours: this save takes it over. A published version made elsewhere stays refused.
+            var orphan = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = definitionId, VersionOptions = VersionOptions.Latest }, ct);
+            return orphan is { IsPublished: false }
+                ? (AddRow(orphan), orphan)
+                : throw new ApiException(409, "This definition was published outside the configuration API.");
+        }
         if (!latest.Frozen)
             throw new ApiException(409, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
 
