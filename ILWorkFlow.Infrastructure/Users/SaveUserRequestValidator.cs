@@ -1,0 +1,68 @@
+using ILWorkFlow.Infrastructure.Groups;
+using ILWorkFlow.Contracts.Users;
+using Elsa.Authorization;
+using Elsa.Identity.Contracts;
+using Elsa.Identity.Models;
+using FluentValidation;
+
+namespace ILWorkFlow.Infrastructure.Users;
+
+/// <summary>
+/// Checks a user save before anything is written. Every problem is reported together (400 validation_failed).
+/// A user has exactly one role. Create with the caller's id: <c>new SaveUserRequestValidator(users, roles, groups, callerId)</c>.
+/// </summary>
+public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest>
+{
+    private readonly IUserStore _users;
+    private readonly IRoleStore _roles;
+    private readonly MemberGroups _groups;
+
+    public SaveUserRequestValidator(IUserStore users, IRoleStore roles, MemberGroups groups, string? callerId)
+    {
+        (_users, _roles, _groups) = (users, roles, groups);
+        var isNew = (SaveUserRequest x) => string.IsNullOrWhiteSpace(x.Id);
+
+        RuleFor(x => x).CustomAsync(CheckUserExistsAsync).When(x => !isNew(x));
+        RuleFor(x => x.Groups).Null().When(x => !isNew(x))
+            .WithMessage("groups can only be given when creating a user; change membership with POST /api/v1/groups.");
+        RuleFor(x => x).CustomAsync(CheckGroupsExistAsync).When(isNew);
+
+        When(x => x.Deleted, () =>
+        {
+            RuleFor(x => x.Id).NotEmpty().WithMessage("id is required to delete a user.");
+            RuleFor(x => x.Id).NotEqual(callerId).WithMessage("You cannot delete yourself.");
+        }).Otherwise(() =>
+        {
+            RuleFor(x => x.Name).NotEmpty().WithMessage("name is required.").MaximumLength(200).WithMessage("name can have at most 200 characters.");
+            RuleFor(x => x).CustomAsync(CheckNameIsFreeAsync).When(x => !string.IsNullOrWhiteSpace(x.Name));
+            RuleFor(x => x.Password).NotEmpty().When(isNew).WithMessage("password is required for a new user.");
+            RuleFor(x => x.Role).NotEmpty().When(isNew).WithMessage("role is required for a new user (a user has exactly one role).");
+            RuleFor(x => x).CustomAsync(CheckRoleExistsAsync).When(x => !string.IsNullOrWhiteSpace(x.Role));
+        });
+    }
+
+    private async Task CheckUserExistsAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
+    {
+        if (await _users.FindAsync(new UserFilter { Id = request.Id }, ct) is null)
+            context.AddFailure($"User '{request.Id}' does not exist.");
+    }
+
+    private async Task CheckGroupsExistAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
+    {
+        foreach (var id in await _groups.UnknownAsync(request.Groups ?? [], ct))
+            context.AddFailure($"Group '{id}' does not exist.");
+    }
+
+    private async Task CheckNameIsFreeAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
+    {
+        var existing = await _users.FindAsync(new UserFilter { Name = request.Name!.Trim() }, ct);
+        if (existing is not null && existing.Id != request.Id)
+            context.AddFailure($"A user named '{request.Name!.Trim()}' already exists.");
+    }
+
+    private async Task CheckRoleExistsAsync(SaveUserRequest request, ValidationContext<SaveUserRequest> context, CancellationToken ct)
+    {
+        if (await _roles.FindAsync(new RoleFilter { Id = request.Role }, ct) is null)
+            context.AddFailure($"Role '{request.Role}' does not exist.");
+    }
+}

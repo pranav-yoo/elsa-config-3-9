@@ -37,21 +37,21 @@ Approver token
 
 | File | Entry points | Why this code exists |
 |---|---|---|
-| ilworkflow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
-| ilworkflow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
-| ilworkflow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
-| ilworkflow.Core/*/Validators/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
-| ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs, changelog/ | model mapping; Liquibase changesets create and alter the tables | Store version-linked JSONB configuration in the shared il_workflow schema. |
-| ilworkflow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
-| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
-| ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
-| ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
-| ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
-| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
-| ilworkflow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
-| ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
+| ILWorkFlow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
+| ILWorkFlow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
+| ILWorkFlow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
+| ILWorkFlow.Core/*/Validators/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
+| ILWorkFlow.Infrastructure/Persistence/ApplicationDbContext.cs, changelog/ | model mapping; Liquibase changesets create and alter the tables | Store version-linked JSONB configuration in the shared il_workflow schema. |
+| ILWorkFlow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
+| ILWorkFlow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
+| ILWorkFlow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
+| ILWorkFlow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
+| ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
+| ILWorkFlow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
+| ILWorkFlow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
+| ILWorkFlow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
+| ILWorkFlow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
+| ILWorkFlow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
 | Program.cs | DI and middleware order | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
@@ -127,9 +127,9 @@ Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDef
 
 ## Verification and remaining boundaries
 
-`ilworkflow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
+`ILWorkFlow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
-`ilworkflow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
+`ILWorkFlow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
 
 Pending-task restart recovery must be tested after changes to activity types, callback method names, serialization, storage drivers or provider configuration. Keep legacy registered activity types while persisted instances can reference them.
 

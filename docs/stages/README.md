@@ -44,45 +44,45 @@ Configurator                         Requester                 Approvers        
 
 | File | Stage |
 |---|---|
-| `ilworkflow.API/Program.cs` | 0 |
-| `ilworkflow.API/Extensions/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
-| `ilworkflow.API/Extensions/DevelopmentDatabaseExtensions.cs` | 0 |
-| `ilworkflow.API/Middleware/SwaggerSnakeCase.cs` | 0 (Swagger only) |
-| `ilworkflow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
-| `ilworkflow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
-| `ilworkflow.API/Controllers/WorkflowConfigurationController.cs` | 1, 2 |
-| `ilworkflow.API/Controllers/TasksController.cs` | 4 |
-| `ilworkflow.API/Controllers/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
-| `ilworkflow.Infrastructure/WorkflowInstances/WorkflowInstanceService.cs` | 3, 4, 5: saves instance data in our tables, then starts or resumes Elsa |
-| `ilworkflow.Core/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |
-| `ilworkflow.API/Common/ApiResultHelper.cs` | 8 (response envelope) |
-| `ilworkflow.Contracts/WorkflowConfigurations/Model/*` | 1 (the setup JSON) |
-| `ilworkflow.Contracts/WorkflowConfigurations/Requests,Responses/*` | 1, 2 |
-| `ilworkflow.Contracts/Tasks/Requests/TaskRequests.cs` | 4 |
-| `ilworkflow.Contracts/Common/Result.cs` | 8 |
-| `ilworkflow.Core/DependencyInjection.cs` (`AddCore`) | 0 |
-| `ilworkflow.Core/WorkflowConfigurations/Validators/*` | 1, 2 |
-| `ilworkflow.Core/WorkflowConfigurations/WorkflowConfiguration.cs` (DB row + service interface) | 1, 2 |
-| `ilworkflow.Core/Tickets/Validators/StartTicketRequestValidator.cs` | 3 |
-| `ilworkflow.Core/Tasks/AssignmentResolver.cs` | 4 |
-| `ilworkflow.Core/Tasks/Validators/TaskDecisionValidator.cs` | 4, 5 |
-| `ilworkflow.Core/Common/ConfigurationJson.cs`, `ApiException.cs` | all |
-| `ilworkflow.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) | 0, 9 |
-| `ilworkflow.Infrastructure/Configuration/WorkflowConfigurationService.cs` | 1, 2 |
-| `ilworkflow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs` | 1 |
-| `ilworkflow.Infrastructure/Workflows/Activities/InitializeTicket.cs` | 3 |
-| `ilworkflow.Infrastructure/Workflows/Activities/TicketReview.cs` | 4, 5 |
-| `ilworkflow.Infrastructure/Workflows/Activities/ParallelReview.cs` | 6 |
-| `ilworkflow.Infrastructure/Workflows/Activities/TicketState.cs` | 3, 4, 5, 7 |
-| `ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs` | 4, 5 |
-| `ilworkflow.Infrastructure/Workflows/SiblingTaskFinalizer.cs` | 6, 9 |
-| `ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs` | 7 |
-| `ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs` | 3, 7 |
-| `ilworkflow.Infrastructure/Authorization/Caller.cs` | 8 |
-| `ilworkflow.Infrastructure/Authentication/UserTokenAuthentication.cs` | 8 |
-| `ilworkflow.Infrastructure/Identity/ApproverDirectory.cs` | 1, 4 |
-| `ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs`, `changelog/` | 0, 1 |
-| `ilworkflow.Infrastructure/Persistence/UserTasks/UserTaskPostgreSqlModel.cs` | 9 |
+| `ILWorkFlow.API/Program.cs` | 0 |
+| `ILWorkFlow.API/Extensions/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
+| `ILWorkFlow.API/Extensions/DevelopmentDatabaseExtensions.cs` | 0 |
+| `ILWorkFlow.API/Middleware/SwaggerSnakeCase.cs` | 0 (Swagger only) |
+| `ILWorkFlow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
+| `ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
+| `ILWorkFlow.API/Controllers/WorkflowConfigurationController.cs` | 1, 2 |
+| `ILWorkFlow.API/Controllers/TasksController.cs` | 4 |
+| `ILWorkFlow.API/Controllers/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
+| `ILWorkFlow.Infrastructure/WorkflowInstances/WorkflowInstanceService.cs` | 3, 4, 5: saves instance data in our tables, then starts or resumes Elsa |
+| `ILWorkFlow.Core/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |
+| `ILWorkFlow.API/Common/ApiResultHelper.cs` | 8 (response envelope) |
+| `ILWorkFlow.Contracts/WorkflowConfigurations/Model/*` | 1 (the setup JSON) |
+| `ILWorkFlow.Contracts/WorkflowConfigurations/Requests,Responses/*` | 1, 2 |
+| `ILWorkFlow.Contracts/Tasks/Requests/TaskRequests.cs` | 4 |
+| `ILWorkFlow.Contracts/Common/Result.cs` | 8 |
+| `ILWorkFlow.Core/DependencyInjection.cs` (`AddCore`) | 0 |
+| `ILWorkFlow.Core/WorkflowConfigurations/Validators/*` | 1, 2 |
+| `ILWorkFlow.Core/WorkflowConfigurations/WorkflowConfiguration.cs` (DB row + service interface) | 1, 2 |
+| `ILWorkFlow.Core/Tickets/Validators/StartTicketRequestValidator.cs` | 3 |
+| `ILWorkFlow.Core/Tasks/AssignmentResolver.cs` | 4 |
+| `ILWorkFlow.Core/Tasks/Validators/TaskDecisionValidator.cs` | 4, 5 |
+| `ILWorkFlow.Core/Common/ConfigurationJson.cs`, `ApiException.cs` | all |
+| `ILWorkFlow.Infrastructure/DependencyInjection.cs` (`AddInfrastructure`) | 0, 9 |
+| `ILWorkFlow.Infrastructure/Configuration/WorkflowConfigurationService.cs` | 1, 2 |
+| `ILWorkFlow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs` | 1 |
+| `ILWorkFlow.Infrastructure/Workflows/Activities/InitializeTicket.cs` | 3 |
+| `ILWorkFlow.Infrastructure/Workflows/Activities/TicketReview.cs` | 4, 5 |
+| `ILWorkFlow.Infrastructure/Workflows/Activities/ParallelReview.cs` | 6 |
+| `ILWorkFlow.Infrastructure/Workflows/Activities/TicketState.cs` | 3, 4, 5, 7 |
+| `ILWorkFlow.Infrastructure/Workflows/TicketFormProvider.cs` | 4, 5 |
+| `ILWorkFlow.Infrastructure/Workflows/SiblingTaskFinalizer.cs` | 6, 9 |
+| `ILWorkFlow.Infrastructure/Authorization/WorkflowAccessService.cs` | 7 |
+| `ILWorkFlow.Infrastructure/Authorization/WorkflowAccess.cs` | 3, 7 |
+| `ILWorkFlow.Infrastructure/Authorization/Caller.cs` | 8 |
+| `ILWorkFlow.Infrastructure/Authentication/UserTokenAuthentication.cs` | 8 |
+| `ILWorkFlow.Infrastructure/Identity/ApproverDirectory.cs` | 1, 4 |
+| `ILWorkFlow.Infrastructure/Persistence/ApplicationDbContext.cs`, `changelog/` | 0, 1 |
+| `ILWorkFlow.Infrastructure/Persistence/UserTasks/UserTaskPostgreSqlModel.cs` | 9 |
 
 ## Words used everywhere
 

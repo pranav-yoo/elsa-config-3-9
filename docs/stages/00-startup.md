@@ -1,6 +1,6 @@
 # Stage 0: Startup
 
-**File:** `ilworkflow.API/Program.cs`. It runs once when the API starts.
+**File:** `ILWorkFlow.API/Program.cs`. It runs once when the API starts.
 
 ## 1. Settings are loaded (later sources win)
 
@@ -23,9 +23,9 @@ Two switches are read from these settings:
 ## 3. Each layer registers its own services
 
 ```csharp
-builder.Services.AddCore();            // ilworkflow.Core/DependencyInjection.cs
-builder.Services.AddInfrastructure(…); // ilworkflow.Infrastructure/DependencyInjection.cs
-builder.Services.AddApi();             // ilworkflow.API/Extensions/ApiServiceCollectionExtensions.cs
+builder.Services.AddCore();            // ILWorkFlow.Core/DependencyInjection.cs
+builder.Services.AddInfrastructure(…); // ILWorkFlow.Infrastructure/DependencyInjection.cs
+builder.Services.AddApi();             // ILWorkFlow.API/Extensions/ApiServiceCollectionExtensions.cs
 ```
 
 | Method | Registers |

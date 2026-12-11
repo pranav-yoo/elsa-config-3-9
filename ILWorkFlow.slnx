@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="ILWorkFlow.API/ILWorkFlow.API.csproj" />
+  <Project Path="ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
+  <Project Path="ILWorkFlow.Core/ILWorkFlow.Core.csproj" />
+  <Project Path="ILWorkFlow.Infrastructure/ILWorkFlow.Infrastructure.csproj" />
+  <Project Path="ILWorkFlow.Tests/ILWorkFlow.Tests.csproj" />
+  <Project Path="ILWorkFlow.UnitTests/ILWorkFlow.UnitTests.csproj" />
+</Solution>

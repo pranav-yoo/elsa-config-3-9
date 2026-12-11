@@ -1,0 +1,15 @@
+global using ILWorkFlow.Core.Common;
+global using ILWorkFlow.Core.Tasks;
+global using ILWorkFlow.Core.Tasks.Validators;
+global using ILWorkFlow.Core.Tickets;
+global using ILWorkFlow.Core.Tickets.Validators;
+global using ILWorkFlow.Core.WorkflowConfigurations;
+global using ILWorkFlow.Core.WorkflowConfigurations.Validators;
+global using ILWorkFlow.Contracts.Common;
+global using ILWorkFlow.Contracts.Tasks.Requests;
+global using ILWorkFlow.Contracts.Tickets;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Model;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Responses;
+global using ILWorkFlow.Core.Groups;
+global using ILWorkFlow.Contracts.Groups;

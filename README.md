@@ -8,33 +8,33 @@ user tasks (inbox items with buttons such as Approve / Reject).
 
 | Project | What it contains |
 |---|---|
-| ilworkflow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
-| ilworkflow.Core | The business rules, one folder per feature: validators, `AssignmentResolver`, service interfaces. No Elsa, EF Core or ASP.NET. |
-| ilworkflow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
-| ilworkflow.API | `Program.cs`, controllers, middleware, settings. |
-| ilworkflow.UnitTests | Fast tests (no server, no database): `dotnet test ilworkflow.UnitTests`. |
-| ilworkflow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
+| ILWorkFlow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
+| ILWorkFlow.Core | The business rules, one folder per feature: validators, `AssignmentResolver`, service interfaces. No Elsa, EF Core or ASP.NET. |
+| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
+| ILWorkFlow.API | `Program.cs`, controllers, middleware, settings. |
+| ILWorkFlow.UnitTests | Fast tests (no server, no database): `dotnet test ILWorkFlow.UnitTests`. |
+| ILWorkFlow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
 
 ### Where things live
 
 ```
-ilworkflow.Contracts/
+ILWorkFlow.Contracts/
   WorkflowConfigurations/   Model/ (WorkflowSetup, StageDefinition, StageAction, ...), Requests/, Responses/
   Tasks/Requests/
   Common/                   Result<T>
-ilworkflow.Core/
+ILWorkFlow.Core/
   WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
   Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
   Tickets/                  Validators/ (StartTicketRequestValidator)
   Common/                   ApiException, ConfigurationJson
   DependencyInjection.cs    AddCore()
-ilworkflow.Infrastructure/
+ILWorkFlow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
   Configuration/            WorkflowConfigurationService (save / validate / publish)
   Persistence/              ApplicationDbContext (incl. table mapping; tables come from changelog/), UserTasks/ (PostgreSQL fixes)
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
-ilworkflow.API/
+ILWorkFlow.API/
   Controllers/ Middleware/ Extensions/ (AddApi)
 ```
 
@@ -47,16 +47,16 @@ the class and method behind every step. See also the [architecture notes](docs/A
 ## Start
 
 ```powershell
-dotnet build ilworkflow.slnx
+dotnet build ILWorkFlow.slnx
 # First setup only:
 pwsh -NoProfile -ExecutionPolicy Bypass -File ./Setup.ps1
-dotnet run --project ilworkflow.API --launch-profile http
+dotnet run --project ILWorkFlow.API --launch-profile http
 ```
 
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
 Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
 
-Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --launch-profile http -- --SwaggerPreview true` (business operations return 503).
+Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --launch-profile http -- --SwaggerPreview true` (business operations return 503).
 
 ## How a ticket flows
 
@@ -234,8 +234,8 @@ or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 42
 
 ## Verify
 
-`dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
-`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
+`dotnet test ILWorkFlow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
+`dotnet test ILWorkFlow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
 the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
 (for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
 `ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.

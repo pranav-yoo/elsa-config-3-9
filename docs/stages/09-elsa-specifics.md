@@ -1,6 +1,6 @@
 # Stage 9: Elsa specifics
 
-All Elsa wiring is in `ilworkflow.Infrastructure/DependencyInjection.cs` (`AddElsaEngine`, `AddTaskServices`). Packages: Elsa **3.10.3**.
+All Elsa wiring is in `ILWorkFlow.Infrastructure/DependencyInjection.cs` (`AddElsaEngine`, `AddTaskServices`). Packages: Elsa **3.10.3**.
 
 ## Elsa features used
 

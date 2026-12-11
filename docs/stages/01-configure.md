@@ -19,7 +19,7 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 
 The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
 
-## The setup JSON (`ilworkflow.Contracts/WorkflowConfigurations/Model`)
+## The setup JSON (`ILWorkFlow.Contracts/WorkflowConfigurations/Model`)
 
 ```json
 {

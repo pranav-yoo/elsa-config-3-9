@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fast tests: no server, no database. Run with: dotnet test ILWorkFlow.UnitTests -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Core/ILWorkFlow.Core.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Infrastructure/ILWorkFlow.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../ILWorkFlow.API/Samples/attribute-configuration.json" Link="Samples/attribute-configuration.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="ILWorkFlow.Core.Common" />
+    <Using Include="ILWorkFlow.Core.Tasks" />
+    <Using Include="ILWorkFlow.Core.Tasks.Validators" />
+    <Using Include="ILWorkFlow.Core.Tickets" />
+    <Using Include="ILWorkFlow.Core.WorkflowConfigurations" />
+    <Using Include="ILWorkFlow.Contracts.WorkflowConfigurations.Model" />
+    <Using Include="ILWorkFlow.Contracts.AttributeConfigurations" />
+    <Using Include="ILWorkFlow.Contracts.Tasks.Requests" />
+    <Using Include="ILWorkFlow.Core.WorkflowConfigurations.Validators" />
+  </ItemGroup>
+</Project>
