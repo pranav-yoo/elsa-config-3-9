@@ -37,7 +37,7 @@ Approver token
 
 | File | Entry points | Why this code exists |
 |---|---|---|
-| ILWorkFlow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
+| ILWorkFlow.API/Controller/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
 | ILWorkFlow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
 | ILWorkFlow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
 | ILWorkFlow.Application/Validator/*/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |

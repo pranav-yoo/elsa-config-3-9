@@ -2,7 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Configuration is application-owned; execution, tasks and history use Elsa's native APIs.</summary>
 [ApiController]

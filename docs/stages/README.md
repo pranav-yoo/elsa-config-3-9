@@ -45,14 +45,14 @@ Configurator                         Requester                 Approvers        
 | File | Stage |
 |---|---|
 | `ILWorkFlow.API/Program.cs` | 0 |
-| `ILWorkFlow.API/Extensions/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
-| `ILWorkFlow.API/Extensions/DevelopmentDatabaseExtensions.cs` | 0 |
+| `ILWorkFlow.API/Middleware/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
+| `ILWorkFlow.API/Middleware/DevelopmentDatabaseExtensions.cs` | 0 |
 | `ILWorkFlow.API/Middleware/SwaggerSnakeCase.cs` | 0 (Swagger only) |
 | `ILWorkFlow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
 | `ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
-| `ILWorkFlow.API/Controllers/WorkflowConfigurationController.cs` | 1, 2 |
-| `ILWorkFlow.API/Controllers/TasksController.cs` | 4 |
-| `ILWorkFlow.API/Controllers/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
+| `ILWorkFlow.API/Controller/WorkflowConfigurationController.cs` | 1, 2 |
+| `ILWorkFlow.API/Controller/TasksController.cs` | 4 |
+| `ILWorkFlow.API/Controller/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
 | `ILWorkFlow.Infrastructure/WorkflowInstances/WorkflowInstanceService.cs` | 3, 4, 5: saves instance data in our tables, then starts or resumes Elsa |
 | `ILWorkFlow.Application/Rules/Instance*.cs`, `Validator/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |
 | `ILWorkFlow.API/Common/ApiResultHelper.cs` | 8 (response envelope) |

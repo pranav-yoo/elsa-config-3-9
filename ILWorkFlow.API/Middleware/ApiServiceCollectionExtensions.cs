@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ILWorkFlow.API.Extensions;
+namespace ILWorkFlow.API.Middleware;
 
 public static class ApiServiceCollectionExtensions
 {

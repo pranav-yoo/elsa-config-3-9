@@ -25,7 +25,7 @@ Two switches are read from these settings:
 ```csharp
 builder.Services.AddApplication();     // ILWorkFlow.Application/DependencyInjection.cs
 builder.Services.AddInfrastructure(…); // ILWorkFlow.Infrastructure/DependencyInjection.cs
-builder.Services.AddApi();             // ILWorkFlow.API/Extensions/ApiServiceCollectionExtensions.cs
+builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCollectionExtensions.cs
 ```
 
 | Method | Registers |

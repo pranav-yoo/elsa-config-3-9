@@ -2,7 +2,7 @@ using Elsa.UserTasks.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>
 /// Task API over <see cref="TaskService"/>: Elsa's task manager with the <c>Result&lt;T&gt;</c> envelope and snake_case.

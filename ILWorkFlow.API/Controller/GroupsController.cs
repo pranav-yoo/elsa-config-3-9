@@ -2,7 +2,7 @@ using ILWorkFlow.Infrastructure.Groups;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Member groups: the sets of users that configurations name. The rules live in <see cref="GroupService"/>.</summary>
 [ApiController]

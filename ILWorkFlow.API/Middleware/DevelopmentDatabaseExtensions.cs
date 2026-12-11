@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Npgsql;
 
-namespace ILWorkFlow.API.Extensions;
+namespace ILWorkFlow.API.Middleware;
 
 public static class DevelopmentDatabaseExtensions
 {

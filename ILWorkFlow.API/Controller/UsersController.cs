@@ -2,7 +2,7 @@ using ILWorkFlow.Contracts.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Elsa Identity users: for group membership and pickers. The rules live in <see cref="UserService"/>; never returns credentials.</summary>
 [ApiController]

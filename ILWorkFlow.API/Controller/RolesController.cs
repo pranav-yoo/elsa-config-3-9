@@ -2,7 +2,7 @@ using ILWorkFlow.Contracts.Roles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Elsa Identity roles: a name and its permissions; users get roles. The rules live in <see cref="RoleService"/>.</summary>
 [ApiController]

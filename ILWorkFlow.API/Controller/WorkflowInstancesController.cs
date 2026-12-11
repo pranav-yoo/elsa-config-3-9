@@ -2,7 +2,7 @@ using ILWorkFlow.Contracts.WorkflowInstances;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Workflow instances: our record of a request and its data. The rules live in <see cref="WorkflowInstanceService"/>;
 /// this only binds HTTP.</summary>

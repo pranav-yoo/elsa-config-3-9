@@ -38,7 +38,7 @@ ILWorkFlow.Infrastructure/
   Authentication/ Authorization/ Identity/
   DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
 ILWorkFlow.API/
-  Controllers/ Middleware/ Extensions/ (AddApi)
+  Controller/ Common/ (ApiResultHelper) Middleware/ (error handling, AddApi, dev database)
 ```
 
 Dependencies: API → Application → Infrastructure → Contracts, as in the office solution (API also references Infrastructure and Contracts). Contracts has no dependencies; the rules Elsa runs live in Infrastructure/Workflows/Rules and are unit-tested without a database;

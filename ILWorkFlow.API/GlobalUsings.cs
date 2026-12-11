@@ -1,7 +1,6 @@
 global using ILWorkFlow.Infrastructure.Authorization;
 global using ILWorkFlow.API.Middleware;
 global using ILWorkFlow.API.Common;
-global using ILWorkFlow.API.Extensions;
 global using ILWorkFlow.Contracts.Tickets;
 global using ILWorkFlow.Contracts.Users;
 global using ILWorkFlow.Contracts.Common;

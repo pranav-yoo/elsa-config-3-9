@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace ILWorkFlow.API.Controllers;
+namespace ILWorkFlow.API.Controller;
 
 /// <summary>Submit and read tickets. The rules live in <see cref="TicketService"/>; this only binds HTTP.</summary>
 [ApiController]
