@@ -34,7 +34,7 @@ builder.Logging.AddSimpleConsole(options =>
 var app = builder.Build();
 await app.InitializeDevelopmentDatabaseAsync(connectionString, swaggerPreview);
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL; Elsa startup migrations completed"));
-// Our il_workflow tables are not migrated at startup: Liquibase creates and changes them (changelog/).
+// Our il_workflow tables are not migrated at startup: Liquibase creates and changes them (changelog-files/).
 if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)

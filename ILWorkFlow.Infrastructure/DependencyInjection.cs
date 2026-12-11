@@ -79,7 +79,7 @@ public static class DependencyInjection
         });
     }
 
-    /// <summary>Our own tables in the "il_workflow" schema. Liquibase creates them (changelog/), not EF.</summary>
+    /// <summary>Our own tables in the "il_workflow" schema. Liquibase creates them (changelog-files/), not EF.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
 
