@@ -21,7 +21,7 @@ namespace ILWorkFlow.Infrastructure.Tickets;
 /// <summary>
 /// Ticket intake and reading. Elsa's engine runs the ticket (IWorkflowStarter, IWorkflowInstanceStore); this module decides
 /// who may start or read one, pins the exact published version and checks the declared attributes.
-/// Errors are thrown (<see cref="ApiException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
+/// Errors are thrown (<see cref="DomainException"/>, <see cref="ValidationException"/>) and become HTTP responses in the API.
 /// </summary>
 public sealed class TicketService(IWorkflowConfigurationService configurations, IWorkflowInstanceStore instances, IWorkflowStarter starter,
     IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, IUserTaskIdentityResolver identities, IUserTaskAccessPolicy taskAccess,
@@ -32,13 +32,13 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     {
         await new StartTicketRequestValidator().ValidateAndThrowAsync(request, ct);
         var me = Caller.From(caller);
-        if (!WorkflowAccess.CanSubmit(me)) throw new ApiException(403, "Workflow execute permission is required.");
+        if (!WorkflowAccess.CanSubmit(me)) throw new DomainException(ErrorCode.Forbidden, "Workflow execute permission is required.");
         var requester = me.Id;
-        if (string.IsNullOrWhiteSpace(requester)) throw new ApiException(403, "A stable authenticated user ID is required.");
+        if (string.IsNullOrWhiteSpace(requester)) throw new DomainException(ErrorCode.Forbidden, "A stable authenticated user ID is required.");
 
         var (versionId, setup) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId, ct);
         if (!WorkflowAccess.CanRaise(me, setup))
-            throw new ApiException(403, "Only members of this workflow's requester groups can raise tickets for it.");
+            throw new DomainException(ErrorCode.Forbidden, "Only members of this workflow's requester groups can raise tickets for it.");
 
         // Only the attributes this version declares, each of its type.
         var sent = request.Attributes is { ValueKind: JsonValueKind.Object } a ? a : JsonSerializer.SerializeToElement(new { });
@@ -51,7 +51,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
             CorrelationId = request.CorrelationId,
             Input = TicketState.StartInput(requester, sent.Deserialize<Dictionary<string, JsonElement>>()!)
         }, ct);
-        if (started.CannotStart) throw new ApiException(409, "The workflow could not be started.");
+        if (started.CannotStart) throw new DomainException(ErrorCode.Conflict, "The workflow could not be started.");
         return await ReadAsync(started.WorkflowInstanceId!, ct);
     }
 
@@ -90,7 +90,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
         string[] versionIds;
         if (scope == "all")
         {
-            if (!WorkflowAccess.CanListAll(me)) throw new ApiException(403, "Only configurators can list every ticket.");
+            if (!WorkflowAccess.CanListAll(me)) throw new DomainException(ErrorCode.Forbidden, "Only configurators can list every ticket.");
             versionIds = versions.Select(x => x.DefinitionVersionId).ToArray();
         }
         else if (scope == "monitored")
@@ -98,10 +98,10 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
             versionIds = versions.Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
                 .Select(x => x.DefinitionVersionId).ToArray();
         }
-        else throw new ApiException(400, "scope must be monitored or all.");
+        else throw Errors.Validation("scope must be monitored or all.");
 
         if (request.Attributes is { ValueKind: not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined) })
-            throw new ApiException(400, "attributes must be an object.");
+            throw Errors.Validation("attributes must be an object.");
         if (versionIds.Length == 0) return new([], 0);
 
         var filter = new WorkflowInstanceFilter { DefinitionVersionIds = versionIds };
@@ -130,7 +130,7 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
     {
         await EnsureCanReadAsync(caller, id, ct);
         var tenant = Caller.From(caller).Tenant;
-        var actor = await identities.ResolveAsync(caller, ct) ?? throw new ApiException(403, "Unknown task user.");
+        var actor = await identities.ResolveAsync(caller, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
         // Elsa's list cannot be scoped to "tasks I may read", so read the ticket's tasks and keep only those the caller could open
         // (Elsa's own rules plus the monitor grant, see TaskAccessPolicy).
         // shortcut: at most 100 tasks per ticket; page this if tickets ever get that many tasks.
@@ -145,9 +145,9 @@ public sealed class TicketService(IWorkflowConfigurationService configurations, 
 
     private async Task EnsureCanReadAsync(ClaimsPrincipal caller, string id, CancellationToken ct)
     {
-        if (!await access.CanReadInstanceAsync(id, caller, ct)) throw new ApiException(404, "Ticket not found.");
+        if (!await access.CanReadInstanceAsync(id, caller, ct)) throw new DomainException(ErrorCode.NotFound, "Ticket not found.");
     }
 
     private async Task<TicketResponse> ReadAsync(string id, CancellationToken ct) =>
-        TicketState.ToResponse(await instances.FindAsync(new WorkflowInstanceFilter { Id = id }, ct) ?? throw new ApiException(404, "Ticket not found."));
+        TicketState.ToResponse(await instances.FindAsync(new WorkflowInstanceFilter { Id = id }, ct) ?? throw new DomainException(ErrorCode.NotFound, "Ticket not found."));
 }

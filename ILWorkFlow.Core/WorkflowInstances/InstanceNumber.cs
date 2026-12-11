@@ -14,5 +14,5 @@ public static class InstanceNumber
 
     public static long Compose(int month, int counter) => counter is > 0 and < CounterDigits
         ? (long)month * CounterDigits + counter
-        : throw new ApiException(409, $"Instance numbers for month {month} are used up.");
+        : throw new DomainException(ErrorCode.Conflict, $"Instance numbers for month {month} are used up.");
 }

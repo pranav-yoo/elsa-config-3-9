@@ -15,9 +15,9 @@ public static class InstanceData
         foreach (var attribute in (data ?? []).SelectMany(section =>
                      (section.Attributes ?? []).Concat((section.SubSection ?? []).SelectMany(sub => sub.Attributes ?? []))))
         {
-            if (string.IsNullOrWhiteSpace(attribute.AttributeKey)) throw new ApiException(400, "Every attribute needs an attribute_key.");
+            if (string.IsNullOrWhiteSpace(attribute.AttributeKey)) throw Errors.Validation("Every attribute needs an attribute_key.");
             if (!values.TryAdd(attribute.AttributeKey, attribute.AttributeValue ?? default))
-                throw new ApiException(400, $"Attribute '{attribute.AttributeKey}' is sent more than once.");
+                throw Errors.Validation($"Attribute '{attribute.AttributeKey}' is sent more than once.");
         }
         return values;
     }
@@ -29,7 +29,7 @@ public static class InstanceData
             section.Attributes.Concat((section.SubSection ?? []).SelectMany(sub => sub.Attributes))).ToList();
         var repeated = attributes.GroupBy(a => a.AttributeKey).FirstOrDefault(group => group.Count() > 1);
         return repeated is null ? attributes
-            : throw new ApiException(409, $"The attribute configuration repeats the key '{repeated.Key}'; fix it before saving data.");
+            : throw new DomainException(ErrorCode.Conflict, $"The attribute configuration repeats the key '{repeated.Key}'; fix it before saving data.");
     }
 
     /// <summary>

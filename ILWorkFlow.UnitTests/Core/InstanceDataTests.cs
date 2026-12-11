@@ -31,9 +31,9 @@ public class InstanceDataTests
 
     [Fact]
     public void A_key_sent_twice_is_rejected() =>
-        Assert.Equal(400, Assert.Throws<ApiException>(() => InstanceData.Values(Data("""
+        Assert.Equal(ErrorCode.Validation, Assert.Throws<DomainException>(() => InstanceData.Values(Data("""
             [{ "section_code": "A", "attributes": [{ "attribute_key": "x", "attribute_value": 1 }, { "attribute_key": "x", "attribute_value": 2 }] }]
-            """))).Status);
+            """))).Error.Code);
 
     [Fact]
     public void Filled_data_misses_nothing_mandatory() =>
@@ -91,6 +91,6 @@ public class InstanceDataTests
     {
         var claim = Sample.Section[0];
         var repeated = new AttributeConfigurationPayload([claim, claim]);
-        Assert.Equal(409, Assert.Throws<ApiException>(() => InstanceData.Attributes(repeated)).Status);
+        Assert.Equal(ErrorCode.Conflict, Assert.Throws<DomainException>(() => InstanceData.Attributes(repeated)).Error.Code);
     }
 }

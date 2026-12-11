@@ -26,7 +26,7 @@ ILWorkFlow.Core/
   WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
   Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
   Tickets/                  Validators/ (StartTicketRequestValidator)
-  Common/                   ApiException, ConfigurationJson
+  Common/                   ConfigurationJson
   DependencyInjection.cs    AddCore()
 ILWorkFlow.Infrastructure/
   Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer

@@ -40,7 +40,7 @@ public sealed class WorkflowConfigurationService(
         var row = workflowVersion is { } version
             ? await versions.SingleOrDefaultAsync(x => x.DefinitionVersion == version, ct)
             : await versions.OrderByDescending(x => x.DefinitionVersion).FirstOrDefaultAsync(ct);
-        return row ?? throw new ApiException(404, "Configuration version not found.");
+        return row ?? throw new DomainException(ErrorCode.NotFound, "Configuration version not found.");
     }
 
     public async Task<WorkflowVersionResponse[]> GetVersionsAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)
@@ -115,11 +115,11 @@ public sealed class WorkflowConfigurationService(
 
         var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
         if (Hash(definition.StringData) != row.DefinitionHash)
-            throw new ApiException(409, "The Elsa draft was changed outside this API. Save the configuration again.");
+            throw new DomainException(ErrorCode.Conflict, "The Elsa draft was changed outside this API. Save the configuration again.");
 
         var result = await publisher.PublishAsync(definition, ct);
         if (!result.Succeeded)
-            throw new ApiException(400, "Elsa rejected the definition: " + string.Join("; ", result.ValidationErrors.Select(error => error.Message)));
+            throw Errors.Validation("Elsa rejected the definition: " + string.Join("; ", result.ValidationErrors.Select(error => error.Message)));
 
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
         row.Frozen = true; // reset only by UnpublishAsync, once no instance uses this version
@@ -144,10 +144,10 @@ public sealed class WorkflowConfigurationService(
         await LockDefinitionAsync(row.DefinitionId, ct);
         await db.Entry(row).ReloadAsync(ct);
         var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
-        if (!row.Ready || !definition.IsPublished) throw new ApiException(409, "Only the published version can be unpublished.");
+        if (!row.Ready || !definition.IsPublished) throw new DomainException(ErrorCode.Conflict, "Only the published version can be unpublished.");
         if (await db.WorkflowConfigurations.AnyAsync(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId
                 && x.DefinitionVersion > row.DefinitionVersion, ct))
-            throw new ApiException(409, "A newer version exists: publish or update that one instead of unpublishing this.");
+            throw new DomainException(ErrorCode.Conflict, "A newer version exists: publish or update that one instead of unpublishing this.");
 
         // shortcut: an instance started between this count and the retract is not seen; take the definition lock in
         // WorkflowInstanceService and TicketService too if unpublishing ever happens under load.
@@ -156,7 +156,7 @@ public sealed class WorkflowConfigurationService(
         var pinned = await db.WorkflowInstances.CountAsync(x => x.DefinitionVersionId == row.DefinitionVersionId
             && (x.Status == InstanceStatus.Draft || x.Status == InstanceStatus.Open), ct);
         if (running + pinned > 0)
-            throw new ApiException(409, $"Version {row.DefinitionVersion} is in use: {running} running Elsa instance(s), {pinned} draft or open workflow instance(s). Unpublish it once they finish.");
+            throw new DomainException(ErrorCode.Conflict, $"Version {row.DefinitionVersion} is in use: {running} running Elsa instance(s), {pinned} draft or open workflow instance(s). Unpublish it once they finish.");
 
         await publisher.RetractAsync(definition, ct);
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
@@ -171,11 +171,11 @@ public sealed class WorkflowConfigurationService(
     public async Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct)
     {
         var definition = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = workflowDefinitionId, VersionOptions = VersionOptions.Published }, ct)
-            ?? throw new ApiException(404, "Published definition not found.");
+            ?? throw new DomainException(ErrorCode.NotFound, "Published definition not found.");
         var row = await db.WorkflowConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.DefinitionVersionId == definition.Id, ct)
-            ?? throw new ApiException(403, "Only configured published workflows can be submitted.");
+            ?? throw new DomainException(ErrorCode.Forbidden, "Only configured published workflows can be submitted.");
         if (!row.Ready || !row.Frozen || Hash(definition.StringData) != row.DefinitionHash)
-            throw new ApiException(409, "This workflow version is not fully published or was changed outside the configuration API.");
+            throw new DomainException(ErrorCode.Conflict, "This workflow version is not fully published or was changed outside the configuration API.");
         return new(definition.Id, ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));
     }
 
@@ -204,10 +204,10 @@ public sealed class WorkflowConfigurationService(
         await db.Entry(row).ReloadAsync(ct); // re-read inside the lock
 
         if (row.Frozen)
-            throw new ApiException(409, "Published versions cannot be edited.");
+            throw new DomainException(ErrorCode.Conflict, "Published versions cannot be edited.");
         var definition = await FindVersionAsync(row.DefinitionVersionId, ct);
         if (definition.IsPublished)
-            throw new ApiException(409, "This Elsa version is already published.");
+            throw new DomainException(ErrorCode.Conflict, "This Elsa version is already published.");
 
         row.Revision++;
         return (row, definition);
@@ -239,14 +239,14 @@ public sealed class WorkflowConfigurationService(
             var orphan = await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = definitionId, VersionOptions = VersionOptions.Latest }, ct);
             return orphan is { IsPublished: false }
                 ? (AddRow(orphan), orphan)
-                : throw new ApiException(409, "This definition was published outside the configuration API.");
+                : throw new DomainException(ErrorCode.Conflict, "This definition was published outside the configuration API.");
         }
         if (!latest.Frozen)
-            throw new ApiException(409, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
+            throw new DomainException(ErrorCode.Conflict, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
 
         var definition = await publisher.GetDraftAsync(definitionId, VersionOptions.Latest, ct);
         if (definition is null || definition.Version <= latest.DefinitionVersion)
-            throw new ApiException(409, "Elsa could not open a new version of this definition.");
+            throw new DomainException(ErrorCode.Conflict, "Elsa could not open a new version of this definition.");
         return (AddRow(definition), definition);
     }
 
@@ -261,7 +261,7 @@ public sealed class WorkflowConfigurationService(
         await definitions.FindAsync(new WorkflowDefinitionFilter { DefinitionId = definitionId, VersionOptions = VersionOptions.Latest }, ct) is not null;
 
     private async Task<WorkflowDefinition> FindVersionAsync(string versionId, CancellationToken ct) =>
-        await definitions.FindAsync(new WorkflowDefinitionFilter { Id = versionId }, ct) ?? throw new ApiException(409, "The Elsa draft is missing.");
+        await definitions.FindAsync(new WorkflowDefinitionFilter { Id = versionId }, ct) ?? throw new DomainException(ErrorCode.Conflict, "The Elsa draft is missing.");
 
     private async Task<string> StoredHashAsync(string versionId, CancellationToken ct) => Hash((await FindVersionAsync(versionId, ct)).StringData);
 

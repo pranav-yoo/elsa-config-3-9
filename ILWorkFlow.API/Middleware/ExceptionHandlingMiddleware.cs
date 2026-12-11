@@ -23,9 +23,14 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             var errors = exception.Errors.Select(error => new { field = error.PropertyName, message = error.ErrorMessage }).ToArray();
             await ApiResultHelper.WriteErrorAsync(http, 400, "validation_failed", errors.Select(error => error.message).ToArray(), errors);
         }
-        catch (ApiException exception)
+        catch (DomainException exception)
         {
-            await ApiResultHelper.WriteErrorAsync(http, exception.Status, "request_rejected", exception.Message);
+            var errors = exception.Errors.Any(error => error.Field is not null)
+                ? exception.Errors.Select(error => new { field = error.Field, message = error.Message }).ToArray()
+                : null;
+            await ApiResultHelper.WriteErrorAsync(http, StatusOf(exception.Error.Code),
+                JsonNamingPolicy.SnakeCaseLower.ConvertName(exception.Error.Code.ToString()),
+                exception.Errors.Select(error => error.Message).ToArray(), errors);
         }
         catch (Elsa.UserTasks.Contracts.UserTaskRevisionConflictException)
         {
@@ -55,4 +60,17 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             await ApiResultHelper.WriteErrorAsync(http, 500, "server_error", "Something went wrong. Quote the trace_id when you report it.");
         }
     }
+
+    /// <summary>
+    /// HTTP status for an office <see cref="ErrorCode"/>. Codes not listed here are raised through
+    /// <see cref="Errors.Conflict"/>, so they answer 409.
+    /// </summary>
+    public static int StatusOf(ErrorCode code) => code switch
+    {
+        ErrorCode.Validation => StatusCodes.Status400BadRequest,
+        ErrorCode.NotFound => StatusCodes.Status404NotFound,
+        ErrorCode.Forbidden => StatusCodes.Status403Forbidden,
+        ErrorCode.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
+        _ => StatusCodes.Status409Conflict
+    };
 }

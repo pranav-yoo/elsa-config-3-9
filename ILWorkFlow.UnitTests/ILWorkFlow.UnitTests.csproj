@@ -19,6 +19,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ILWorkFlow.Contracts.Common" />
+    <Using Include="ILWorkFlow.Contracts.Enums.WorkFlowEnum" Static="true" />
     <Using Include="ILWorkFlow.Core.Common" />
     <Using Include="ILWorkFlow.Core.Tasks" />
     <Using Include="ILWorkFlow.Core.Tasks.Validators" />

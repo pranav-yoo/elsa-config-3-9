@@ -47,7 +47,7 @@ Code anywhere can `throw`; this middleware turns known exceptions into responses
 | Exception | HTTP | `code` |
 |---|---|---|
 | FluentValidation `ValidationException` | 400 | `validation_failed` (+ `errors[]`) |
-| `ApiException(status, message)` | that status | `request_rejected` |
+| `DomainException` (`ErrorCode`) | Validation 400, NotFound 404, Forbidden 403, ServiceUnavailable 503, any other code 409 | the code in snake_case (`not_found`, `conflict`, …) |
 | Elsa `UserTaskRevisionConflictException` | 409 | `revision_conflict` |
 | PostgreSQL unique violation | 409 | `operation_conflict` |
 | EF `DbUpdateConcurrencyException` | 409 | `revision_conflict` |

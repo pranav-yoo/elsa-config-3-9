@@ -17,12 +17,12 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
     {
         var path = http.Request.Path.Value ?? "";
         if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && Caller.From(http.User).Tenant != "")
-            throw new ApiException(403, "This version supports the default organization only.");
+            throw new DomainException(ErrorCode.Forbidden, "This version supports the default organization only.");
 
         var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
         var isLogin = path.TrimEnd('/').Equals("/elsa/api/identity/login", StringComparison.OrdinalIgnoreCase);
         if (_preview && !isRead && !isLogin)
-            throw new ApiException(503, "Swagger preview is documentation-only. Set SwaggerPreview=false and configure PostgreSQL.");
+            throw new DomainException(ErrorCode.ServiceUnavailable, "Swagger preview is documentation-only. Set SwaggerPreview=false and configure PostgreSQL.");
 
         return next(http);
     }

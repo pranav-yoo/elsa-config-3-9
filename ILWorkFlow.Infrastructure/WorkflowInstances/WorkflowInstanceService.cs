@@ -57,7 +57,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             var (versionId, published) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId!, ct);
             setup = published;
             if (!WorkflowAccess.CanRaise(me, setup))
-                throw new ApiException(403, "Only members of this workflow's requester groups can raise it.");
+                throw new DomainException(ErrorCode.Forbidden, "Only members of this workflow's requester groups can raise it.");
             var pinned = await db.WorkflowConfigurations.AsNoTracking().Where(x => x.DefinitionVersionId == versionId)
                 .Select(x => new { x.DefinitionVersion, x.AttrConfigVersionId }).SingleAsync(ct);
             var now = DateTimeOffset.UtcNow;
@@ -65,7 +65,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             {
                 InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = request.WorkflowDefinitionId!,
                 WorkflowVersion = pinned.DefinitionVersion, DefinitionVersionId = versionId,
-                AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new ApiException(409, "This workflow has no attribute configuration version (attr_config_version_id)."),
+                AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new DomainException(ErrorCode.Conflict, "This workflow has no attribute configuration version (attr_config_version_id)."),
                 Status = InstanceStatus.Draft, CreatedBy = me.Id!, CreatedAt = now
             };
             db.WorkflowInstances.Add(row);
@@ -123,9 +123,9 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var row = await LoadAsync(me, instanceNumber, request.RowVersion, ct);
         var task = await HolderTaskAsync(user, me, row, ct);
         if (task is null || task.TaskType == TicketReview.CorrectionTaskType)
-            throw new ApiException(403, "Only the approver holding this stage's task can take an action; the requester submits.");
+            throw new DomainException(ErrorCode.Forbidden, "Only the approver holding this stage's task can take an action; the requester submits.");
         if (row.DraftData is { } draft && !SameJson(draft, row.CurrentData))
-            throw new ApiException(409, "There are unsubmitted draft changes. Submit them (or save the draft back to the submitted data) first.");
+            throw new DomainException(ErrorCode.Conflict, "There are unsubmitted draft changes. Submit them (or save the draft back to the submitted data) first.");
 
         var setup = await SetupAsync(row, ct);
         var stage = setup.FindStage(StageOf(task)!);
@@ -159,7 +159,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var row = await db.WorkflowInstances.SingleOrDefaultAsync(x => x.InstanceNumber == instanceNumber && x.TenantId == me.Tenant, ct);
         if (row is null || !(row.CreatedBy == me.Id || me.IsConfigurator
                 || row.ElsaInstanceId is { } elsaId && await access.CanReadInstanceAsync(elsaId, user, ct)))
-            throw new ApiException(404, "Workflow instance not found.");
+            throw new DomainException(ErrorCode.NotFound, "Workflow instance not found.");
         if (row.Status == InstanceStatus.Open && await FollowElsaAsync(row, user, ct) is not null) await db.SaveChangesAsync(ct);
         return ToResponse(row);
     }
@@ -202,15 +202,15 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     private static Caller Me(ClaimsPrincipal user)
     {
         var me = Caller.From(user);
-        return string.IsNullOrWhiteSpace(me.Id) ? throw new ApiException(403, "A stable authenticated user ID is required.") : me;
+        return string.IsNullOrWhiteSpace(me.Id) ? throw new DomainException(ErrorCode.Forbidden, "A stable authenticated user ID is required.") : me;
     }
 
     private async Task<WorkflowInstanceRecord> LoadAsync(Caller me, long number, int? rowVersion, CancellationToken ct)
     {
         var row = await db.WorkflowInstances.SingleOrDefaultAsync(x => x.InstanceNumber == number && x.TenantId == me.Tenant, ct)
-            ?? throw new ApiException(404, "Workflow instance not found.");
-        if (row.Status is InstanceStatus.Completed or InstanceStatus.Cancelled) throw new ApiException(409, $"The instance is {row.Status}.");
-        if (rowVersion != row.RowVersion) throw new ApiException(409, "The instance changed. Read it again and send its current row_version.");
+            ?? throw new DomainException(ErrorCode.NotFound, "Workflow instance not found.");
+        if (row.Status is InstanceStatus.Completed or InstanceStatus.Cancelled) throw new DomainException(ErrorCode.Conflict, $"The instance is {row.Status}.");
+        if (rowVersion != row.RowVersion) throw new DomainException(ErrorCode.Conflict, "The instance changed. Read it again and send its current row_version.");
         return row;
     }
 
@@ -219,15 +219,15 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
     private async Task<ElsaUserTask?> HolderTaskAsync(ClaimsPrincipal user, Caller me, WorkflowInstanceRecord row, CancellationToken ct)
     {
         if (row.Status == InstanceStatus.Draft)
-            return row.CreatedBy == me.Id ? null : throw new ApiException(403, "Only the requester can change a draft.");
+            return row.CreatedBy == me.Id ? null : throw new DomainException(ErrorCode.Forbidden, "Only the requester can change a draft.");
         var actor = await ActorAsync(user, ct);
         // shortcut: when one person holds two branches of a fork, the first one is used; add stage_key to the request if that happens.
         return (await OpenTasksAsync(row, actor, ct)).FirstOrDefault(t => t.Status == UserTaskStatus.Assigned && t.Assignee?.Id == actor.Subject.Id)
-            ?? throw new ApiException(403, "Claim this instance's task before changing it.");
+            ?? throw new DomainException(ErrorCode.Forbidden, "Claim this instance's task before changing it.");
     }
 
     private async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
-        await identities.ResolveAsync(user, ct) ?? throw new ApiException(403, "Unknown task user.");
+        await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
 
     private static bool SameJson(string a, string b)
     {
@@ -319,7 +319,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             CorrelationId = row.InstanceNumber.ToString(),
             Input = TicketState.StartInput(row.CreatedBy, attributes)
         }, ct);
-        if (started.CannotStart) throw new ApiException(409, "The workflow could not be started.");
+        if (started.CannotStart) throw new DomainException(ErrorCode.Conflict, "The workflow could not be started.");
         row.ElsaInstanceId = started.WorkflowInstanceId;
     }
 
@@ -331,7 +331,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
         var result = await taskManager.CompleteAsync("", task.Id, new(task.Revision, $"workflow-instance-submission-{submission.Id}", actionKey,
             JsonSerializer.SerializeToElement(data)), actor, ct);
         if (!result.Accepted)
-            throw new ApiException(result.ConflictCode switch { "not-found" => 404, "forbidden" => 403, _ => 409 },
+            throw new DomainException(result.ConflictCode switch { "not-found" => ErrorCode.NotFound, "forbidden" => ErrorCode.Forbidden, _ => ErrorCode.Conflict },
                 $"The task refused this step ({result.ConflictCode ?? "conflict"}). Read the instance again and retry.");
     }
 

@@ -10,7 +10,7 @@ API -> Core, Contracts
   - `WorkflowConfigurations/`: `Validators/`, the `WorkflowConfiguration` database row and `IWorkflowConfigurationService`.
   - `Tasks/`: `TaskDecisionValidator`, `AssignmentResolver`, `IApproverDirectory`.
   - `Tickets/`: `ExecuteRequestValidator`.
-  - `Common/`: `ApiException`, `ConfigurationJson`.
+  - `Common/`: `ConfigurationJson` (errors are the office `DomainException` in Contracts).
   - `DependencyInjection.cs`: `AddCore()`.
 - **Infrastructure:** WorkflowConfigurationService implements the Core interface using EF and native Elsa publishing. `DependencyInjection.cs` (`AddInfrastructure()`) registers Elsa, the database and the task services. Folders: Authentication (user-token scheme), Authorization (permission checks, instance read access), Configuration (the service), Identity (ApproverDirectory resolves approver roles from Elsa Identity), Persistence (DbContext with table mapping, UserTasks/ provider fixes; tables come from changelog-files/) and Workflows (graph builder, form adapter, sibling task finalizer, Activities/).
 - **API:** Controllers, Common (ApiResultHelper builds every Result<T> response), Extensions (`AddApi()` for controllers/JSON/policies, startup helpers), Middleware (ExceptionHandlingMiddleware, WorkflowRequestGuard). Program.cs calls `AddCore()`, `AddInfrastructure()` and `AddApi()`, then builds the request pipeline.

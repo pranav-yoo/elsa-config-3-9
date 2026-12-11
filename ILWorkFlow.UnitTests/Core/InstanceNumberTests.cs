@@ -16,5 +16,5 @@ public class InstanceNumberTests
 
     [Fact]
     public void A_month_holds_at_most_999999_instances() =>
-        Assert.Equal(409, Assert.Throws<ApiException>(() => InstanceNumber.Compose(2612, 1_000_000)).Status);
+        Assert.Equal(ErrorCode.Conflict, Assert.Throws<DomainException>(() => InstanceNumber.Compose(2612, 1_000_000)).Error.Code);
 }

@@ -1,0 +1,19 @@
+using System.Diagnostics;
+
+namespace ILWorkFlow.Contracts.SharedContracts;
+
+public class Result<T>
+{
+    public string? traceId { get; private set; }
+    public int statusCode { get; private set; }
+    public IEnumerable<string>? messages { get; private set; }
+    public T? data { get; private set; }
+
+    public Result(int statusCode, IEnumerable<string> messages, T? data)
+    {
+        traceId = Convert.ToString(Activity.Current?.TraceId);
+        this.statusCode = statusCode;
+        this.messages = messages;
+        this.data = data;
+    }
+}

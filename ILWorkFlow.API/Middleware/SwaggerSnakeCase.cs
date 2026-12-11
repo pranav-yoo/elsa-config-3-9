@@ -33,8 +33,8 @@ public static class SwaggerSnakeCase
         await original.WriteAsync(bytes, http.RequestAborted);
     });
 
-    // Only PascalCase names are converted: explicit names (already lower-case) are already what the serializer emits.
-    private static string Convert(string name) => char.IsUpper(name[0]) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(name) : name;
+    // Any name with a capital is converted, as the serializer does (PascalCase, or camelCase like Result's traceId).
+    private static string Convert(string name) => name.Any(char.IsUpper) ? JsonNamingPolicy.SnakeCaseLower.ConvertName(name) : name;
 
     /// <summary>The API reads and writes enum names, so show { "type": "string", "enum": ["Bucket", ...] } instead of 0, 1, ...</summary>
     private static void EnumAsNames(JsonObject schema)

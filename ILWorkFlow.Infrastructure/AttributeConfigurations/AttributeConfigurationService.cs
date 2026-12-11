@@ -14,7 +14,7 @@ public sealed class AttributeConfigurationService(ApplicationDbContext db)
     /// <summary>One version's attributes; 409 when the version does not exist.</summary>
     public async Task<AttributeConfigurationPayload> GetPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct) =>
         await FindPayloadAsync(workflowDefinitionId, version, ct)
-        ?? throw new ApiException(409, $"Attribute configuration version {version} of '{workflowDefinitionId}' does not exist.");
+        ?? throw new DomainException(ErrorCode.Conflict, $"Attribute configuration version {version} of '{workflowDefinitionId}' does not exist.");
 
     /// <summary>One version's attributes, or null when the version does not exist.</summary>
     public async Task<AttributeConfigurationPayload?> FindPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct)
@@ -30,7 +30,7 @@ public sealed class AttributeConfigurationService(ApplicationDbContext db)
     public async Task<AttributeConfigurationVersionDto[]> GetVersionsAsync(GetAttributeConfigurationRequest request, CancellationToken ct)
     {
         var definitionId = request.WorkFlowDefinitionId?.Trim();
-        if (string.IsNullOrEmpty(definitionId)) throw new ApiException(400, "work_flow_definition_id is required.");
+        if (string.IsNullOrEmpty(definitionId)) throw Errors.Validation("work_flow_definition_id is required.");
 
         return await db.AttributeConfigurations.AsNoTracking()
             .Where(x => x.WorkflowDefinitionId == definitionId

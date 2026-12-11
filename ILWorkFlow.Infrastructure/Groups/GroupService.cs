@@ -47,7 +47,7 @@ public sealed class GroupService(ApplicationDbContext db, IUserStore users, IIde
             .Where(x => x.TenantId == tenant && (id == null || x.Id == id))
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
-        if (id is not null && groups.Count == 0) throw new ApiException(404, $"Group '{id}' does not exist.");
+        if (id is not null && groups.Count == 0) throw new DomainException(ErrorCode.NotFound, $"Group '{id}' does not exist.");
 
         var result = new List<GroupResponse>();
         foreach (var group in groups) result.Add(await ToResponseAsync(group, ct));

@@ -56,11 +56,11 @@ public sealed class UserService(IUserStore users, IRoleStore roles, ISecretHashe
     {
         var me = Caller.From(caller);
         if (!me.IsConfigurator && !me.Can("user-tasks", "assign"))
-            throw new ApiException(403, "Only configurators and users who may assign tasks can list users.");
+            throw new DomainException(ErrorCode.Forbidden, "Only configurators and users who may assign tasks can list users.");
 
         // shortcut: loads every user and filters in memory; page it in the store if the directory grows past a few thousand.
         var all = id is null ? await users.FindManyAsync(new UserFilter(), ct) : [.. new[] { await users.FindAsync(new UserFilter { Id = id }, ct) }.OfType<User>()];
-        if (id is not null && !all.Any()) throw new ApiException(404, $"User '{id}' does not exist.");
+        if (id is not null && !all.Any()) throw new DomainException(ErrorCode.NotFound, $"User '{id}' does not exist.");
         var found = all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
             .Where(user => string.IsNullOrWhiteSpace(search) || user.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(user => user.Name)

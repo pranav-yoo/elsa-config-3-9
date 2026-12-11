@@ -45,12 +45,12 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
     [HttpGet("{taskId}")]
     [ProducesResponseType(typeof(Result<UserTaskDetail>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get(string taskId, CancellationToken ct) =>
-        await manager.GetAsync("", taskId, await ActorAsync(ct), ct) is { } task ? ApiResultHelper.Ok(task) : throw new ApiException(404, "Task not found.");
+        await manager.GetAsync("", taskId, await ActorAsync(ct), ct) is { } task ? ApiResultHelper.Ok(task) : throw new DomainException(ErrorCode.NotFound, "Task not found.");
 
     [HttpGet("{taskId}/events")]
     [ProducesResponseType(typeof(Result<UserTaskEventsResult>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Events(string taskId, [FromQuery] string? cursor = null, [FromQuery] int limit = 50, CancellationToken ct = default) =>
-        await manager.GetEventsAsync("", taskId, cursor!, Math.Clamp(limit, 1, 100), await ActorAsync(ct), ct) is { } events ? ApiResultHelper.Ok(events) : throw new ApiException(404, "Task not found.");
+        await manager.GetEventsAsync("", taskId, cursor!, Math.Clamp(limit, 1, 100), await ActorAsync(ct), ct) is { } events ? ApiResultHelper.Ok(events) : throw new DomainException(ErrorCode.NotFound, "Task not found.");
 
     [HttpPost("{taskId}/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
@@ -84,11 +84,11 @@ public sealed class TasksController(IUserTaskManager manager, IUserTaskIdentityR
         // A review that changes the routing attributes must leave an audit row: only the workflow-instances API sends them.
         if (request.Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("attributes", out _)
             && !string.Equals(request.ActionKey, TaskActionKeys.Resubmit, StringComparison.OrdinalIgnoreCase))
-            throw new ApiException(400, "Review decisions take no attributes here; use POST /api/v1/workflow-instances/{instance_number}/actions.");
+            throw Errors.Validation("Review decisions take no attributes here; use POST /api/v1/workflow-instances/{instance_number}/actions.");
         return TaskOutcomes.From(await manager.CompleteAsync("", taskId, new(request.ExpectedRevision!.Value, request.OperationId, request.ActionKey, request.Data ?? EmptyData),
             await ActorAsync(ct), ct));
     }
 
     private async Task<UserTaskActor> ActorAsync(CancellationToken ct) =>
-        await identities.ResolveAsync(User, ct) ?? throw new ApiException(403, "Unknown task user.");
+        await identities.ResolveAsync(User, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
 }

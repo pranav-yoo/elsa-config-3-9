@@ -30,7 +30,7 @@ public sealed class RoleService(IRoleStore roles, IIdentityGenerator ids)
     public async Task<RoleResponse[]> GetAsync(string? id, CancellationToken ct)
     {
         if (id is not null)
-            return [ToResponse(await roles.FindAsync(new RoleFilter { Id = id }, ct) ?? throw new ApiException(404, $"Role '{id}' does not exist."))];
+            return [ToResponse(await roles.FindAsync(new RoleFilter { Id = id }, ct) ?? throw new DomainException(ErrorCode.NotFound, $"Role '{id}' does not exist."))];
         return (await roles.FindManyAsync(new RoleFilter(), ct)).OrderBy(role => role.Name).Select(ToResponse).ToArray();
     }
 

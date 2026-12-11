@@ -55,4 +55,4 @@ MapControllers                /api/v1/workflow-configurations, /api/v1/tasks
 MapWorkflowsApi               /elsa/api/* (Elsa's own endpoints)
 ```
 
-Every request passes through `ExceptionHandlingMiddleware` first, so any code further in can simply `throw new ApiException(404, "...")`.
+Every request passes through `ExceptionHandlingMiddleware` first, so any code further in can simply `throw Errors.NotFound("Workflow instance", number)` (or any `DomainException`).
