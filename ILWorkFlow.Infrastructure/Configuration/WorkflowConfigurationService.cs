@@ -25,7 +25,7 @@ namespace ILWorkFlow.Infrastructure.Configuration;
 /// </list>
 /// </summary>
 public sealed class WorkflowConfigurationService(
-    ApplicationDbContext db,
+    WorkFlowDbContext db,
     IWorkflowDefinitionPublisher publisher,
     IWorkflowDefinitionStore definitions,
     WorkflowDefinitionBuilder builder,

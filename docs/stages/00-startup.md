@@ -31,7 +31,7 @@ builder.Services.AddApi();             // ILWorkFlow.API/Extensions/ApiServiceCo
 | Method | Registers |
 |---|---|
 | `AddCore` | `WorkflowConfigurationValidator`, `AssignmentResolver` |
-| `AddInfrastructure` | The Elsa engine (identity, management, runtime, workflows API, user tasks, flowchart, HTTP), the `ApplicationDbContext`, task services (`TicketFormProvider`, `SiblingTaskFinalizer`), identity adapters (`ApproverDirectory`, user-token scheme), `WorkflowConfigurationService`, `WorkflowDefinitionBuilder`, `WorkflowAccessService` |
+| `AddInfrastructure` | The Elsa engine (identity, management, runtime, workflows API, user tasks, flowchart, HTTP), the `WorkFlowDbContext`, task services (`TicketFormProvider`, `SiblingTaskFinalizer`), identity adapters (`ApproverDirectory`, user-token scheme), `WorkflowConfigurationService`, `WorkflowDefinitionBuilder`, `WorkflowAccessService` |
 | `AddApi` | MVC controllers with snake_case JSON and string enums; the `WorkflowConfigurator` authorization policy |
 
 ## 4. Database

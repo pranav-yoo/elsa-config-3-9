@@ -25,7 +25,7 @@ namespace ILWorkFlow.Infrastructure.Tickets;
 /// </summary>
 public sealed class TicketService(IWorkflowConfigurationService configurations, IWorkflowInstanceStore instances, IWorkflowStarter starter,
     IWorkflowExecutionLogStore journal, IUserTaskRepository tasks, IUserTaskIdentityResolver identities, IUserTaskAccessPolicy taskAccess,
-    ApplicationDbContext db, WorkflowAccessService access)
+    WorkFlowDbContext db, WorkflowAccessService access)
 {
     /// <summary>Start a ticket on the published version. The requester is always <paramref name="caller"/>, never the request.</summary>
     public async Task<TicketResponse> StartAsync(ClaimsPrincipal caller, StartTicketRequest request, CancellationToken ct)

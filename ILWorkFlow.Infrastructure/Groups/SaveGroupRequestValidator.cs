@@ -12,11 +12,11 @@ namespace ILWorkFlow.Infrastructure.Groups;
 /// </summary>
 public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupRequest>
 {
-    private readonly ApplicationDbContext _db;
+    private readonly WorkFlowDbContext _db;
     private readonly IUserStore _users;
     private readonly string _tenant;
 
-    public SaveGroupRequestValidator(ApplicationDbContext db, IUserStore users, string tenant)
+    public SaveGroupRequestValidator(WorkFlowDbContext db, IUserStore users, string tenant)
     {
         (_db, _users, _tenant) = (db, users, tenant);
 

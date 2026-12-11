@@ -13,7 +13,7 @@ namespace ILWorkFlow.Infrastructure.Identity;
 /// no one, so tasks would show only IDs. Search and group expansion keep Elsa's empty default: tasks use Live groups,
 /// and Elsa expands groups only in Snapshot mode.
 /// </summary>
-public sealed class IdentityParticipantDirectory(IUserProvider users, ApplicationDbContext db) : IUserTaskParticipantDirectory
+public sealed class IdentityParticipantDirectory(IUserProvider users, WorkFlowDbContext db) : IUserTaskParticipantDirectory
 {
     private static readonly EmptyUserTaskParticipantDirectory Empty = new();
 

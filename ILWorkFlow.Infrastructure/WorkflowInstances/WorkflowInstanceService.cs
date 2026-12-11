@@ -32,7 +32,7 @@ namespace ILWorkFlow.Infrastructure.WorkflowInstances;
 /// Write order: our transaction commits first (data + audit row with elsa_sync_status PENDING), then Elsa is called. If the
 /// call fails the audit row says FAILED and the data stays saved; the caller sees the error and presses the button again.
 /// </summary>
-public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowConfigurationService configurations,
+public sealed class WorkflowInstanceService(WorkFlowDbContext db, IWorkflowConfigurationService configurations,
     IAttributeConfigurationLookup attributeConfigurations, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
     IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities, WorkflowAccessService access)
 {

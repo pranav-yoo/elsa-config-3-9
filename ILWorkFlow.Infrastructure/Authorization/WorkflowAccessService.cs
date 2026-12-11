@@ -16,7 +16,7 @@ namespace ILWorkFlow.Infrastructure.Authorization;
 /// has (or had) one of its tasks.
 /// </summary>
 public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUserTaskRepository tasks,
-    IUserTaskIdentityResolver identities, IUserTaskAccessPolicy access, ApplicationDbContext db)
+    IUserTaskIdentityResolver identities, IUserTaskAccessPolicy access, WorkFlowDbContext db)
 {
     public async Task<bool> CanReadInstanceAsync(string id, ClaimsPrincipal user, CancellationToken ct)
     {

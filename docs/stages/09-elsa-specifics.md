@@ -15,7 +15,7 @@ All Elsa wiring is in `ILWorkFlow.Infrastructure/DependencyInjection.cs` (`AddEl
 | HTTP feature | `UseHttp` | – |
 | Our activities | `AddActivitiesFrom<TicketReview>()` (InitializeTicket, TicketReview, ParallelReview) | – |
 
-Our own data (configurations) lives in schema `Application` (`ApplicationDbContext`).
+Our own data (configurations) lives in schema `Application` (`WorkFlowDbContext`).
 
 ## Workarounds still needed on 3.10.3
 

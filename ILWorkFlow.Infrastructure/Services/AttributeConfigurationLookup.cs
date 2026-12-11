@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ILWorkFlow.Infrastructure.Services;
 
 /// <summary>Reads the office attribute_configuration rows; configuration_json is the office's snake_case JSON.</summary>
-public sealed class AttributeConfigurationLookup(ApplicationDbContext db) : IAttributeConfigurationLookup
+public sealed class AttributeConfigurationLookup(WorkFlowDbContext db) : IAttributeConfigurationLookup
 {
     /// <summary>The office's snake_case JSON, also how our workflow instance data is stored.</summary>
     public static readonly JsonSerializerOptions Json =

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ILWorkFlow.Infrastructure.Persistence;
 
 /// <summary>Application-owned tables. Elsa owns its own contexts and migrations.</summary>
-public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
+public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> options) : DbContext(options)
 {
     public const string Schema = "il_workflow";
 

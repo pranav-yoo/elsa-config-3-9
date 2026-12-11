@@ -7,10 +7,10 @@ namespace ILWorkFlow.Infrastructure.Groups;
 /// <summary>
 /// Who is in which member group: read by the assignment rules, the configuration validator, the groups claim and the user API,
 /// and written when a user is created into groups or deleted. Deleted groups never appear (the query filter in
-/// ApplicationDbContext). Creating, renaming and editing a group's own member list is GroupService.
+/// WorkFlowDbContext). Creating, renaming and editing a group's own member list is GroupService.
 /// </summary>
 // shortcut: looks groups up by id in every tenant (ids are random, so they cannot clash); filter by tenant once tenants share a database.
-public sealed class MemberGroups(ApplicationDbContext db) : IMemberGroups
+public sealed class MemberGroups(WorkFlowDbContext db) : IMemberGroups
 {
     public async Task<string[]> MembersAsync(IEnumerable<string> groupIds, CancellationToken ct)
     {

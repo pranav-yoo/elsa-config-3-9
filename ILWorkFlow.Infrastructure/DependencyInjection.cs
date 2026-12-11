@@ -81,7 +81,7 @@ public static class DependencyInjection
 
     /// <summary>Our own tables in the "il_workflow" schema. Liquibase creates them (changelog-files/), not EF.</summary>
     private static void AddApplicationDatabase(this IServiceCollection services, string connectionString) =>
-        services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<WorkFlowDbContext>(options => options.UseNpgsql(connectionString));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
     private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
