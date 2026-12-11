@@ -1,0 +1,108 @@
+# Copying this engine into the office ILWorkFlow solution
+
+This repo uses the office solution's layout: the same four projects, folder names and namespaces (`ILWorkFlow.*`), and the same
+references:
+
+```
+API → Application → Infrastructure → Contracts
+```
+
+Most folders paste in whole. The few files that need a hand merge are listed in each section below.
+
+Legend:
+- **Copy**: paste the file or folder as is.
+- **Merge**: combine it with the office file of the same name.
+- **Skip**: the office already owns it. The copy here exists only so this repo builds.
+
+## 0. Before you start
+
+- Move the office solution to **Elsa 3.10.3** (every `Elsa.*` package on the same version).
+- Office `Contracts/Enums/WorkFlowEnum.cs`: make sure `ErrorCode` contains `Validation`, `NotFound`, `Forbidden`, `Conflict` and
+  `ServiceUnavailable`. Add the ones it lacks; these are the only codes this engine raises.
+  The middleware maps `Validation` to 400, `NotFound` to 404, `Forbidden` to 403, `ServiceUnavailable` to 503, and every
+  other code to 409.
+- Office `Services/AttributeConfigurationInfra.SaveAsync` throws `ArgumentException` and `InvalidOperationException`. Our
+  middleware does not map those (the framework throws them too, so mapping them would leak internal messages), and
+  they would become 500s. Change them:
+  - `throw new ArgumentException("configuration is required.")` → `throw Errors.Validation("configuration is required.", "configuration")`
+  - `throw new InvalidOperationException("Attribute configuration is frozen ...")` → `throw Errors.Conflict(ErrorCode.Conflict, "Attribute configuration is frozen ...")`
+- Remove the office `ActorContext` / `ActorContextMiddleware`. This engine reads the caller from its Elsa identity token
+  (`Infrastructure/Authentication`, `Infrastructure/Authorization/Caller.cs`).
+
+## 1. ILWorkFlow.Contracts
+
+| Path | Action |
+|---|---|
+| `Groups/`, `Roles/`, `Tasks/`, `Tickets/`, `Users/`, `WorkflowConfigurations/`, `WorkflowInstances/` | Copy (new folders) |
+| `SharedContracts/Result.cs` | Skip (the office file, verbatim) |
+| `Common/Exception.cs` (`DomainError`, `DomainException`, `Errors`) | Skip (office file) |
+| `Enums/WorkFlowEnum.cs` | Skip (a stand-in that holds only our error codes; see step 0) |
+| `WorkFlow/AttributeConfigurationContracts.cs` | Skip (office file). It was transcribed from a photo, so diff it against the real file. Our code reads only `AttributeKey`, `DataType`, `IsMandatory`, `IsSearchable` and `ApplicableInWorkflow` of `AttributeConfigurationAttribute`, plus the section and sub-section layout. |
+| `GlobalUsings.cs` | Merge (or copy if the office project has none) |
+
+## 2. ILWorkFlow.Infrastructure
+
+| Path | Action |
+|---|---|
+| `Authentication/`, `Authorization/`, `Groups/`, `Identity/`, `Workflows/` (with `Activities/` and `Rules/`) | Copy (new folders) |
+| `Common/ConfigurationJson.cs` | Copy (next to the office `ActorContext` and `Formatting`) |
+| `Interface/*` (all of ours: `I*Infra`, `IAttributeConfigurationLookup`, `ITaskPermissions`, `IMemberGroups`, `IAssignmentLoad`) | Copy. They don't clash with the office `IAttributeConfigurationInfra` or `IWorkflowInfra`. |
+| `Services/*` (all of ours: `*Infra`, `AttributeConfigurationLookup`) | Copy. `WorkflowConfigurationVersionInfra` is named that way so it doesn't clash with the office's unrelated `WorkFlowConfigurationInfra`. |
+| `Persistence/Entities/MemberGroup.cs`, `WorkflowConfiguration.cs`, `WorkflowInstanceRecord.cs` | Copy |
+| `Persistence/Entities/AttributeConfiguration.cs` | Skip (office entity) |
+| `Persistence/UserTasks/` | Copy (Elsa user tasks on PostgreSQL) |
+| `Persistence/WorkFlowDbContext.cs` | **Merge**. Add our `DbSet`s (`WorkflowConfigurations`, `MemberGroups`, `MemberGroupUsers`, `WorkflowInstances`, `StageSubmissions`, `InstanceSearchIndex`) and their `OnModelCreating` blocks to the office context (`instance_number_counters` is used through raw SQL, so it needs no `DbSet`). Leave out our `AttributeConfiguration` block: the office maps that table already. |
+| `DependencyInjection.cs` | **Merge**. Ours is `AddInfrastructure(configuration, environment, swaggerPreview)`: Elsa, its PostgreSQL persistence, identity, user tasks, our DbContext, and every Infra. Paste its body into the office method, or keep ours as a second method and call both. |
+| `GlobalUsings.cs` | Merge |
+| `ILWorkFlow.Infrastructure.csproj` | **Merge** the package references: `Elsa`, `Elsa.Persistence.EFCore.PostgreSql`, `Elsa.Http`, `Elsa.Identity`, `Elsa.Workflows.Api`, `Elsa.UserTasks`, `Elsa.UserTasks.Persistence.EFCore.PostgreSql` (all 3.10.3), `FluentValidation` 12.1.1, and `<FrameworkReference Include="Microsoft.AspNetCore.App" />`. Infrastructure references only Contracts. |
+
+## 3. ILWorkFlow.Application
+
+| Path | Action |
+|---|---|
+| `Services/*` (`WorkflowConfigurationService`, `WorkflowInstanceService`, `TicketService`, `TaskService`, `UserService`, `RoleService`, `GroupService`) | Copy. They don't clash with the office `AttributeService` or `WorkFlowService`. |
+| `Interface/IWorkflowConfigurationService.cs` | Copy |
+| `Validator/<Feature>/` | Copy. The office validators move here too, which you do yourself. |
+| `Common/ValidationPatterns.cs` | Copy |
+| `DependencyInjection.cs` | **Merge** (`AddApplication()`: our services plus `WorkflowConfigurationValidator`) |
+| `GlobalUsings.cs` | Merge |
+| `ILWorkFlow.Application.csproj` | **Merge**: a reference to Infrastructure, and `FluentValidation` 12.1.1 |
+
+Two validators are in `Infrastructure/Workflows/Rules`, not here: `TaskDecisionValidator` and `TicketAttributesValidator`. Elsa's task form
+provider runs them, and Infrastructure cannot reference Application.
+
+## 4. ILWorkFlow.API
+
+| Path | Action |
+|---|---|
+| `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`) |
+| `Common/ApiResultHelper.cs` | Copy, **replacing** the office one |
+| `Common/TaskOutcomes.cs` | Copy |
+| `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `SwaggerSnakeCase.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`) |
+| `Program.cs` | **Merge**: |
+| | • registrations: `AddApplication()`, `AddInfrastructure(...)`, `AddApi()`; |
+| | • pipeline order: `UseSwaggerSnakeCase` (Development), `ExceptionHandlingMiddleware`, `UseRouting`, `UseAuthentication`, `UseAuthorization`, `WorkflowRequestGuard`, `UseWorkflows`, `MapControllers`, then `MapWorkflowsApi` when `ElsaApi:Enabled`; |
+| | • the startup checks for `Identity:Tokens:SigningKey` and `Identity:Admin:Password`. |
+| | Keep the office NLog setup; our code logs through `ILogger`. |
+| `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Identity:Roles`, `Http:BaseUrl`, `Http:BasePath`, `ElsaApi:Enabled` (`false` outside Development). Secrets (`Identity:Tokens:SigningKey`, `Identity:Admin:Password`) go in `Confidential.json` or user-secrets, never in git. |
+| `Samples/attribute-configuration.json` | Optional (used by the unit tests) |
+| `GlobalUsings.cs` | Merge |
+| `ILWorkFlow.API.csproj` | **Merge**: `Asp.Versioning.Mvc` and `Asp.Versioning.Mvc.ApiExplorer` 10.2.1 |
+
+## 5. Everything else
+
+| Path | Action |
+|---|---|
+| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table). See `changelog-files/README.md`. |
+| `ILWorkFlow.UnitTests/`, `ILWorkFlow.Tests/` | Copy as new projects and add them to the solution |
+| `ILWorkFlow.UI/` | Copy if you want the Angular task UI (it only calls the HTTP API) |
+| `*.http` samples | Copy to the solution root (the live tests run them) |
+| `GLOSSARY.md`, `docs/`, `CODING_STANDARDS.md` | Copy if useful |
+
+## 6. Check
+
+1. `dotnet build` on the office solution: no errors.
+2. `dotnet test ILWorkFlow.UnitTests`.
+3. Run the API in Development with PostgreSQL. Run the changesets, create the users from `Authentication.http`, then run
+   `dotnet test ILWorkFlow.Tests`. The configuration samples need attribute configuration version 1 saved for their
+   definition first, through the office attribute configuration API.

@@ -9,8 +9,8 @@ user tasks (inbox items with buttons such as Approve / Reject).
 | Project | What it contains |
 |---|---|
 | ILWorkFlow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
-| ILWorkFlow.Application | The business rules: `Interface/` (what Infrastructure supplies), `Services/`, `Rules/` (pure logic), `Validator/<Feature>/`. No Elsa, EF Core or ASP.NET. |
-| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
+| ILWorkFlow.Application | One service per feature (`Services/`) and its validators (`Validator/<Feature>/`). Reaches storage and Elsa only through Infrastructure's `I*Infra` interfaces. |
+| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: the `*Infra` classes, flowchart builder, custom activities and the rules they run, EF Core, identity. |
 | ILWorkFlow.API | `Program.cs`, controllers, middleware, settings. |
 | ILWorkFlow.UnitTests | Fast tests (no server, no database): `dotnet test ILWorkFlow.UnitTests`. |
 | ILWorkFlow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
@@ -20,29 +20,25 @@ user tasks (inbox items with buttons such as Approve / Reject).
 ```
 ILWorkFlow.Contracts/
   WorkflowConfigurations/   Model/ (WorkflowSetup, StageDefinition, StageAction, ...), Requests/, Responses/
-  Tasks/Requests/
-  SharedContracts/          Result<T> (office)
-  Common/                   DomainException, Errors (office)
+  WorkflowInstances/ Tasks/ Tickets/ Users/ Roles/ Groups/
+  SharedContracts/ Common/ Enums/ WorkFlow/   office files (Result, DomainException, ErrorCode, attribute contracts)
 ILWorkFlow.Application/
-  Interface/                IWorkflowConfigurationService, IAttributeConfigurationLookup, ITaskPermissions, IMemberGroups, IAssignmentLoad
-  Services/                 AssignmentResolver
-  Rules/                    RuleEvaluator, ForkTopology, InstanceData, InstanceNumber, InstanceStatus
+  Services/                 WorkflowConfiguration-, WorkflowInstance-, Ticket-, Task-, User-, Role-, GroupService
+  Interface/                IWorkflowConfigurationService
   Validator/<Feature>/      FluentValidation validators
-  Common/                   ConfigurationJson, ValidationPatterns
   DependencyInjection.cs    AddApplication()
 ILWorkFlow.Infrastructure/
-  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
-  Services/                 WorkflowConfigurationVersionInfra (rows + Elsa drafts/publish), AttributeConfigurationLookup
-  Interface/                I*Infra the Application services call
-  Persistence/              WorkFlowDbContext (incl. table mapping; tables come from changelog-files/), UserTasks/ (PostgreSQL fixes)
-  Authentication/ Authorization/ Identity/
-  DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
+  Services/ + Interface/    the *Infra classes the services call (EF rows, Elsa calls), AttributeConfigurationLookup
+  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, Rules/ (what Elsa runs), TicketFormProvider
+  Persistence/              WorkFlowDbContext, Entities/, UserTasks/ (PostgreSQL fixes); tables come from changelog-files/
+  Authentication/ Authorization/ Identity/ Groups/ Common/
+  DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, Infras, identity
 ILWorkFlow.API/
   Controller/ Common/ (ApiResultHelper) Middleware/ (error handling, AddApi, dev database)
 ```
 
 Dependencies: API → Application → Infrastructure → Contracts, as in the office solution (API also references Infrastructure and Contracts). Contracts has no dependencies; the rules Elsa runs live in Infrastructure/Workflows/Rules and are unit-tested without a database;
-Application services call Infrastructure through `Infrastructure/Interface`. Package versions live in each `.csproj`
+Application services call Infrastructure through `Infrastructure/Interface`. Copying into the office solution: see [MIGRATION.md](MIGRATION.md). Package versions live in each `.csproj`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
 New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
 the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).

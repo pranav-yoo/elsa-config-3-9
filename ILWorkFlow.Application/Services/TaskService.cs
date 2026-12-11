@@ -10,7 +10,7 @@ public sealed class TaskService(ITaskInfra tasks)
 {
     private static readonly JsonElement EmptyData = JsonSerializer.SerializeToElement(new { });
 
-    public Task<UserTaskQueryResultDto> ListAsync(ClaimsPrincipal user, UserTaskQueryScopeKind scope, UserTaskStatus? status, string? workflowInstanceId,
+    public Task<UserTaskQueryResultDto?> ListAsync(ClaimsPrincipal user, UserTaskQueryScopeKind scope, UserTaskStatus? status, string? workflowInstanceId,
         string? cursor, int limit, bool includeTotalCount, CancellationToken ct) =>
         tasks.QueryAsync(user, new UserTaskQuery
         {
