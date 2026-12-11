@@ -82,7 +82,11 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
             task = await HolderTaskAsync(user, me, row, ct);
         }
 
-        var attributes = InstanceData.Attributes(await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct));
+        var configuration = await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct);
+        var attributes = InstanceData.Attributes(configuration);
+        // Draft and Submit alike: the data must follow the configuration's sections, sub-sections and attribute keys.
+        var layoutErrors = InstanceData.LayoutErrors(configuration, request.Data);
+        if (layoutErrors.Count > 0) throw new ValidationException(layoutErrors.Select(error => new ValidationFailure("data", error)));
         var values = InstanceData.Values(request.Data);
         var data = JsonSerializer.Serialize(request.Data ?? [], Json);
 

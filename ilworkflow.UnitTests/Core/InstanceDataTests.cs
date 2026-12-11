@@ -68,6 +68,25 @@ public class InstanceDataTests
     }
 
     [Fact]
+    public void Data_laid_out_like_its_configuration_has_no_layout_errors() => Assert.Empty(InstanceData.LayoutErrors(Sample, Filled));
+
+    [Fact]
+    public void Unknown_sections_sub_sections_and_attributes_and_misplaced_attributes_are_each_reported() =>
+        Assert.Equal(
+        [
+            "Section 'NOPE' is not in the attribute configuration.",
+            "Attribute 'ghost' is not in section 'CLAIM'.",
+            "Attribute 'incidentDate' is not in section 'CLAIM'.", // it belongs to the INCIDENT sub-section
+            "Sub-section 'NOPE' is not in section 'CLAIM'."
+        ],
+        InstanceData.LayoutErrors(Sample, Data("""
+            [{ "section_code": "NOPE", "attributes": [] },
+             { "section_code": "CLAIM",
+               "attributes": [{ "attribute_key": "ghost", "attribute_value": 1 }, { "attribute_key": "incidentDate", "attribute_value": "2026-12-01" }],
+               "sub_section": [{ "sub_section_code": "NOPE", "attributes": [] }] }]
+            """)));
+
+    [Fact]
     public void A_configuration_that_repeats_a_key_cannot_be_used()
     {
         var claim = Sample.Section[0];

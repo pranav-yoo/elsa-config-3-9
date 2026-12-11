@@ -32,6 +32,38 @@ public static class InstanceData
             : throw new ApiException(409, $"The attribute configuration repeats the key '{repeated.Key}'; fix it before saving data.");
     }
 
+    /// <summary>
+    /// Where the data does not follow its configuration's layout: a section or sub-section code the configuration does not
+    /// have, or an attribute that is not in the section (or sub-section) it was sent in. Empty when the layout matches.
+    /// One pass over the data with hash lookups: microseconds, next to the database round trips of the same save.
+    /// </summary>
+    public static IReadOnlyList<string> LayoutErrors(AttributeConfigurationPayload configuration, IReadOnlyList<InstanceSection>? data)
+    {
+        var layout = configuration.Section.ToDictionary(section => section.SectionCode ?? "", section => (
+            Keys: section.Attributes.Select(a => a.AttributeKey).ToHashSet(),
+            Subs: (section.SubSection ?? []).ToDictionary(sub => sub.SubSectionCode ?? "", sub => sub.Attributes.Select(a => a.AttributeKey).ToHashSet())));
+        var errors = new List<string>();
+        foreach (var section in data ?? [])
+        {
+            var code = section.SectionCode ?? "";
+            if (!layout.TryGetValue(code, out var expected))
+            {
+                errors.Add($"Section '{code}' is not in the attribute configuration.");
+                continue;
+            }
+            errors.AddRange((section.Attributes ?? []).Where(a => !expected.Keys.Contains(a.AttributeKey))
+                .Select(a => $"Attribute '{a.AttributeKey}' is not in section '{code}'."));
+            foreach (var sub in section.SubSection ?? [])
+            {
+                var subCode = sub.SubSectionCode ?? "";
+                if (!expected.Subs.TryGetValue(subCode, out var subKeys)) errors.Add($"Sub-section '{subCode}' is not in section '{code}'.");
+                else errors.AddRange((sub.Attributes ?? []).Where(a => !subKeys.Contains(a.AttributeKey))
+                    .Select(a => $"Attribute '{a.AttributeKey}' is not in sub-section '{subCode}' of section '{code}'."));
+            }
+        }
+        return errors;
+    }
+
     /// <summary>The mandatory attributes with no value (absent, null or blank), in form order.</summary>
     public static IReadOnlyList<string> MissingMandatory(IEnumerable<AttributeConfigurationAttribute> attributes, IReadOnlyDictionary<string, JsonElement> values) =>
         attributes.Where(a => a.IsMandatory == true && !(values.TryGetValue(a.AttributeKey!, out var value) && IsFilled(value)))
