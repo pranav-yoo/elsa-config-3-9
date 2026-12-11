@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ILWorkFlow.Contracts.AttributeConfigurations;
+using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Core.WorkflowInstances;
 
@@ -66,6 +66,25 @@ public class InstanceDataTests
             """))));
         Assert.Equal(("about 100", (decimal?)null), (row.Text, row.Number));
     }
+
+    [Theory]
+    [InlineData("INTEGER", "42")]
+    [InlineData("DECIMAL", "42")]
+    public void Office_number_types_are_indexed_as_numbers(string dataType, string text)
+    {
+        var row = Assert.Single(InstanceData.SearchValues([Searchable("n", dataType)], new Dictionary<string, JsonElement> { ["n"] = JsonSerializer.SerializeToElement(text) }));
+        Assert.Equal(42m, row.Number);
+    }
+
+    [Fact]
+    public void Office_datetime_type_is_indexed_as_a_moment()
+    {
+        var row = Assert.Single(InstanceData.SearchValues([Searchable("at", "DATETIME")], new Dictionary<string, JsonElement> { ["at"] = JsonSerializer.SerializeToElement("2026-12-01T10:00:00Z") }));
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero), row.DateTime);
+    }
+
+    private static AttributeConfigurationAttribute Searchable(string key, string dataType) =>
+        new(1, key, key, dataType, null, null, null, IsSearchable: true, null, null, null, null, null, null, null, null);
 
     [Fact]
     public void Data_laid_out_like_its_configuration_has_no_layout_errors() => Assert.Empty(InstanceData.LayoutErrors(Sample, Filled));

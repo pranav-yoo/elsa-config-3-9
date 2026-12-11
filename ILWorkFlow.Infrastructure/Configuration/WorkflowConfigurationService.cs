@@ -7,7 +7,7 @@ using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using FluentValidation;
 using ILWorkFlow.Core.WorkflowInstances;
-using ILWorkFlow.Infrastructure.AttributeConfigurations;
+using ILWorkFlow.Infrastructure.Services;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +31,7 @@ public sealed class WorkflowConfigurationService(
     IWorkflowDefinitionStore definitions,
     WorkflowDefinitionBuilder builder,
     WorkflowConfigurationValidator validator,
-    AttributeConfigurationService attributeConfigurations,
+    IAttributeConfigurationLookup attributeConfigurations,
     IWorkflowInstanceStore elsaInstances) : IWorkflowConfigurationService
 {
     public async Task<WorkflowConfiguration> GetAsync(string workflowDefinitionId, int? workflowVersion, CancellationToken ct)

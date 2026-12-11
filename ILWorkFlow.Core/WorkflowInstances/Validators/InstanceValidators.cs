@@ -1,7 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using FluentValidation.Results;
-using ILWorkFlow.Contracts.AttributeConfigurations;
+using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
 
 namespace ILWorkFlow.Core.WorkflowInstances.Validators;

@@ -19,4 +19,4 @@ global using ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
 global using ILWorkFlow.Contracts.WorkflowConfigurations.Responses;
 global using ILWorkFlow.Core.Groups;
 global using ILWorkFlow.Contracts.Groups;
-global using ILWorkFlow.Core.AttributeConfigurations;
+global using ILWorkFlow.Infrastructure.Persistence.Entities;

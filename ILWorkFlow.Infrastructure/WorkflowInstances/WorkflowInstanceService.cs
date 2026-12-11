@@ -12,7 +12,7 @@ using FluentValidation.Results;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Core.WorkflowInstances;
 using ILWorkFlow.Core.WorkflowInstances.Validators;
-using ILWorkFlow.Infrastructure.AttributeConfigurations;
+using ILWorkFlow.Infrastructure.Services;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
@@ -35,11 +35,11 @@ namespace ILWorkFlow.Infrastructure.WorkflowInstances;
 /// call fails the audit row says FAILED and the data stays saved; the caller sees the error and presses the button again.
 /// </summary>
 public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowConfigurationService configurations,
-    AttributeConfigurationService attributeConfigurations, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
+    IAttributeConfigurationLookup attributeConfigurations, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
     IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities, WorkflowAccessService access)
 {
     private const string CorrectionStage = "CORRECTION";
-    private static readonly JsonSerializerOptions Json = AttributeConfigurationService.Json;
+    private static readonly JsonSerializerOptions Json = AttributeConfigurationLookup.Json;
 
     /// <summary>Draft or Submit, as save_type says.</summary>
     public async Task<WorkflowInstanceResponse> SaveAsync(ClaimsPrincipal user, SaveInstanceRequest request, CancellationToken ct)
@@ -282,7 +282,7 @@ public sealed class WorkflowInstanceService(ApplicationDbContext db, IWorkflowCo
 
 
     private async Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row,
-        IEnumerable<ILWorkFlow.Contracts.AttributeConfigurations.AttributeConfigurationAttribute> attributes,
+        IEnumerable<ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationAttribute> attributes,
         IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct)
     {
         await db.InstanceSearchIndex.Where(x => x.InstanceNumber == row.InstanceNumber).ExecuteDeleteAsync(ct);

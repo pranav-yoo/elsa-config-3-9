@@ -27,7 +27,7 @@
     <Using Include="ILWorkFlow.Core.Tickets" />
     <Using Include="ILWorkFlow.Core.WorkflowConfigurations" />
     <Using Include="ILWorkFlow.Contracts.WorkflowConfigurations.Model" />
-    <Using Include="ILWorkFlow.Contracts.AttributeConfigurations" />
+    <Using Include="ILWorkFlow.Contracts.WorkFlow.Attributes" />
     <Using Include="ILWorkFlow.Contracts.Tasks.Requests" />
     <Using Include="ILWorkFlow.Core.WorkflowConfigurations.Validators" />
   </ItemGroup>

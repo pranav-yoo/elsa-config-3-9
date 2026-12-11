@@ -38,6 +38,6 @@ public class ElsaAttributesTests
         Assert.Equal(["urgent", "region", "due"], InstanceData.NotApplicableInWorkflow(TestAttributes, configuration));
     }
 
-    private static ILWorkFlow.Contracts.AttributeConfigurations.AttributeConfigurationAttribute Attribute(string key, bool? applicable) =>
-        new(1, key, key, "Text", null, null, null, null, null, null, null, null, applicable, null, null);
+    private static ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationAttribute Attribute(string key, bool? applicable) =>
+        new(1, key, key, "STRING", null, null, null, null, null, null, null, null, null, null, ApplicableInWorkflow: applicable, OnlyForSystem: null);
 }

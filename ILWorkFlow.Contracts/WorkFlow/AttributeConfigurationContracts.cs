@@ -1,19 +1,26 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using ILWorkFlow.Contracts.SharedContracts;
 
-namespace ILWorkFlow.Contracts.AttributeConfigurations;
+namespace ILWorkFlow.Contracts.WorkFlow.Attributes;
 
-// Copied as-is from the attribute-configuration API this code will merge into; keep names in step with it.
+// The office file (Contracts/WorkFlow/AttributeConfigurationContracts.cs), kept here so this repo builds. Do not copy it.
 
 public record SaveAttributeConfigurationRequest
 {
     public string? WorkFlowDefinitionId { get; init; }
+
     public int? AttrConfigVersionId { get; init; }
+
+    public string? Status { get; init; }
+
     public AttributeConfigurationPayload? Configuration { get; init; }
 }
 
 public record GetAttributeConfigurationRequest
 {
     public string? WorkFlowDefinitionId { get; init; }
+
     public int? AttrConfigVersionId { get; init; }
 }
 
@@ -23,24 +30,12 @@ public record AttributeConfigurationDto(
     int AttrConfigVersionId,
     long Revision,
     bool Frozen,
-    string Status,
     JsonElement Configuration,
     DateTimeOffset? CreatedAt,
     string CreatedBy,
     DateTimeOffset? UpdatedAt,
     string? UpdatedBy);
 
-/// <summary>One entry of the version list: the version and its state, without its attributes.</summary>
-public record AttributeConfigurationVersionDto(
-    int AttrConfigVersionId,
-    string Status,
-    long Revision,
-    DateTimeOffset CreatedAt,
-    string CreatedBy,
-    DateTimeOffset? UpdatedAt,
-    string? UpdatedBy);
-
-/// <summary>What attribute_configuration.configuration_json holds.</summary>
 public record AttributeConfigurationPayload(
     IReadOnlyList<AttributeConfigurationSection> Section);
 
@@ -79,10 +74,11 @@ public record AttributeConfigurationAttribute(
     IReadOnlyList<string>? DependantAttributes,
     DefaultValueConfiguration? DefaultValue,
     bool? IsSearchable,
+    bool? ForDashboard,
+    int? MinLength,
     int? MaxLength,
-    string? RegexExpression,
+    string? Precision,
+    string? RangeExpression,
     string? MasterCode,
-    string? Status,
     bool? ApplicableInWorkflow,
-    bool? OnlyForSystem,
-    bool? ForDashboard);
+    bool? OnlyForSystem);

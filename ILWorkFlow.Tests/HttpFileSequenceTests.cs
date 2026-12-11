@@ -28,7 +28,6 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Fork-Join-Example.http")]
     [InlineData("Parallel-Approvals.http")]
     [InlineData("Groups.http")]
-    [InlineData("Attribute-Configurations.http")]
     [InlineData("Users.http")]
     [InlineData("Roles.http")]
     [InlineData("Monitors.http")]

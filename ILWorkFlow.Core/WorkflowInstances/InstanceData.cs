@@ -1,5 +1,5 @@
 using System.Text.Json;
-using ILWorkFlow.Contracts.AttributeConfigurations;
+using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
 
 namespace ILWorkFlow.Core.WorkflowInstances;
