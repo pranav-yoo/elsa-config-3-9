@@ -2,6 +2,7 @@
   <!-- Every Elsa package must stay on the same version. -->
   <ItemGroup>
     <PackageReference Include="Elsa" Version="3.10.3" />
+    <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.10.3" />
     <PackageReference Include="Elsa.Http" Version="3.10.3" />
     <PackageReference Include="Elsa.Identity" Version="3.10.3" />
@@ -11,7 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../ILWorkFlow.Application/ILWorkFlow.Application.csproj" />
     <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
   </ItemGroup>
 </Project>

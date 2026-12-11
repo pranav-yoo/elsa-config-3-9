@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Interface;
+namespace ILWorkFlow.Infrastructure.Interface;
 
 /// <summary>What a user may do with tasks, from the permissions of their Elsa role (Infrastructure reads Elsa Identity).</summary>
 public interface ITaskPermissions

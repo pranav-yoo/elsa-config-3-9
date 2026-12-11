@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.Roles;
-using ILWorkFlow.Infrastructure.Roles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

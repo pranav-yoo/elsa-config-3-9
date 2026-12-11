@@ -84,7 +84,7 @@ public sealed class TicketReview : Activity
 
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        var setup = Application.Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
+        var setup = Common.ConfigurationJson.Read<WorkflowSetup>(ConfigurationJson.Get(context));
         var stage = setup.FindStage(StageKey.Get(context)) ?? throw new InvalidOperationException($"Unknown stage '{StageKey.Get(context)}'.");
         var correction = Correction.Get(context);
         var workflow = context.WorkflowExecutionContext;

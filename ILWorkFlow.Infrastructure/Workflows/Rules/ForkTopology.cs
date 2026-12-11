@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Rules;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>
 /// The shape of a setup's parallel forks: which routes are forks, which stages are their branches, and the one join stage

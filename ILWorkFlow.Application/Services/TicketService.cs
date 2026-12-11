@@ -16,7 +16,7 @@ using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 
-namespace ILWorkFlow.Infrastructure.Tickets;
+namespace ILWorkFlow.Application.Services;
 
 /// <summary>
 /// Ticket intake and reading. Elsa's engine runs the ticket (IWorkflowStarter, IWorkflowInstanceStore); this module decides

@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.Users;
-using ILWorkFlow.Infrastructure.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

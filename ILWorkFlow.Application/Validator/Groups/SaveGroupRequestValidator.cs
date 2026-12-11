@@ -4,7 +4,7 @@ using FluentValidation;
 using ILWorkFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace ILWorkFlow.Infrastructure.Groups;
+namespace ILWorkFlow.Application.Validator.Groups;
 
 /// <summary>
 /// Checks a group save before anything is written. Every problem is reported together (400 validation_failed).

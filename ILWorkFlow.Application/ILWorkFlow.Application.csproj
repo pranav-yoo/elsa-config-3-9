@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Business rules and services. Interface/ declares what Infrastructure supplies, Services/ and Rules/ hold the logic,
-    Validator/<Feature>/ the FluentValidation validators. Keep this project free of Elsa, EF Core and ASP.NET.
+    Business services: Interface/ (I*Service), Services/, Rules/ and Validator/<Feature>/. References Infrastructure,
+    as the office solution does; Infrastructure never references this project.
   -->
   <ItemGroup>
     <ProjectReference Include="../ILWorkFlow.Contracts/ILWorkFlow.Contracts.csproj" />
+    <ProjectReference Include="../ILWorkFlow.Infrastructure/ILWorkFlow.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.1.1" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
   </ItemGroup>
 </Project>

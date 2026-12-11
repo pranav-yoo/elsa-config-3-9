@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.WorkflowInstances;
-using ILWorkFlow.Infrastructure.WorkflowInstances;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

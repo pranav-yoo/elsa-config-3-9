@@ -1,5 +1,5 @@
 using System.Text.Json;
-namespace ILWorkFlow.Application.Rules;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>Evaluates rule conditions against a ticket's attributes (the JSON object the requester sent).</summary>
 public static class RuleEvaluator

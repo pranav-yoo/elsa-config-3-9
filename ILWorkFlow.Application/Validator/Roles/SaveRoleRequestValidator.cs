@@ -4,7 +4,7 @@ using Elsa.Identity.Models;
 using FluentValidation;
 using ILWorkFlow.Contracts.Roles;
 
-namespace ILWorkFlow.Infrastructure.Roles;
+namespace ILWorkFlow.Application.Validator.Roles;
 
 /// <summary>Checks a role save before anything is written: a unique name and valid permissions. Every problem is reported together (400).</summary>
 public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest>

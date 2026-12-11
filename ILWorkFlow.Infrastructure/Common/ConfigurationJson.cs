@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-namespace ILWorkFlow.Application.Common;
+namespace ILWorkFlow.Infrastructure.Common;
 
 public static class ConfigurationJson
 {

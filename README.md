@@ -40,8 +40,8 @@ ILWorkFlow.API/
   Controllers/ Middleware/ Extensions/ (AddApi)
 ```
 
-Dependencies: API → Infrastructure → Application → Contracts (API also references Application and Contracts). Contracts has no dependencies and Application only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
-Infrastructure implements Application's interfaces (for example `ITaskPermissions`). Package versions live in each `.csproj`
+Dependencies: API → Application → Infrastructure → Contracts, as in the office solution (API also references Infrastructure and Contracts). Contracts has no dependencies; the rules Elsa runs live in Infrastructure/Workflows/Rules and are unit-tested without a database;
+Application services call Infrastructure through `Infrastructure/Interface`. Package versions live in each `.csproj`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
 New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
 the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).

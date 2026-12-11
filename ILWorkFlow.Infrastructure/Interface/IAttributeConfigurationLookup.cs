@@ -1,5 +1,5 @@
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
-namespace ILWorkFlow.Application.Interface;
+namespace ILWorkFlow.Infrastructure.Interface;
 
 /// <summary>
 /// Reads one attribute configuration version for the workflow engine. The office attribute configuration API owns

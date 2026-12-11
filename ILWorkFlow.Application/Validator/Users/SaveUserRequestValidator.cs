@@ -5,7 +5,7 @@ using Elsa.Identity.Contracts;
 using Elsa.Identity.Models;
 using FluentValidation;
 
-namespace ILWorkFlow.Infrastructure.Users;
+namespace ILWorkFlow.Application.Validator.Users;
 
 /// <summary>
 /// Checks a user save before anything is written. Every problem is reported together (400 validation_failed).

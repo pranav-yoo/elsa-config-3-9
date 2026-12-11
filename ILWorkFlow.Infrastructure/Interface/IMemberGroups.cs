@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Interface;
+namespace ILWorkFlow.Infrastructure.Interface;
 
 /// <summary>Our member groups (Infrastructure reads the group tables). Deleted groups count as unknown and empty.</summary>
 public interface IMemberGroups

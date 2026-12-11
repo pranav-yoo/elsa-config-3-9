@@ -11,7 +11,7 @@ using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 
-namespace ILWorkFlow.Infrastructure.Configuration;
+namespace ILWorkFlow.Application.Services;
 
 /// <summary>
 /// Saves, validates and publishes workflow configurations. Elsa owns drafts, versions and publishing;

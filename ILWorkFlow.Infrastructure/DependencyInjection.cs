@@ -10,13 +10,10 @@ using Elsa.UserTasks.Persistence.EFCore.PostgreSql.Extensions;
 using Elsa.UserTasks.Services;
 using Elsa.Workflows.Activities.Flowchart.Extensions;
 using ILWorkFlow.Infrastructure.Authentication;
-using ILWorkFlow.Infrastructure.Configuration;
 using ILWorkFlow.Infrastructure.Groups;
 using ILWorkFlow.Infrastructure.Identity;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Persistence.UserTasks;
-using ILWorkFlow.Infrastructure.Roles;
-using ILWorkFlow.Infrastructure.Users;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
@@ -40,11 +37,8 @@ public static class DependencyInjection
         services.AddTaskServices(swaggerPreview);
         services.AddIdentityAdapters(configuration);
 
-        services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
         services.AddSingleton<WorkflowDefinitionBuilder>();
         services.AddScoped<WorkflowAccessService>();
-        services.AddScoped<ILWorkFlow.Infrastructure.Tickets.TicketService>();
-        services.AddScoped<ILWorkFlow.Infrastructure.WorkflowInstances.WorkflowInstanceService>();
         return services;
     }
 
@@ -111,11 +105,9 @@ public static class DependencyInjection
         services.AddScoped<MemberGroups>();
         services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
         services.AddScoped<IClaimsTransformation, GroupClaims>();
-        services.AddScoped<GroupService>();
         services.AddScoped<IAttributeConfigurationLookup, Services.AttributeConfigurationLookup>();
-        services.AddScoped<UserService>();
-        services.AddScoped<RoleService>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();
         services.AddScoped<IAssignmentLoad, AssignmentLoad>();
+        services.AddScoped<AssignmentResolver>();
     }
 }

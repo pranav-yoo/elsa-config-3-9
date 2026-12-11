@@ -6,7 +6,7 @@ using FluentValidation;
 using ILWorkFlow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace ILWorkFlow.Infrastructure.Groups;
+namespace ILWorkFlow.Application.Services;
 
 /// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only (GroupsController's policy).</summary>
 public sealed class GroupService(WorkFlowDbContext db, IUserStore users, IIdentityGenerator ids)

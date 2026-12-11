@@ -1,5 +1,5 @@
 using System.Text.Json;
-namespace ILWorkFlow.Application.Services;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <param name="Groups">Groups whose members may claim the task (Elsa checks membership live, when they open their list).</param>
 /// <param name="Assignee">The user who owns the task from the start, when the policy picks one.</param>

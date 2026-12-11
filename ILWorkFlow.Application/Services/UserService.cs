@@ -7,7 +7,7 @@ using FluentValidation;
 using ILWorkFlow.Contracts.Users;
 using ILWorkFlow.Infrastructure.Groups;
 
-namespace ILWorkFlow.Infrastructure.Users;
+namespace ILWorkFlow.Application.Services;
 
 /// <summary>
 /// Create, edit, delete and read Elsa users (POST and GET /api/v1/users). Elsa stores them; this class only adds our rules.

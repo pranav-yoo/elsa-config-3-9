@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Interface;
+namespace ILWorkFlow.Infrastructure.Interface;
 
 /// <summary>How many tasks a user has. Infrastructure counts them with Elsa's own task query.</summary>
 public interface IAssignmentLoad

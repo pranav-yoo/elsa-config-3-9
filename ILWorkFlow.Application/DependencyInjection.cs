@@ -4,11 +4,16 @@ namespace ILWorkFlow.Application;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers the business rules. Infrastructure supplies the interfaces they depend on (for example ITaskPermissions).</summary>
+    /// <summary>Registers the business services. AddInfrastructure registers what they call.</summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<WorkflowConfigurationValidator>();
-        services.AddScoped<AssignmentResolver>();
+        services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
+        services.AddScoped<TicketService>();
+        services.AddScoped<WorkflowInstanceService>();
+        services.AddScoped<GroupService>();
+        services.AddScoped<UserService>();
+        services.AddScoped<RoleService>();
         return services;
     }
 }

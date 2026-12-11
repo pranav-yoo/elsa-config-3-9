@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
-namespace ILWorkFlow.Application.Validator.Tickets;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>
 /// A ticket's "attributes" object against the workflow's declared attributes: only declared keys, each of its type,

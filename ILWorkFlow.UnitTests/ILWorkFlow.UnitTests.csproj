@@ -19,13 +19,19 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="ILWorkFlow.Infrastructure.Common" />
+    <Using Include="ILWorkFlow.Infrastructure.Interface" />
+    <Using Include="ILWorkFlow.Infrastructure.Workflows.Rules" />
+    <Using Include="ILWorkFlow.Contracts.WorkflowInstances" />
+    <Using Include="ILWorkFlow.Application.Validator.Groups" />
+    <Using Include="ILWorkFlow.Application.Validator.Users" />
+    <Using Include="ILWorkFlow.Application.Validator.Roles" />
     <Using Include="ILWorkFlow.Application.Common" />
     <Using Include="ILWorkFlow.Application.Interface" />
     <Using Include="ILWorkFlow.Application.Services" />
     <Using Include="ILWorkFlow.Application.Rules" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowConfigurations" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowInstances" />
-    <Using Include="ILWorkFlow.Application.Validator.Tasks" />
     <Using Include="ILWorkFlow.Application.Validator.Tickets" />
     <Using Include="ILWorkFlow.Contracts.Common" />
     <Using Include="ILWorkFlow.Contracts.Enums.WorkFlowEnum" Static="true" />

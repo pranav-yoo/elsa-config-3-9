@@ -18,7 +18,7 @@ using ElsaStatus = Elsa.Workflows.WorkflowStatus;
 using ElsaSubStatus = Elsa.Workflows.WorkflowSubStatus;
 using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
 
-namespace ILWorkFlow.Infrastructure.WorkflowInstances;
+namespace ILWorkFlow.Application.Services;
 
 /// <summary>
 /// Saves workflow instance data in our own tables; Elsa only routes. Buttons:

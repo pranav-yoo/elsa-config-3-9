@@ -1,6 +1,6 @@
 using System.Text.Json;
 using FluentValidation;
-namespace ILWorkFlow.Application.Validator.Tasks;
+namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
 /// <summary>The button a user pressed (<paramref name="Action"/>) and the JSON they sent with it.</summary>
 public sealed record DecisionData(string Action, JsonElement Data);

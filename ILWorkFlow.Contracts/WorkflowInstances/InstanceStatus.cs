@@ -1,4 +1,4 @@
-namespace ILWorkFlow.Application.Rules;
+namespace ILWorkFlow.Contracts.WorkflowInstances;
 
 public static class InstanceStatus
 {
