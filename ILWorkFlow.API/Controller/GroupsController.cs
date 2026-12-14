@@ -25,7 +25,9 @@ public sealed class GroupsController(GroupService groups) : ControllerBase
         await groups.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "Group deleted.");
 
     /// <param name="id">Optional: one group. Without it, every group.</param>
+    /// <param name="search">Optional: only groups whose name contains this text (any case).</param>
     [HttpGet]
     [ProducesResponseType(typeof(Result<GroupResponse[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get([FromQuery] string? id, CancellationToken ct) => ApiResultHelper.Ok(await groups.GetAsync(User, id, ct));
+    public async Task<IActionResult> Get([FromQuery] string? id, [FromQuery] string? search, CancellationToken ct) =>
+        ApiResultHelper.Ok(await groups.GetAsync(User, id, search, ct));
 }

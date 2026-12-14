@@ -11,7 +11,7 @@ public interface IGroupInfra
     /// <summary>A group with its members, tracked so changes are saved by <see cref="SaveChangesAsync"/>.</summary>
     Task<MemberGroup> GetWithUsersAsync(string id, CancellationToken ct);
     void Add(MemberGroup group);
-    Task<List<MemberGroup>> ListAsync(string tenantId, string? id, CancellationToken ct);
+    Task<List<MemberGroup>> ListAsync(string tenantId, string? id, string? search, CancellationToken ct);
     /// <summary>The user's display name, or null when the user no longer exists.</summary>
     Task<string?> UserNameAsync(string userId, CancellationToken ct);
     Task SaveChangesAsync(CancellationToken ct);

@@ -33,11 +33,12 @@ public sealed class GroupService(IGroupInfra groups)
         return await ToResponseAsync(group, ct);
     }
 
-    /// <summary>One group (with <paramref name="id"/>) or every group of the caller's tenant, each with its users.</summary>
-    public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, CancellationToken ct)
+    /// <summary>One group (with <paramref name="id"/>) or every group of the caller's tenant whose name contains
+    /// <paramref name="search"/> (any case), each with its users.</summary>
+    public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, string? search, CancellationToken ct)
     {
         var tenant = Caller.From(caller).Tenant;
-        var found = await groups.ListAsync(tenant, id, ct);
+        var found = await groups.ListAsync(tenant, id, search, ct);
         if (id is not null && found.Count == 0) throw new DomainException(ErrorCode.NotFound, $"Group '{id}' does not exist.");
 
         var result = new List<GroupResponse>();

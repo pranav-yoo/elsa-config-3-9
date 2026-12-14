@@ -1,6 +1,6 @@
 # Member groups: the sets of users a workflow configuration names (never single users).
 # One POST does everything: no id = create; with id = edit name/description and add or remove users;
-# "deleted": true = soft delete. GET returns one group (?id=) or all, each with its users.
+# "deleted": true = soft delete. GET returns one group (?id=) or all (?search= keeps names containing the text, any case), each with its users.
 # Configurators only. Run Authentication.http first; paste user ids from GET /api/v1/users.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
@@ -34,6 +34,11 @@ Content-Type: application/json
 ### 2. Read it back: the group with its users (id and name)
 # @name readGroup
 GET {{baseUrl}}/api/v1/groups?id={{createGroup.response.body.$.data.id}}
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 2b. Search: groups whose name contains "finance" (any case)
+GET {{baseUrl}}/api/v1/groups?search=finance
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 
 

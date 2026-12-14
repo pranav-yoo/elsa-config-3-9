@@ -27,11 +27,15 @@ public sealed class GroupInfra(WorkFlowDbContext db, IUserStore users, IIdentity
 
     public void Add(MemberGroup group) => db.MemberGroups.Add(group);
 
-    public Task<List<MemberGroup>> ListAsync(string tenantId, string? id, CancellationToken ct) =>
-        db.MemberGroups.Include(x => x.Users)
+    public Task<List<MemberGroup>> ListAsync(string tenantId, string? id, string? search, CancellationToken ct)
+    {
+        var text = string.IsNullOrWhiteSpace(search) ? null : search.Trim().ToLower();
+        return db.MemberGroups.Include(x => x.Users)
             .Where(x => x.TenantId == tenantId && (id == null || x.Id == id))
+            .Where(x => text == null || x.Name.ToLower().Contains(text)) // EF escapes % and _ in the LIKE parameter, so they match as plain text
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
+    }
 
     public async Task<string?> UserNameAsync(string userId, CancellationToken ct) =>
         (await users.FindAsync(new UserFilter { Id = userId }, ct))?.Name;
