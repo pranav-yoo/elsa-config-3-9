@@ -22,7 +22,7 @@ namespace ILWorkFlow.Infrastructure.Services;
 /// <summary>Workflow instance rows, their audit and search index, and the Elsa side of an instance (start, task completion,
 /// open tasks, following Elsa's status). The rules for who may do what live in the Application's WorkflowInstanceService.</summary>
 public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
-    IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities) : IWorkflowInstanceInfra
+    IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities, IWorkflowCancellationService cancellation, SiblingTaskFinalizer finalizer) : IWorkflowInstanceInfra
 {
     /// <summary>The stage key recorded for the requester's correction task.</summary>
     public const string CorrectionStage = "CORRECTION";
@@ -106,6 +106,16 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     public async Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
         await db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!)).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<StageSubmission>> HistoryAsync(string instanceNumber, CancellationToken ct) =>
+        await db.StageSubmissions.AsNoTracking().Where(x => x.InstanceNumber == instanceNumber).OrderBy(x => x.Id).ToListAsync(ct);
+
+    public async Task<bool> CancelElsaAsync(WorkflowInstanceRecord row, CancellationToken ct)
+    {
+        if (!await cancellation.CancelWorkflowAsync(row.ElsaInstanceId!, ct)) return false;
+        await finalizer.CloseTasksWithoutBookmarkAsync(row.TenantId, row.ElsaInstanceId!, ct, runEnded: true); // Elsa leaves them open
+        return true;
+    }
 
     public async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
         await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");

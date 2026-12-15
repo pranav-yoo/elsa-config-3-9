@@ -34,6 +34,13 @@ public sealed class WorkflowInstancesController(WorkflowInstanceService instance
     public async Task<IActionResult> Search([FromBody] InstanceSearchRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.SearchAsync(User, request, ct));
 
+    /// <summary>The instance's history (its audit), oldest first: every submit, action and cancel with who, stage, remark and
+    /// what changed.</summary>
+    [HttpPost("history")]
+    [ProducesResponseType(typeof(Result<IReadOnlyList<InstanceHistoryEntry>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> History([FromBody] InstanceHistoryRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await instances.HistoryAsync(User, request, ct));
+
     /// <summary>An instance with its submitted and draft data.</summary>
     [HttpPost("get")]
     [ProducesResponseType(typeof(Result<WorkflowInstanceResponse>), StatusCodes.Status200OK)]

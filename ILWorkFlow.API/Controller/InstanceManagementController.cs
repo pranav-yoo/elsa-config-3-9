@@ -30,6 +30,13 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Act([FromBody] InstanceActionRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.ActAsync(User, request, ct));
 
+    /// <summary>Cancel the whole instance (its Elsa run and every open task), with a required remark. Configurators, and
+    /// monitors of the workflow whose role may cancel.</summary>
+    [HttpPost("cancel")]
+    [ProducesResponseType(typeof(Result<WorkflowInstanceResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Cancel([FromBody] CancelInstanceRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await instances.CancelAsync(User, request, ct));
+
     /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes (layout
     /// order, submitted values). scope: assigned | available | history | all; filters combine with AND.</summary>
     [HttpPost("tasks")]

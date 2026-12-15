@@ -51,3 +51,14 @@ public sealed record InstanceSummary(string InstanceNumber, string WorkflowDefin
 
 /// <summary>One page of instances, newest first, with the total for the whole search.</summary>
 public sealed record InstanceSearchPage(IReadOnlyList<InstanceSummary> Items, long TotalCount);
+
+/// <summary>Body of POST /api/v1/workflow-instances/history.</summary>
+public sealed record InstanceHistoryRequest(string? InstanceNumber);
+
+/// <summary>One entry of an instance's history (its audit), oldest first. action: a pressed action key, or a system entry
+/// starting with '#' (#SUBMIT, #CANCEL). field_diffs: what changed, when the backend has filled it in.</summary>
+public sealed record InstanceHistoryEntry(string? StageKey, string Action, string? Remark, string SubmittedBy, string? SubmittedByGroup,
+    IReadOnlyList<string>? NextStageKeys, System.Text.Json.JsonElement? FieldDiffs, DateTimeOffset CreatedAt);
+
+/// <summary>Body of POST /api/v1/instance-management/cancel: ends the whole instance (its Elsa run and every open task).</summary>
+public sealed record CancelInstanceRequest(string? InstanceNumber, string? Remark, int? RowVersion);

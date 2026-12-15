@@ -24,6 +24,10 @@ public interface IWorkflowInstanceInfra
         IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct);
     /// <summary>The tenant's instances behind these Elsa instance ids.</summary>
     Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct);
+    /// <summary>The instance's audit rows, oldest first.</summary>
+    Task<IReadOnlyList<StageSubmission>> HistoryAsync(string instanceNumber, CancellationToken ct);
+    /// <summary>Cancels the instance's Elsa run (and its open tasks); false when Elsa did not.</summary>
+    Task<bool> CancelElsaAsync(WorkflowInstanceRecord row, CancellationToken ct);
     Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct);
     Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct);
     Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct);

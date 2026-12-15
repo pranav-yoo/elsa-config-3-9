@@ -93,9 +93,10 @@ public static class DependencyInjection
         // Elsa 3.10's defaults are singletons that capture the root provider, but these services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
+        services.AddScoped<SiblingTaskFinalizer>();
         services.AddScoped<IUserTaskWorkflowResumer>(sp => swaggerPreview
             ? sp.GetRequiredService<DefaultUserTaskWorkflowResumer>()
-            : ActivatorUtilities.CreateInstance<SiblingTaskFinalizer>(sp));
+            : sp.GetRequiredService<SiblingTaskFinalizer>());
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
         // Elsa's task access rules plus our observer and supervisor groups (Elsa's class is sealed, so we wrap it).
         services.AddSingleton<DefaultUserTaskAccessPolicy>();

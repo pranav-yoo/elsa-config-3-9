@@ -129,6 +129,51 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         return ToResponse(row);
     }
 
+    /// <summary>The instance's history (its audit), oldest first; for whoever may read the instance.</summary>
+    public async Task<IReadOnlyList<InstanceHistoryEntry>> HistoryAsync(ClaimsPrincipal user, InstanceHistoryRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.InstanceNumber)) throw Errors.Validation("instance_number is required.");
+        await GetAsync(user, request.InstanceNumber, ct); // the read rules: 404 when the caller may not read it
+        return (await instances.HistoryAsync(request.InstanceNumber, ct)).Select(x => new InstanceHistoryEntry(
+            x.SubmissionStageKey, x.SubmissionAction, x.SubmissionRemark, x.SubmittedBy, x.SubmittedByGroup, x.NextStageKeys,
+            x.FieldDiffs is null ? null : JsonSerializer.Deserialize<JsonElement>(x.FieldDiffs), x.CreatedAt)).ToList();
+    }
+
+    /// <summary>Cancels the whole instance: a monitor whose role may cancel tasks, or a configurator. A draft has no Elsa run
+    /// to stop. Unsubmitted drafts are discarded; the audit keeps the submitted data.</summary>
+    public async Task<WorkflowInstanceResponse> CancelAsync(ClaimsPrincipal user, CancelInstanceRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.InstanceNumber)) throw Errors.Validation("instance_number is required.");
+        if (string.IsNullOrWhiteSpace(request.Remark)) throw Errors.Validation("remark is required to cancel.");
+        var me = Me(user);
+        await using var transaction = await instances.BeginTransactionAsync(ct);
+        var row = await LoadAsync(me, request.InstanceNumber, request.RowVersion, ct);
+        var setup = await instances.SetupAsync(row, ct);
+        if (!me.IsConfigurator && !(WorkflowAccess.IsMonitor(me, setup) && me.Can("user-tasks", "cancel")))
+            throw new DomainException(ErrorCode.Forbidden, "Only a configurator, or a monitor of this workflow whose role may cancel, can cancel it.");
+
+        var callsElsa = row.ElsaInstanceId is not null;
+        row.DraftData = null;
+        row.Status = InstanceStatus.Cancelled;
+        Touch(row);
+        var submission = Audit(row, me, setup, null, WorkflowInstanceInfra.CancelAction, request.Remark.Trim(), callsElsa);
+        submission.SubmissionStageKey = row.CurrentStageKey;
+        await instances.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+
+        if (!callsElsa) return ToResponse(row);
+        // Not CallElsaAsync: the outcome is known (CANCELLED), and following Elsa now would read the run before it stopped.
+        var cancelled = false;
+        try { cancelled = await instances.CancelElsaAsync(row, ct); }
+        finally
+        {
+            submission.ElsaSyncStatus = cancelled ? SyncStatus.Done : SyncStatus.Failed;
+            await instances.SaveChangesAsync(CancellationToken.None);
+        }
+        return cancelled ? ToResponse(row)
+            : throw new DomainException(ErrorCode.ServiceUnavailable, "The workflow engine did not stop the run; the cancel is recorded as failed. Try again later.");
+    }
+
     /// <summary>Read an instance: its creator, configurators, and whoever may read its Elsa instance (monitors, task
     /// participants). Else 404. An open instance is brought up to date with Elsa first (a supervisor may have cancelled it).</summary>
     public async Task<WorkflowInstanceResponse> GetAsync(ClaimsPrincipal user, string instanceNumber, CancellationToken ct)

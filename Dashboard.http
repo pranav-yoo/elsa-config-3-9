@@ -450,3 +450,94 @@ Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 # @expect 400
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=everything
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+
+
+### 13. History of the small claim, oldest first: the requester's submit (a system entry, '#'), then alice's approval
+# @assert $.data[0].action == #SUBMIT
+# @assert $.data[1].action == APPROVE
+# @assert $.data[1].stage_key == A
+POST {{baseUrl}}/api/v1/workflow-instances/history
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{small.response.body.$.data.instance_number}}" }
+
+
+### 14. EXPECTED 403: an approver cannot cancel; only configurators and monitors whose role may cancel
+# @expect 403
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "duplicate", "row_version": {{big.response.body.$.data.row_version}} }
+
+
+### 14b. EXPECTED 400: a remark is required
+# @expect 400
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": " ", "row_version": {{big.response.body.$.data.row_version}} }
+
+
+### 14c. EXPECTED 409: a stale row_version
+# @expect 409
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "duplicate", "row_version": 0 }
+
+
+### 15. The supervisor cancels the big claim: the whole instance and its open task end
+# @assert $.data.status == CANCELLED
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "Raised twice", "row_version": {{big.response.body.$.data.row_version}} }
+
+
+### 15b. Its history ends with the cancel, at the stage it was at
+# @assert $.data[1].action == #CANCEL
+# @assert $.data[1].remark == Raised twice
+# @assert $.data[1].stage_key == A
+POST {{baseUrl}}/api/v1/workflow-instances/history
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}" }
+
+
+### 15c. Alice no longer holds its task
+# @assert $.data.workflows[0].assigned_count == 0
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+
+
+### 15d. EXPECTED 409: a cancelled instance cannot be cancelled again
+# @expect 409
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "again", "row_version": 99 }
+
+
+### 16. A draft (no Elsa run yet) can be cancelled too
+# @name draftClaim
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "save_type": "DRAFT", "workflow_definition_id": "{{definitionId}}", "data": [] }
+
+
+### 16b.
+# @assert $.data.status == CANCELLED
+POST {{baseUrl}}/api/v1/instance-management/cancel
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{draftClaim.response.body.$.data.instance_number}}", "remark": "Not needed", "row_version": {{draftClaim.response.body.$.data.row_version}} }
