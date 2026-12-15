@@ -12,6 +12,10 @@ public interface ITaskInfra
     /// not treat as a manager sees the tasks of <paramref name="monitoredDefinitions"/> only (403 when there are none).</summary>
     Task<(IReadOnlyList<UserTaskSummary> Items, string? NextCursor, int? TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
         UserTaskQueryScopeKind scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct);
+    /// <summary>Per workflow definition: pending (open, unclaimed), assigned (held) and completed tasks. Mine: what I could
+    /// claim, hold and completed; all: every task (configurator) or the monitored workflows' tasks (monitor).</summary>
+    Task<IReadOnlyList<(string Definition, int Pending, int Assigned, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
+        string? workflowDefinitionId, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct);
     Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct);
     Task<UserTaskEventsResult?> GetEventsAsync(ClaimsPrincipal user, string taskId, string? cursor, int limit, CancellationToken ct);
     Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct);

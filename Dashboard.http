@@ -244,6 +244,7 @@ Content-Type: application/json
 # @assert $.data.items[0].attributes[1].display_name == Claim amount
 # @assert $.data.items[0].attributes[1].value == 100
 # @assert $.data.items[1].instance_number == {{big.response.body.$.data.instance_number}}
+# @name aliceTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
@@ -371,3 +372,81 @@ Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "scope": "everything" }
+
+
+### 10. Dashboard count, mine (default): alice could claim both claims
+# @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
+# @assert $.data.workflows[0].workflow_name == {{definitionId}}
+# @assert $.data.workflows[0].pending_count == 2
+# @assert $.data.workflows[0].assigned_count == 0
+# @assert $.data.workflows[0].completed_count == 0
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+
+
+### 10b. Alice claims both tasks ...
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[0].id}}/claim
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{aliceTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+
+### 10c.
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[1].id}}/claim
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "expected_revision": {{aliceTasks.response.body.$.data.items[1].revision}}, "operation_id": "{{$guid}}" }
+
+
+### 10d. ... and approves the small one (it ends)
+POST {{baseUrl}}/api/v1/instance-management/actions
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "instance_number": "{{small.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{small.response.body.$.data.row_version}} }
+
+
+### 11. Count, mine: nothing left to claim, one held, one completed by alice
+# @name aliceCount
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].assigned_count == 1
+# @assert $.data.workflows[0].completed_count == 1
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=mine&workflow_definition_id={{definitionId}}
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+
+
+### 11b. The count agrees with the task list: alice's held tasks of this workflow
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].assigned_count}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "assigned", "status": "Assigned", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
+
+
+### 12. The supervisor's count, scope all: the monitored workflow's tasks, whoever holds them
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].assigned_count == 1
+# @assert $.data.workflows[0].completed_count == 1
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{definitionId}}
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+
+
+### 12b. A workflow the supervisor does not monitor is not counted
+# @assert $.data.workflows == []
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{otherDefinitionId}}
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+
+
+### 12c. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
+# @expect 403
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+
+
+### 12d. EXPECTED 400: unknown scope
+# @expect 400
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=everything
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}

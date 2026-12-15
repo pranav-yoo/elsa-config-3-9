@@ -47,6 +47,21 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         return new(await WithInstanceDataAsync(me, items, ct), nextCursor, total);
     }
 
+    /// <summary>Task counts per workflow. scope mine (default): what I could claim, hold and completed; all: every task
+    /// (configurator) or the tasks of the workflows I monitor.</summary>
+    public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, string? scope, string? workflowDefinitionId, CancellationToken ct)
+    {
+        var all = (scope ?? "mine").ToLowerInvariant() switch
+        {
+            "mine" => false,
+            "all" => true,
+            _ => throw Errors.Validation("scope must be mine or all."),
+        };
+        var monitored = all ? await instances.MonitoredDefinitionsAsync(Caller.From(user), ct) : [];
+        var counts = await tasks.CountAsync(user, all, workflowDefinitionId, monitored, ct);
+        return new(counts.Select(c => new WorkflowTaskCount(c.Definition, c.Definition, c.Pending, c.Assigned, c.Completed)).ToList());
+    }
+
     /// <summary>Adds each task's instance number and dashboard attributes (submitted values, layout order).</summary>
     private async Task<IReadOnlyList<TaskListItem>> WithInstanceDataAsync(Caller me, IReadOnlyList<UserTaskSummary> items, CancellationToken ct)
     {

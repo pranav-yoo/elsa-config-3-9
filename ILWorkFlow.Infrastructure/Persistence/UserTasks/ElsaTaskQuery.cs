@@ -13,7 +13,8 @@ public sealed record TaskFilter(
     IReadOnlyCollection<string>? ElsaInstanceIds = null,
     IReadOnlyCollection<string>? DefinitionIds = null,
     DateTimeOffset? CreatedFrom = null,
-    DateTimeOffset? CreatedTo = null)
+    DateTimeOffset? CreatedTo = null,
+    bool Unowned = false)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks)
     {
@@ -21,6 +22,7 @@ public sealed record TaskFilter(
         if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
         if (CreatedFrom is { } from) tasks = tasks.Where(x => x.CreatedAt >= from);
         if (CreatedTo is { } to) tasks = tasks.Where(x => x.CreatedAt <= to);
+        if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
         return tasks;
     }
 }
@@ -55,6 +57,24 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         var rows = await ApplyCursor(ApplyOrdering(records, query), query).Take(limit + 1).ToListAsync(ct);
         var page = rows.Take(limit).ToList();
         return new(await LoadAggregates(db, page, ct), rows.Count > limit ? CreateCursor(page[^1], query.Sort) : null, total);
+    }
+
+    /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. With
+    /// <paramref name="completedBy"/>, only tasks that participant asked to complete. Empty in Swagger preview.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter,
+        ParticipantReference? completedBy, CancellationToken ct)
+    {
+        if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return new Dictionary<string, int>();
+        await using var db = await store.CreateDbContextAsync(ct);
+        var records = filter.Apply(BuildQuery(db, query));
+        if (completedBy is { } actor)
+        {
+            var type = actor.Type.ToString();
+            records = records.Where(task => db.UserTaskEvents.Any(e => e.TenantId == task.TenantId && e.TaskId == task.Id
+                && e.EventType == "CompletionRequested" && e.ActorProvider == actor.Provider && e.ActorType == type && e.ActorId == actor.Id));
+        }
+        return await records.GroupBy(x => x.WorkflowDefinitionId ?? "").Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }
 
     private static T Bind<T>(string name) where T : Delegate
