@@ -18,9 +18,9 @@ public sealed record SaveInstanceRequest(string? SaveType, string? WorkflowDefin
 /// <summary>Body of POST .../workflow-instances/get.</summary>
 public sealed record GetInstanceRequest(string InstanceNumber);
 
-/// <summary>Body of POST .../workflow-instances/{instance_number}/actions. No data: the action uses the submitted data.</summary>
+/// <summary>Body of POST .../workflow-instances/actions. No data: the action uses the submitted data.</summary>
 /// <param name="Remark">Sent to the task as its reason; required when the action requires a reason.</param>
-public sealed record InstanceActionRequest(string ActionKey, string? Remark, int RowVersion);
+public sealed record InstanceActionRequest(string InstanceNumber, string ActionKey, string? Remark, int RowVersion);
 
 /// <summary>A workflow instance. status: DRAFT, OPEN, COMPLETED or CANCELLED. Send row_version back with the next save.</summary>
 public sealed record WorkflowInstanceResponse(

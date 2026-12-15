@@ -93,11 +93,12 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     }
 
     /// <summary>An approver presses one of their stage's buttons. Needs the claimed task and no unsubmitted draft.</summary>
-    public async Task<WorkflowInstanceResponse> ActAsync(ClaimsPrincipal user, string instanceNumber, InstanceActionRequest request, CancellationToken ct)
+    public async Task<WorkflowInstanceResponse> ActAsync(ClaimsPrincipal user, InstanceActionRequest request, CancellationToken ct)
     {
+        if (string.IsNullOrEmpty(request.InstanceNumber)) throw Errors.Validation("instance_number is required.");
         var me = Me(user);
         await using var transaction = await instances.BeginTransactionAsync(ct);
-        var row = await LoadAsync(me, instanceNumber, request.RowVersion, ct);
+        var row = await LoadAsync(me, request.InstanceNumber, request.RowVersion, ct);
         var task = await HolderTaskAsync(user, me, row, ct);
         if (task is null || task.TaskType == TicketReview.CorrectionTaskType)
             throw new DomainException(ErrorCode.Forbidden, "Only the approver holding this stage's task can take an action; the requester submits.");

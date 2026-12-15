@@ -51,13 +51,13 @@ public class InstanceValidatorTests
     [Fact]
     public void An_action_must_be_one_of_the_stage_buttons() =>
         Assert.Equal([("action_key", "Unknown action 'NOPE' for this stage.")],
-            Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("NOPE", null, 1)));
+            Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("2612000001", "NOPE", null, 1)));
 
     [Fact]
     public void An_action_that_requires_a_reason_needs_a_remark()
     {
-        Assert.Single(Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("reject", " ", 1)), e => e.Field == "remark");
-        Assert.Empty(Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("REJECT", "too high", 1)));
+        Assert.Single(Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("2612000001", "reject", " ", 1)), e => e.Field == "remark");
+        Assert.Empty(Errors(new InstanceActionRequestValidator(Review), new InstanceActionRequest("2612000001", "REJECT", "too high", 1)));
     }
 
     // ---- search
