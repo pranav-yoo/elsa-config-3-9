@@ -7,7 +7,7 @@ namespace ILWorkFlow.Infrastructure.Persistence.Entities;
 /// </summary>
 public sealed class WorkflowInstanceRecord
 {
-    public long InstanceNumber { get; set; }
+    public string InstanceNumber { get; set; } = "";
     public string TenantId { get; set; } = "";
     /// <summary>Null while DRAFT: the Elsa instance starts on the first submit.</summary>
     public string? ElsaInstanceId { get; set; }
@@ -33,7 +33,7 @@ public sealed class WorkflowInstanceRecord
 public sealed class StageSubmission
 {
     public long Id { get; set; }
-    public long InstanceNumber { get; set; }
+    public string InstanceNumber { get; set; } = "";
     /// <summary>The stage the step was taken at; null for the requester's first submit.</summary>
     public string? SubmissionStageKey { get; set; }
     /// <summary>Where the instance went (several stages after a fork); null when it did not move.</summary>
@@ -54,7 +54,7 @@ public sealed class StageSubmission
 /// <summary>Database row (il_workflow.instance_search_index): one searchable attribute's value.</summary>
 public sealed class InstanceSearchRow
 {
-    public long InstanceNumber { get; set; }
+    public string InstanceNumber { get; set; } = "";
     public string WorkflowDefinitionId { get; set; } = "";
     public string AttrKey { get; set; } = "";
     public string ValText { get; set; } = "";

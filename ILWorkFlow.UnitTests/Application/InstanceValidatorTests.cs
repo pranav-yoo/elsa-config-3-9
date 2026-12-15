@@ -28,7 +28,7 @@ public class InstanceValidatorTests
     [Fact]
     public void A_later_save_must_send_the_row_version_it_read() =>
         Assert.Equal([("row_version", "row_version is required with instance_number.")],
-            Errors(new SaveInstanceRequestValidator(), new SaveInstanceRequest("draft", null, 2612000001, null, [])));
+            Errors(new SaveInstanceRequestValidator(), new SaveInstanceRequest("draft", null, "2612000001", null, [])));
 
     // ---- data against the configuration
 

@@ -12,7 +12,8 @@ public static class InstanceNumber
     // shortcut: months turn over at UTC midnight; pass a local time here if numbers must follow the office's calendar.
     public static int Month(DateTimeOffset now) => now.UtcDateTime.Year % 100 * 100 + now.UtcDateTime.Month;
 
-    public static long Compose(int month, int counter) => counter is > 0 and < CounterDigits
-        ? (long)month * CounterDigits + counter
+    /// <summary>Always ten digits, so ordering the text orders the numbers.</summary>
+    public static string Compose(int month, int counter) => counter is > 0 and < CounterDigits
+        ? $"{month:D4}{counter:D6}"
         : throw new DomainException(ErrorCode.Conflict, $"Instance numbers for month {month} are used up.");
 }

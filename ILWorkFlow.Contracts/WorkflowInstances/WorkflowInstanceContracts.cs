@@ -13,10 +13,10 @@ public sealed record InstanceAttribute(string AttributeKey, JsonElement? Attribu
 
 /// <summary>Body of POST .../workflow-instances/save. save_type: DRAFT (keep unsubmitted changes, no checks) or SUBMIT (commit them).
 /// A new instance names workflow_definition_id; every later save names instance_number and the row_version it last read.</summary>
-public sealed record SaveInstanceRequest(string? SaveType, string? WorkflowDefinitionId, long? InstanceNumber, int? RowVersion, IReadOnlyList<InstanceSection>? Data);
+public sealed record SaveInstanceRequest(string? SaveType, string? WorkflowDefinitionId, string? InstanceNumber, int? RowVersion, IReadOnlyList<InstanceSection>? Data);
 
 /// <summary>Body of POST .../workflow-instances/get.</summary>
-public sealed record GetInstanceRequest(long InstanceNumber);
+public sealed record GetInstanceRequest(string InstanceNumber);
 
 /// <summary>Body of POST .../workflow-instances/{instance_number}/actions. No data: the action uses the submitted data.</summary>
 /// <param name="Remark">Sent to the task as its reason; required when the action requires a reason.</param>
@@ -24,7 +24,7 @@ public sealed record InstanceActionRequest(string ActionKey, string? Remark, int
 
 /// <summary>A workflow instance. status: DRAFT, OPEN, COMPLETED or CANCELLED. Send row_version back with the next save.</summary>
 public sealed record WorkflowInstanceResponse(
-    long InstanceNumber,
+    string InstanceNumber,
     string WorkflowDefinitionId,
     int WorkflowVersion,
     int AttributeConfigVersion,
@@ -46,7 +46,7 @@ public sealed record InstanceSearchFilter(string AttributeKey, string Operator, 
 public sealed record InstanceSearchRequest(
     IReadOnlyList<InstanceSearchFilter>? Filters = null, string? WorkflowDefinitionId = null, string? Status = null, int Skip = 0, int Take = 50);
 
-public sealed record InstanceSummary(long InstanceNumber, string WorkflowDefinitionId, string Status, string? CurrentStageKey,
+public sealed record InstanceSummary(string InstanceNumber, string WorkflowDefinitionId, string Status, string? CurrentStageKey,
     string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 /// <summary>One page of instances, newest first, with the total for the whole search.</summary>

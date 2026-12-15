@@ -12,9 +12,10 @@ public sealed class SaveInstanceRequestValidator : AbstractValidator<SaveInstanc
     {
         RuleFor(x => x.SaveType).Must(type => type?.ToUpperInvariant() is "DRAFT" or "SUBMIT")
             .OverridePropertyName("save_type").WithMessage("save_type must be DRAFT or SUBMIT.");
-        RuleFor(x => x.WorkflowDefinitionId).NotEmpty().When(x => x.InstanceNumber is null)
+        RuleFor(x => x.WorkflowDefinitionId).NotEmpty().When(x => string.IsNullOrEmpty(x.InstanceNumber))
             .OverridePropertyName("workflow_definition_id").WithMessage("A new instance needs workflow_definition_id; later saves send instance_number.");
-        RuleFor(x => x.RowVersion).NotNull().When(x => x.InstanceNumber is not null)
+        RuleFor(x => x.InstanceNumber).MaximumLength(20).OverridePropertyName("instance_number");
+        RuleFor(x => x.RowVersion).NotNull().When(x => !string.IsNullOrEmpty(x.InstanceNumber))
             .OverridePropertyName("row_version").WithMessage("row_version is required with instance_number.");
     }
 }

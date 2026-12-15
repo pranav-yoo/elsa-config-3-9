@@ -8,10 +8,10 @@ public class InstanceNumberTests
         Assert.Equal(2612, InstanceNumber.Month(new DateTimeOffset(2026, 12, 9, 23, 0, 0, TimeSpan.Zero)));
 
     [Fact]
-    public void The_number_is_the_month_then_a_six_digit_counter() => Assert.Equal(2612000001L, InstanceNumber.Compose(2612, 1));
+    public void The_number_is_the_month_then_a_six_digit_counter() => Assert.Equal("2612000001", InstanceNumber.Compose(2612, 1));
 
     [Fact]
-    public void January_keeps_its_leading_zero_month() => Assert.Equal(2701000042L, InstanceNumber.Compose(2701, 42));
+    public void January_keeps_its_leading_zero_month() => Assert.Equal("2701000042", InstanceNumber.Compose(2701, 42));
 
     [Fact]
     public void A_month_holds_at_most_999999_instances() =>

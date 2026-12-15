@@ -39,7 +39,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         ElsaUserTask? task = null;
         await using var transaction = await instances.BeginTransactionAsync(ct);
 
-        if (request.InstanceNumber is not { } number)
+        if (string.IsNullOrEmpty(request.InstanceNumber))
         {
             var (versionId, published) = await configurations.GetPublishedAsync(request.WorkflowDefinitionId!, ct);
             setup = published;
@@ -49,7 +49,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         }
         else
         {
-            row = await LoadAsync(me, number, request.RowVersion, ct);
+            row = await LoadAsync(me, request.InstanceNumber, request.RowVersion, ct);
             setup = await instances.SetupAsync(row, ct);
             task = await HolderTaskAsync(user, me, row, ct);
         }
@@ -93,7 +93,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     }
 
     /// <summary>An approver presses one of their stage's buttons. Needs the claimed task and no unsubmitted draft.</summary>
-    public async Task<WorkflowInstanceResponse> ActAsync(ClaimsPrincipal user, long instanceNumber, InstanceActionRequest request, CancellationToken ct)
+    public async Task<WorkflowInstanceResponse> ActAsync(ClaimsPrincipal user, string instanceNumber, InstanceActionRequest request, CancellationToken ct)
     {
         var me = Me(user);
         await using var transaction = await instances.BeginTransactionAsync(ct);
@@ -130,7 +130,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
     /// <summary>Read an instance: its creator, configurators, and whoever may read its Elsa instance (monitors, task
     /// participants). Else 404. An open instance is brought up to date with Elsa first (a supervisor may have cancelled it).</summary>
-    public async Task<WorkflowInstanceResponse> GetAsync(ClaimsPrincipal user, long instanceNumber, CancellationToken ct)
+    public async Task<WorkflowInstanceResponse> GetAsync(ClaimsPrincipal user, string instanceNumber, CancellationToken ct)
     {
         var me = Me(user);
         var row = await instances.FindAsync(me.Tenant, instanceNumber, ct);
@@ -159,7 +159,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         return string.IsNullOrWhiteSpace(me.Id) ? throw new DomainException(ErrorCode.Forbidden, "A stable authenticated user ID is required.") : me;
     }
 
-    private async Task<WorkflowInstanceRecord> LoadAsync(Caller me, long number, int? rowVersion, CancellationToken ct)
+    private async Task<WorkflowInstanceRecord> LoadAsync(Caller me, string number, int? rowVersion, CancellationToken ct)
     {
         var row = await instances.FindAsync(me.Tenant, number, ct)
             ?? throw new DomainException(ErrorCode.NotFound, "Workflow instance not found.");

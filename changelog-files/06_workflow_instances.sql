@@ -84,3 +84,23 @@ CREATE INDEX ix_instance_search_index_attr_key_val_num ON il_workflow.instance_s
 CREATE INDEX ix_instance_search_index_attr_key_val_date ON il_workflow.instance_search_index (attr_key, val_date) WHERE val_date IS NOT NULL;
 CREATE INDEX ix_instance_search_index_attr_key_val_datetime ON il_workflow.instance_search_index (attr_key, val_datetime) WHERE val_datetime IS NOT NULL;
 --rollback DROP TABLE il_workflow.instance_search_index;
+
+--changeset ilworkflow:instance_number-as-text
+-- The instance number becomes text everywhere (same ten digits, 2612000001). The foreign keys are dropped and re-added
+-- because a referenced column cannot change type under them.
+ALTER TABLE il_workflow.stage_submissions DROP CONSTRAINT fk_stage_submissions_workflow_instances_instance_number;
+ALTER TABLE il_workflow.instance_search_index DROP CONSTRAINT fk_instance_search_index_workflow_instances_instance_number;
+ALTER TABLE il_workflow.workflow_instances ALTER COLUMN instance_number TYPE character varying(20) USING instance_number::text;
+ALTER TABLE il_workflow.stage_submissions ALTER COLUMN instance_number TYPE character varying(20) USING instance_number::text;
+ALTER TABLE il_workflow.instance_search_index ALTER COLUMN instance_number TYPE character varying(20) USING instance_number::text;
+ALTER TABLE il_workflow.stage_submissions ADD CONSTRAINT fk_stage_submissions_workflow_instances_instance_number
+    FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;
+ALTER TABLE il_workflow.instance_search_index ADD CONSTRAINT fk_instance_search_index_workflow_instances_instance_number
+    FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;
+--rollback ALTER TABLE il_workflow.stage_submissions DROP CONSTRAINT fk_stage_submissions_workflow_instances_instance_number;
+--rollback ALTER TABLE il_workflow.instance_search_index DROP CONSTRAINT fk_instance_search_index_workflow_instances_instance_number;
+--rollback ALTER TABLE il_workflow.workflow_instances ALTER COLUMN instance_number TYPE bigint USING instance_number::bigint;
+--rollback ALTER TABLE il_workflow.stage_submissions ALTER COLUMN instance_number TYPE bigint USING instance_number::bigint;
+--rollback ALTER TABLE il_workflow.instance_search_index ALTER COLUMN instance_number TYPE bigint USING instance_number::bigint;
+--rollback ALTER TABLE il_workflow.stage_submissions ADD CONSTRAINT fk_stage_submissions_workflow_instances_instance_number FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;
+--rollback ALTER TABLE il_workflow.instance_search_index ADD CONSTRAINT fk_instance_search_index_workflow_instances_instance_number FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;

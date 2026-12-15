@@ -31,7 +31,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
-    public Task<WorkflowInstanceRecord?> FindAsync(string tenantId, long instanceNumber, CancellationToken ct) =>
+    public Task<WorkflowInstanceRecord?> FindAsync(string tenantId, string instanceNumber, CancellationToken ct) =>
         db.WorkflowInstances.SingleOrDefaultAsync(x => x.InstanceNumber == instanceNumber && x.TenantId == tenantId, ct);
 
     public void AddSubmission(StageSubmission submission) => db.StageSubmissions.Add(submission);
@@ -110,7 +110,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     /// <summary>yyMM + the month's next counter, from il_workflow.instance_number_counters. The row lock is held until the
     /// caller's transaction ends, so two new instances never get the same number.</summary>
-    private async Task<long> NextNumberAsync(DateTimeOffset now, CancellationToken ct)
+    private async Task<string> NextNumberAsync(DateTimeOffset now, CancellationToken ct)
     {
         var month = InstanceNumber.Month(now);
         var counter = await db.Database.SqlQuery<int>($"""
@@ -139,7 +139,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         {
             // The version pinned when the instance was created, even if a newer one was published meanwhile.
             WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(row.DefinitionVersionId),
-            CorrelationId = row.InstanceNumber.ToString(),
+            CorrelationId = row.InstanceNumber,
             Input = TicketState.StartInput(row.CreatedBy, attributes)
         }, ct);
         if (started.CannotStart) throw new DomainException(ErrorCode.Conflict, "The workflow could not be started.");

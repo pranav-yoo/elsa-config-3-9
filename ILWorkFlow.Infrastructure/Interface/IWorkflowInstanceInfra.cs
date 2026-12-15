@@ -13,7 +13,7 @@ public interface IWorkflowInstanceInfra
 {
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct);
     Task SaveChangesAsync(CancellationToken ct);
-    Task<WorkflowInstanceRecord?> FindAsync(string tenantId, long instanceNumber, CancellationToken ct);
+    Task<WorkflowInstanceRecord?> FindAsync(string tenantId, string instanceNumber, CancellationToken ct);
     void AddSubmission(StageSubmission submission);
     Task<WorkflowInstanceRecord> CreateAsync(Caller me, string workflowDefinitionId, string definitionVersionId, CancellationToken ct);
     Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct);
