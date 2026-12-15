@@ -104,3 +104,9 @@ ALTER TABLE il_workflow.instance_search_index ADD CONSTRAINT fk_instance_search_
 --rollback ALTER TABLE il_workflow.instance_search_index ALTER COLUMN instance_number TYPE bigint USING instance_number::bigint;
 --rollback ALTER TABLE il_workflow.stage_submissions ADD CONSTRAINT fk_stage_submissions_workflow_instances_instance_number FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;
 --rollback ALTER TABLE il_workflow.instance_search_index ADD CONSTRAINT fk_instance_search_index_workflow_instances_instance_number FOREIGN KEY (instance_number) REFERENCES il_workflow.workflow_instances (instance_number) ON DELETE CASCADE;
+
+--changeset ilworkflow:stage_submissions-system-actions-prefixed
+-- System audit entries start with '#' so they can never clash with a configured action key (UPPER_CASE, digits, '_').
+-- Every existing SUBMIT row is a requester's submit: no configuration declared an action key SUBMIT when this ran.
+UPDATE il_workflow.stage_submissions SET submission_action = '#SUBMIT' WHERE submission_action = 'SUBMIT';
+--rollback UPDATE il_workflow.stage_submissions SET submission_action = 'SUBMIT' WHERE submission_action = '#SUBMIT';

@@ -26,8 +26,32 @@ Content-Type: application/json
 }
 
 
+### Attribute configuration version 1 (Development only: in the office, its attribute configuration API saves this)
+# The workflow configuration below pairs with it; every attribute it declares must be applicable_in_workflow here.
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "status": "ACTIVE",
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1, "section_code": "CLAIM", "section_title": "Claim details",
+        "attributes": [
+          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+            "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false }
+        ]
+      }
+    ]
+  }
+}
+
+
 ### Create configuration + Elsa draft
-# attr_config_version_id pairs an attribute configuration version of the same definition (save it first in the attribute configuration API): saving fails unless every declared attribute is applicable_in_workflow in it.
+# attr_config_version_id pairs the attribute configuration version saved above (in the office: its attribute configuration API): saving fails unless every declared attribute is applicable_in_workflow in it.
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations

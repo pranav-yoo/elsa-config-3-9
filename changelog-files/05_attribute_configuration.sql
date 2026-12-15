@@ -21,3 +21,9 @@ CREATE TABLE il_workflow.attribute_configuration
 -- The version's state (for example Draft, Active, Inactive). Existing rows count as Active.
 ALTER TABLE il_workflow.attribute_configuration ADD COLUMN status character varying(50) NOT NULL DEFAULT 'Active';
 --rollback ALTER TABLE il_workflow.attribute_configuration DROP COLUMN status;
+
+--changeset ilworkflow:attribute_configuration-status-uppercase
+-- The office stores the status in upper case (ACTIVE); match it so local rules behave as in the office.
+ALTER TABLE il_workflow.attribute_configuration ALTER COLUMN status SET DEFAULT 'ACTIVE';
+UPDATE il_workflow.attribute_configuration SET status = upper(status) WHERE status <> upper(status);
+--rollback ALTER TABLE il_workflow.attribute_configuration ALTER COLUMN status SET DEFAULT 'Active';

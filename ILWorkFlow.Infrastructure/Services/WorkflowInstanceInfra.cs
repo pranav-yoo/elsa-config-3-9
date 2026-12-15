@@ -27,6 +27,10 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     /// <summary>The stage key recorded for the requester's correction task.</summary>
     public const string CorrectionStage = "CORRECTION";
 
+    /// <summary>Audit actions written by the system, not pressed as a stage button. The '#' keeps them apart from configured
+    /// action keys, which are UPPER_CASE letters, digits and '_' only.</summary>
+    public const string SubmitAction = "#SUBMIT", CancelAction = "#CANCEL";
+
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken ct) => db.Database.BeginTransactionAsync(ct);
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

@@ -79,7 +79,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         row.DraftData = null;
         Touch(row);
         await instances.ReplaceSearchRowsAsync(row, attributes, values, ct);
-        var submission = Audit(row, me, setup, task, "SUBMIT", null, callsElsa);
+        var submission = Audit(row, me, setup, task, WorkflowInstanceInfra.SubmitAction, null, callsElsa);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
