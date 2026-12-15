@@ -1,5 +1,6 @@
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkflowInstances;
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,13 +30,12 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Act([FromBody] InstanceActionRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.ActAsync(User, request, ct));
 
-    /// <summary>scope: assigned | available | history | all.</summary>
-    [HttpGet("tasks")]
-    [ProducesResponseType(typeof(Result<UserTaskQueryResultDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> List([FromQuery] UserTaskQueryScopeKind scope = UserTaskQueryScopeKind.Assigned, [FromQuery] UserTaskStatus? status = null,
-        [FromQuery(Name = "workflow_instance_id")] string? workflowInstanceId = null, [FromQuery] string? cursor = null,
-        [FromQuery] int limit = 50, [FromQuery(Name = "include_total_count")] bool includeTotalCount = false, CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await service.ListAsync(User, scope, status, workflowInstanceId, cursor, limit, includeTotalCount, ct));
+    /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes (layout
+    /// order, submitted values). scope: assigned | available | history | all; filters combine with AND.</summary>
+    [HttpPost("tasks")]
+    [ProducesResponseType(typeof(Result<TaskListPage>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
     /// <summary>Task detail, including its actions (buttons) and allowedActions for the caller.</summary>
     [HttpGet("tasks/{taskId}")]

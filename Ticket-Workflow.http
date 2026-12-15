@@ -95,8 +95,11 @@ Content-Type: application/json
 ### A: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name aTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "status": "Available", "workflow_instance_id": "{{startTicket.response.body.$.data.id}}", "include_total_count": true }
 
 
 ### A: claim ownership
@@ -128,8 +131,11 @@ Content-Type: application/json
 ### B: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name bTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "status": "Available", "workflow_instance_id": "{{startTicket.response.body.$.data.id}}", "include_total_count": true }
 
 
 ### B: claim it (the stage's group shares the task; one member claims it)
@@ -160,8 +166,11 @@ Content-Type: application/json
 ### C: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name cTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "status": "Available", "workflow_instance_id": "{{startTicket.response.body.$.data.id}}", "include_total_count": true }
 
 
 ### C: claim it (the stage's group shares the task; one member claims it)
@@ -192,8 +201,11 @@ Content-Type: application/json
 ### D: find current task
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name dTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&status=Available&workflow_instance_id={{startTicket.response.body.$.data.id}}&include_total_count=true
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "status": "Available", "workflow_instance_id": "{{startTicket.response.body.$.data.id}}", "include_total_count": true }
 
 
 ### D: claim it (the stage's group shares the task; one member claims it)
@@ -284,8 +296,11 @@ Content-Type: application/json
 
 ### After A/D rejection: find requester correction
 # @name correctionTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=assigned&status=Assigned&workflow_instance_id={{startTicket.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "assigned", "status": "Assigned", "workflow_instance_id": "{{startTicket.response.body.$.data.id}}" }
 
 
 ### Resubmit corrected attributes
@@ -310,8 +325,11 @@ Content-Type: application/json
 
 ### Supervisor finds unassigned work
 # @name blockedTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&status=Unassigned
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "status": "Unassigned" }
 
 
 ### Supervisor assigns work

@@ -17,6 +17,13 @@ public interface IWorkflowInstanceInfra
     void AddSubmission(StageSubmission submission);
     Task<WorkflowInstanceRecord> CreateAsync(Caller me, string workflowDefinitionId, string definitionVersionId, CancellationToken ct);
     Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct);
+    /// <summary>The workflow definitions whose monitor groups include <paramref name="me"/>.</summary>
+    Task<IReadOnlyList<string>> MonitoredDefinitionsAsync(Caller me, CancellationToken ct);
+    /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters).</summary>
+    Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
+        IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct);
+    /// <summary>The tenant's instances behind these Elsa instance ids.</summary>
+    Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct);
     Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct);
     Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct);
     Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct);

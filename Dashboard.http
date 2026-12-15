@@ -4,6 +4,9 @@
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @definitionId = dashboard-claims
+@otherDefinitionId = dashboard-unmonitored
+@aliceGroupId = PASTE_ALICE_GROUP_ID
+@supervisorId = PASTE_SUPERVISOR_USER_ID
 
 ### Login: configured-configurator
 # @name configuratorLogin
@@ -19,6 +22,22 @@ POST {{baseUrl}}/elsa/api/identity/login
 Content-Type: application/json
 
 { "username": "configured-requester", "password": "{{samplePassword}}" }
+
+
+### Login: configured-alice (reviews stage A)
+# @name aliceLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-alice", "password": "{{samplePassword}}" }
+
+
+### Login: configured-supervisor (monitors this workflow)
+# @name supervisorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-supervisor", "password": "{{samplePassword}}" }
 
 
 ### 1. Attribute configuration version 1, ACTIVE (Development only; the office API saves it there)
@@ -152,3 +171,203 @@ Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }
+
+
+### 6. A monitor group with the supervisor
+# @name monitors
+POST {{baseUrl}}/api/v1/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Dashboard monitors {{$guid}}", "add_users": ["{{supervisorId}}"] }
+
+
+### 7. The workflow, paired with attribute configuration version 1: A (alice) -> End
+# @name draft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "configuration": {
+    "start_stage": "A",
+    "monitor_groups": ["{{monitors.response.body.$.data.id}}"],
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true }, { "key": "region", "type": "String" } ],
+    "stages": [
+      {
+        "stage_key": "A", "stage_title": "Review",
+        "assignment": { "policy": "Bucket", "groups": ["{{aliceGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "kind": "End" } ]
+      }
+    ]
+  }
+}
+
+
+### 7b. Publish it
+POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 8. The requester raises a big EU claim and submits it at once
+# @name big
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}",
+  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 6000 }, { "attribute_key": "region", "attribute_value": "EU" } ] } ]
+}
+
+
+### 8b. ... and a small APAC claim
+# @name small
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}",
+  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 100 }, { "attribute_key": "region", "attribute_value": "APAC" } ] } ]
+}
+
+
+### 9. Alice's available tasks of this workflow, newest first: each with its instance number and the dashboard
+# attributes in the saved layout order (region, then claimAmount), with the submitted values.
+# @assert $.data.total_count == 2
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+# @assert $.data.items[0].attributes[0].attribute_key == region
+# @assert $.data.items[0].attributes[0].value == APAC
+# @assert $.data.items[0].attributes[1].display_name == Claim amount
+# @assert $.data.items[0].attributes[1].value == 100
+# @assert $.data.items[1].instance_number == {{big.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
+
+
+### 9b. Attribute filter (instance-search shape): only claims above 5000
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "include_total_count": true,
+  "filters": [ { "attribute_key": "claimAmount", "operator": "gt", "value": 5000 } ] }
+
+
+### 9c. One instance by its number
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "instance_number": "{{small.response.body.$.data.instance_number}}", "include_total_count": true }
+
+
+### 9d. Stage and a created_at range (both tasks are at stage A, created before 2100)
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "stage_key": "A", "created_to": "2100-01-01T00:00:00Z", "include_total_count": true }
+
+
+### 9e. A supervisor's scope all: every task of the workflows they monitor
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
+
+
+### 9e2. A second workflow the supervisor does NOT monitor: its attribute configuration, workflow and one claim
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{otherDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE",
+  "configuration": { "section": [ { "section_sequence": 1, "section_code": "CLAIM", "section_title": "Claim details", "attributes": [
+    { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+      "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false } ] } ] }
+}
+
+
+### 9e3.
+# @name otherDraft
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{otherDefinitionId}}",
+  "attr_config_version_id": 1,
+  "configuration": {
+    "start_stage": "A",
+    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
+    "stages": [
+      { "stage_key": "A", "stage_title": "Review", "assignment": { "policy": "Bucket", "groups": ["{{aliceGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "kind": "End" } ] }
+    ]
+  }
+}
+
+
+### 9e4.
+POST {{baseUrl}}/api/v1/workflow-configurations/{{otherDraft.response.body.$.data.workflow_definition_id}}/versions/{{otherDraft.response.body.$.data.workflow_version}}/publish
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+
+
+### 9e5.
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "save_type": "SUBMIT", "workflow_definition_id": "{{otherDefinitionId}}",
+  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 42 } ] } ] }
+
+
+### 9e6. Alice sees its task ...
+# @assert $.data.total_count == 1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{otherDefinitionId}}", "include_total_count": true }
+
+
+### 9e7. ... but the supervisor's scope all does not include a workflow they do not monitor
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_definition_id": "{{otherDefinitionId}}", "include_total_count": true }
+
+
+### 9f. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
+# @expect 403
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all" }
+
+
+### 9g. EXPECTED 400: unknown scope
+# @expect 400
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "everything" }

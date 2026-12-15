@@ -128,8 +128,11 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "APAC" } }
 
 ### B2. Who got it? (dan, assigned directly)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{apac.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{apac.response.body.$.data.id}}" }
 
 ### B3. EU claim (no rule matches)
 # @name eu
@@ -140,8 +143,11 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "EU", "note": "Taxi receipts" } }
 
 ### B4. Bob sees it as available: no owner, bob and dan share it
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{eu.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{eu.response.body.$.data.id}}" }
 
 
 #####################################################################
@@ -158,8 +164,11 @@ Content-Type: application/json
 
 ### C2. Bob finds the triage task
 # @name bigTriage
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{big.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{big.response.body.$.data.id}}" }
 
 ### C3. Bob claims it
 # @name bigClaim
@@ -190,8 +199,11 @@ Content-Type: application/json
 
 ### C7. Bob finds the triage task
 # @name lateTriage
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{late.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{late.response.body.$.data.id}}" }
 
 ### C8. Bob claims it
 # @name lateClaim
@@ -264,8 +276,11 @@ Content-Type: application/json
 
 ### E2. Bob finds the triage task
 # @name fixTriage
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{fix.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{fix.response.body.$.data.id}}" }
 
 ### E3. Bob claims it
 # @name fixClaim
@@ -284,8 +299,11 @@ Content-Type: application/json
 
 ### E5. The requester's correction task
 # @name correction
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=assigned&workflow_instance_id={{fix.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "assigned", "workflow_instance_id": "{{fix.response.body.$.data.id}}" }
 
 ### E6. EXPECTED 400: the new attributes replace the old ones, so a required one cannot be dropped ("'region' is required.")
 # @expect 400

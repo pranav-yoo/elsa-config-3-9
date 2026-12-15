@@ -73,7 +73,9 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 Assert.False(sent.Contains("PASTE_", StringComparison.Ordinal),
                     $"{filename} {name}: a PASTE_ placeholder is still unfilled; run Authentication.http to create the configured-* users and groups.");
                 // Tasks and finished states appear a moment after the command that causes them: retry until they do.
-                var isTaskList = method == "GET" && url.Contains("/api/v1/instance-management/tasks?", StringComparison.Ordinal);
+                // A list asserted to be empty must not wait for items.
+                var isTaskList = method == "POST" && url.EndsWith("/api/v1/instance-management/tasks", StringComparison.Ordinal)
+                    && !request.Template.Contains("# @assert $.data.total_count == 0", StringComparison.Ordinal);
                 var isTicketTasks = method == "GET" && url.EndsWith("/tasks", StringComparison.Ordinal);
                 JsonNode? result = null;
                 var status = 0;

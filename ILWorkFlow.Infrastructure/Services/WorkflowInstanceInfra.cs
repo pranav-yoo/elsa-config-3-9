@@ -64,11 +64,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant);
         if (!WorkflowAccess.CanListAll(me))
         {
-            // shortcut: reads every configuration row of the tenant, as TicketService.ListAsync does; index monitor groups if that grows.
-            var monitored = (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant)
-                    .Select(x => new { x.DefinitionId, x.ConfigurationJson }).ToListAsync(ct))
-                .Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
-                .Select(x => x.DefinitionId).Distinct().ToList();
+            var monitored = await MonitoredDefinitionsAsync(me, ct);
             query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
         }
         if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == request.WorkflowDefinitionId);
@@ -85,6 +81,31 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             .ToListAsync(ct);
         return new(items, total);
     }
+
+    // shortcut: reads every configuration row of the tenant; index monitor groups if that grows.
+    public async Task<IReadOnlyList<string>> MonitoredDefinitionsAsync(Caller me, CancellationToken ct) =>
+        (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant)
+            .Select(x => new { x.DefinitionId, x.ConfigurationJson }).ToListAsync(ct))
+        .Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
+        .Select(x => x.DefinitionId).Distinct().ToList();
+
+    public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
+        IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct)
+    {
+        var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && x.ElsaInstanceId != null);
+        if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
+        if (!string.IsNullOrWhiteSpace(instanceNumber)) query = query.Where(x => x.InstanceNumber == instanceNumber);
+        foreach (var filter in filters ?? [])
+        {
+            var matches = Matching(filter);
+            query = query.Where(x => matches.Any(v => v.InstanceNumber == x.InstanceNumber));
+        }
+        // shortcut: the ids are loaded into memory and sent back as one array parameter; fine for thousands, use a subquery beyond.
+        return await query.Select(x => x.ElsaInstanceId!).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
+        await db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!)).ToListAsync(ct);
 
     public async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
         await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");

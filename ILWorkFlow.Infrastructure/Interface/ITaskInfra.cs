@@ -1,13 +1,17 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Elsa.UserTasks.Models;
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 
 namespace ILWorkFlow.Infrastructure.Interface;
 
 /// <summary>Elsa's task manager for one caller; see TaskInfra.</summary>
 public interface ITaskInfra
 {
-    Task<UserTaskQueryResultDto?> QueryAsync(ClaimsPrincipal user, UserTaskQuery query, UserTaskQueryScopeKind scope, CancellationToken ct);
+    /// <summary>Elsa's task list for the caller's scope with <paramref name="filter"/> added. For scope All a caller Elsa does
+    /// not treat as a manager sees the tasks of <paramref name="monitoredDefinitions"/> only (403 when there are none).</summary>
+    Task<(IReadOnlyList<UserTaskSummary> Items, string? NextCursor, int? TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
+        UserTaskQueryScopeKind scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct);
     Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct);
     Task<UserTaskEventsResult?> GetEventsAsync(ClaimsPrincipal user, string taskId, string? cursor, int limit, CancellationToken ct);
     Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct);

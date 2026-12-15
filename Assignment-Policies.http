@@ -104,16 +104,25 @@ Content-Type: application/json
 { "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
 
 ### A6. Who got ticket 1? (alice)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{rrRun1.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{rrRun1.response.body.$.data.id}}" }
 
 ### A7. Who got ticket 2? (amy)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{rrRun2.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{rrRun2.response.body.$.data.id}}" }
 
 ### A8. Who got ticket 3? (bella)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{rrRun3.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{rrRun3.response.body.$.data.id}}" }
 
 
 #####################################################################
@@ -157,8 +166,11 @@ Content-Type: application/json
 { "workflow_definition_id": "{{bestAvailableDefinitionId}}", "correlation_id": "BA-{{$guid}}" }
 
 ### B4. Who got it? (the member with the fewest open tasks; ties go to the first in the list)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{baRun.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{baRun.response.body.$.data.id}}" }
 
 
 #####################################################################
@@ -201,8 +213,11 @@ Content-Type: application/json
 { "workflow_definition_id": "{{specificDefinitionId}}", "correlation_id": "SP-{{$guid}}" }
 
 ### C4. Who got it? (clara)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{specificRun.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{specificRun.response.body.$.data.id}}" }
 
 
 #####################################################################
@@ -253,8 +268,11 @@ Content-Type: application/json
 { "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 9000} }
 
 ### D4. Who got it? (dan, assigned directly; summary = stage_description)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{rulesHigh.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{rulesHigh.response.body.$.data.id}}" }
 
 ### D5. A 1200 claim (no rule matches)
 # @name rulesLow
@@ -266,8 +284,11 @@ Content-Type: application/json
 
 ### D6. Bob sees it in his available list: no owner, bob and dan share it as a pool
 # @name bobAvailable
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{rulesLow.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{rulesLow.response.body.$.data.id}}" }
 
 ### D7. Bob claims it (now only bob can complete it)
 # @name bobClaim
@@ -340,8 +361,11 @@ Content-Type: application/json
 
 ### E4. Bob's task
 # @name managerTasks
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=available&workflow_instance_id={{routingRun.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_instance_id": "{{routingRun.response.body.$.data.id}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -360,8 +384,11 @@ Content-Type: application/json
 { "action_key": "APPROVE", "data": {}, "expected_revision": {{managerClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### E6. Who has it now? (clara, stage CFO)
-GET {{baseUrl}}/api/v1/instance-management/tasks?scope=all&workflow_instance_id={{routingRun.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_instance_id": "{{routingRun.response.body.$.data.id}}" }
 
 
 #####################################################################

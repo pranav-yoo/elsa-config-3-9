@@ -33,14 +33,13 @@ export class ElsaService {
     return `${unsigned}.${b64url(new Uint8Array(sig))}`;
   }
 
-  /** GET /api/v1/instance-management/tasks — scope: assigned | available | history | all. */
+  /** POST /api/v1/instance-management/tasks — scope: assigned | available | history | all. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
     // "assigned" also returns completed history (paged); show only open work for the inbox tabs.
     // A chosen status chip overrides that default.
-    const status = statusFilter ? '&status=' + statusFilter
-      : scope === 'assigned' ? '&status=Assigned' : scope === 'available' ? '&status=Available' : '';
-    const res = await firstValueFrom(this.http.get<any>(
-      `/api/v1/instance-management/tasks?scope=${scope}${status}&include_total_count=true`, { headers: this.auth(token) }));
+    const status = statusFilter || (scope === 'assigned' ? 'Assigned' : scope === 'available' ? 'Available' : null);
+    const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks',
+      { scope, status, include_total_count: true }, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
