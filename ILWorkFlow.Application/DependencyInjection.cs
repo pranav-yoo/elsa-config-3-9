@@ -9,7 +9,6 @@ public static class DependencyInjection
     {
         services.AddScoped<WorkflowConfigurationValidator>();
         services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
-        services.AddScoped<TicketService>();
         services.AddScoped<TaskService>();
         services.AddScoped<WorkflowInstanceService>();
         services.AddScoped<GroupService>();

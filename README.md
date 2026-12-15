@@ -57,16 +57,22 @@ Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in u
 
 Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --launch-profile http -- --SwaggerPreview true` (business operations return 503).
 
-## How a ticket flows
+## How a workflow instance flows
 
 ```
 1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
 2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
-3. Requester     POST /api/v1/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
-4. Approver      GET  /api/v1/instance-management/tasks?scope=assigned                       the task shows the stage's buttons
-5. Approver      POST /api/v1/instance-management/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Participant   GET  /api/v1/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
+3. Requester     POST /api/v1/workflow-instances/save                    { "save_type": "SUBMIT", "workflow_definition_id": "...", "data": [...] }
+4. Approver      POST /api/v1/instance-management/tasks                  { "scope": "available" }: tasks with instance_number and dashboard attributes
+5. Approver      POST /api/v1/instance-management/tasks/{taskId}/claim   then POST /api/v1/instance-management/actions
+                                                                         { "instance_number": "...", "action_key": "APPROVE", "row_version": n }
+6. Participant   POST /api/v1/workflow-instances/get | /history          status COMPLETED; the history lists every submit and action
 ```
+
+Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
+configuration version, saved only once it is ACTIVE); `GET /api/v1/instance-management/dashboard-count?scope=mine|all` counts
+pending, assigned and completed tasks per workflow. `POST /api/v1/instance-management/cancel` ends a whole instance
+(configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
 shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
@@ -206,13 +212,12 @@ Published versions never change; running tickets keep the version they started w
     - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`monitor_groups`** (workflow): members read every ticket and task of the workflow; their role decides what else (a role
+- **`monitor_groups`** (workflow): members read every instance and task of the workflow; their role decides what else (a role
   with `user-tasks:assign`, such as Supervisor, may also assign, release and cancel; nobody completes through this list).
-- **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise tickets for this
+- **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise instances of this
   workflow; omitted, anyone whose role may submit. See `Monitors.http`.
-- **Ticket lists:** `POST /api/v1/tickets/search` with `{ "scope": "monitored" | "all", "attributes": {...}, "skip", "take" }`:
-  workflows you monitor, or every ticket (configurators), newest first with `total_count`; `attributes` keeps only tickets
-  with all those values (exact match, filtered in memory because Elsa stores them inside the workflow state); `GET /api/v1/tickets/{id}/tasks` lists a ticket's tasks for anyone who may read the ticket.
+- **Instance lists:** `POST /api/v1/workflow-instances/search` (filters on searchable attributes; monitors see the workflows
+  they monitor, configurators everything); a single instance's tasks: the task list with `instance_number`.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
   returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
 

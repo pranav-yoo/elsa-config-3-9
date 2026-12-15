@@ -1,32 +1,36 @@
-# Stage 3: Submit a ticket
+# Stage 3: Submit a workflow instance
 
-The requester calls `POST /api/v1/tickets` (`TicketsController` → `TicketService.StartAsync`). Try it with [Ticket-Workflow.http](../../Ticket-Workflow.http).
+The requester raises a workflow instance with `POST /api/v1/workflow-instances/save` (`WorkflowInstancesController` →
+`WorkflowInstanceService.SaveAsync`). A DRAFT only stores data; the first SUBMIT starts the Elsa instance. Try it with
+[Ticket-Workflow.http](../../Ticket-Workflow.http).
 
 ```http
-POST /api/v1/tickets
-{ "workflow_definition_id": "claims-v1", "correlation_id": "CLAIM-123", "attributes": { "claimAmount": 6000 } }
+POST /api/v1/workflow-instances/save
+{ "save_type": "SUBMIT", "workflow_definition_id": "claims-v1",
+  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 6000 } ] } ] }
 ```
 
-`attributes` is the ticket's business data. It is stored with every revision and shown on tasks; rules can route and assign on it.
+`data` follows the attribute configuration version the published workflow pairs with; the instance owns it (our tables),
+and Elsa gets a routing copy of the declared attributes.
 
 ## Checks before Elsa starts it
 
 | Check | Failure |
 |---|---|
 | Signed in; no `tenant` claim (default organization only) | 401 / 403 |
-| `StartTicketRequestValidator`: definition ID format, `attributes` is an object; body ≤ 1 MB | 400 / 413 |
-| Permission `workflows/definitions:execute` | 403 |
-| A **published** Elsa definition with this ID exists (this and the next two: `IWorkflowConfigurationService.GetPublishedAsync`) | 404 |
-| It was created through `/api/v1/workflow-configurations` | 403 |
-| Our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 409 |
-| `TicketAttributesValidator`: only the version's declared attributes, each of its type, required ones present | 400 |
+| `SaveInstanceRequestValidator`: save type, definition ID or instance number, row version; body ≤ 1 MB | 400 / 413 |
+| The caller may raise this workflow (`WorkflowAccess.CanRaise`: execute permission and requester groups) | 403 |
+| A **published** Elsa definition with this ID exists (`IWorkflowConfigurationService.GetPublishedAsync`) | 404 |
+| It was created through `/api/v1/workflow-configurations`; our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 403 / 409 |
+| `InstanceDataValidator`: sections and keys of the attribute configuration, mandatory values on SUBMIT | 400 |
+| `TicketAttributesValidator`: the declared routing attributes, each of its type | 400 |
 
-Then Elsa's `IWorkflowStarter` starts **exactly that definition version** (never a draft or a version published a moment
-later) with input `requesterId` = the caller's user ID from the token (the body cannot set it) and `attributes`.
+Then Elsa's `IWorkflowStarter` starts **exactly that definition version** with input `requesterId` = the caller's user ID
+from the token and the routing attributes; the instance number is the Elsa correlation id.
 
 ## Inside Elsa: `InitializeTicket` (first node)
 
-1. Reads `requesterId` (it must be present; `TicketService` set it) and `attributes` (empty object if missing).
+1. Reads `requesterId` (it must be present; the first submit set it) and `attributes` (empty object if missing).
 2. Writes the workflow **output** through `TicketState`:
    - `requesterId`
    - `attributes`, `attributeRevision = 1`, `attributeHistory = [{ revision: 1, attributes }]`

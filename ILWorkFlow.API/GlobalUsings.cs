@@ -1,7 +1,6 @@
 global using ILWorkFlow.Infrastructure.Authorization;
 global using ILWorkFlow.API.Middleware;
 global using ILWorkFlow.API.Common;
-global using ILWorkFlow.Contracts.Tickets;
 global using ILWorkFlow.Contracts.Users;
 global using ILWorkFlow.Contracts.Common;
 global using ILWorkFlow.Contracts.SharedContracts;
@@ -17,7 +16,6 @@ global using ILWorkFlow.Application.Interface;
 global using ILWorkFlow.Application.Services;
 global using ILWorkFlow.Application.Validator.WorkflowConfigurations;
 global using ILWorkFlow.Application.Validator.WorkflowInstances;
-global using ILWorkFlow.Application.Validator.Tickets;
 global using ILWorkFlow.Infrastructure.Persistence.Entities;
 global using ILWorkFlow.Infrastructure.Common;
 global using ILWorkFlow.Infrastructure.Interface;

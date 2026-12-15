@@ -42,6 +42,13 @@ Content-Type: application/json
 # A. Declare the attributes and the rules
 #####################################################################
 
+### Attribute configuration version 1 for {{definitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{definitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": [{"section_sequence": 1, "section_code": "MAIN", "section_title": "Main", "attributes": [{"sequence": 1, "attribute_key": "claimAmount", "display_name": "claimAmount", "data_type": "Decimal", "is_mandatory": true, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}, {"sequence": 2, "attribute_key": "region", "display_name": "region", "data_type": "Text", "is_mandatory": true, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}, {"sequence": 3, "attribute_key": "urgent", "display_name": "urgent", "data_type": "Boolean", "is_mandatory": false, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}, {"sequence": 4, "attribute_key": "incidentDate", "display_name": "incidentDate", "data_type": "Date", "is_mandatory": false, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}, {"sequence": 5, "attribute_key": "note", "display_name": "note", "data_type": "Text", "is_mandatory": false, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}]}]}}
+
 ### A1. Create
 # @name draft
 POST {{baseUrl}}/api/v1/workflow-configurations
@@ -50,6 +57,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "attributes": [
@@ -121,33 +129,33 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B1. APAC claim (the rule matches)
 # @name apac
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "APAC" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "APAC"}]}]}
 
 ### B2. Who got it? (dan, assigned directly)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{apac.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{apac.response.body.$.data.instance_number}}" }
 
 ### B3. EU claim (no rule matches)
 # @name eu
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "EU", "note": "Taxi receipts" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "EU"}, {"attribute_key": "note", "attribute_value": "Taxi receipts"}]}]}
 
 ### B4. Bob sees it as available: no owner, bob and dan share it
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{eu.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{eu.response.body.$.data.instance_number}}" }
 
 
 #####################################################################
@@ -156,11 +164,11 @@ Content-Type: application/json
 
 ### C1. A 15000 EU claim
 # @name big
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 15000, "region": "EU" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 15000}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
 ### C2. Bob finds the triage task
 # @name bigTriage
@@ -168,7 +176,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{big.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{big.response.body.$.data.instance_number}}" }
 
 ### C3. Bob claims it
 # @name bigClaim
@@ -179,23 +187,27 @@ Content-Type: application/json
 { "expected_revision": {{bigTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C4. Bob approves: claimAmount >= 10000 matches the first rule
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{bigTriage.response.body.$.data.items[0].id}}/complete
+# @name act1
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "APPROVE", "data": {}, "expected_revision": {{bigClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{"instance_number": "{{big.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{big.response.body.$.data.row_version}}}
 
 ### C5. Where is it now? (CFO, clara)
-GET {{baseUrl}}/api/v1/tickets/{{big.response.body.$.data.id}}
-Authorization: Bearer {{admin.response.body.$.accessToken}}
-
-### C6. A small claim for an incident in 2025
-# @name late
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/get
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 300, "region": "US", "incidentDate": "2025-06-01" } }
+{"instance_number": "{{big.response.body.$.data.instance_number}}"}
+
+### C6. A small claim for an incident in 2025
+# @name late
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 300}, {"attribute_key": "region", "attribute_value": "US"}, {"attribute_key": "incidentDate", "attribute_value": "2025-06-01"}]}]}
 
 ### C7. Bob finds the triage task
 # @name lateTriage
@@ -203,7 +215,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{late.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{late.response.body.$.data.instance_number}}" }
 
 ### C8. Bob claims it
 # @name lateClaim
@@ -214,53 +226,56 @@ Content-Type: application/json
 { "expected_revision": {{lateTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C9. Bob approves: not big, not urgent, but the incident date is before 2026, so the second rule matches
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{lateTriage.response.body.$.data.items[0].id}}/complete
+# @name act2
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "APPROVE", "data": {}, "expected_revision": {{lateClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{"instance_number": "{{late.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{late.response.body.$.data.row_version}}}
 
 ### C10. Where is it now? (AUDIT, dan)
-GET {{baseUrl}}/api/v1/tickets/{{late.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/workflow-instances/get
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"instance_number": "{{late.response.body.$.data.instance_number}}"}
 
 
 #####################################################################
 # D. EXPECTED 400: tickets whose attributes break the declaration
 #####################################################################
 
-### D1. EXPECTED 400: "Attribute 'claimAmmount' is not declared for this workflow." (and claimAmount is required)
+### D1. EXPECTED 400: claimAmmount is not an attribute of the configuration (and claimAmount is required)
 # @expect 400
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmmount": 800, "region": "EU" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
-### D2. EXPECTED 400: "'claimAmount' must be a number."
+### D2. EXPECTED 400: "'claimAmount' must be a number." (a numeric string such as "800" is accepted)
 # @expect 400
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": "800", "region": "EU" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": "lots"}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
 ### D3. EXPECTED 400: "'region' must be one of: EU, US, APAC."
 # @expect 400
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "UK" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "UK"}]}]}
 
 ### D4. EXPECTED 400: "'incidentDate' must be a date (yyyy-MM-dd)." and "'urgent' must be true or false."
 # @expect 400
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 800, "region": "EU", "incidentDate": "01/06/2025", "urgent": "yes" } }
-
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "EU"}, {"attribute_key": "incidentDate", "attribute_value": "01/06/2025"}, {"attribute_key": "urgent", "attribute_value": "yes"}]}]}
 
 #####################################################################
 # E. Correction: the resubmitted attributes are checked the same way
@@ -268,11 +283,11 @@ Content-Type: application/json
 
 ### E1. A claim bob will return
 # @name fix
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "attributes": { "claimAmount": 900, "region": "EU" } }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 900}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
 ### E2. Bob finds the triage task
 # @name fixTriage
@@ -280,7 +295,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{fix.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{fix.response.body.$.data.instance_number}}" }
 
 ### E3. Bob claims it
 # @name fixClaim
@@ -291,11 +306,12 @@ Content-Type: application/json
 { "expected_revision": {{fixTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### E4. Bob returns it to the requester
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{fixTriage.response.body.$.data.items[0].id}}/complete
+# @name act3
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "RETURN", "data": { "reason": "Add the incident date" }, "expected_revision": {{fixClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{"instance_number": "{{fix.response.body.$.data.instance_number}}", "action_key": "RETURN", "remark": "Add the incident date", "row_version": {{fix.response.body.$.data.row_version}}}
 
 ### E5. The requester's correction task
 # @name correction
@@ -303,26 +319,36 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "assigned", "workflow_instance_id": "{{fix.response.body.$.data.id}}" }
+{ "scope": "assigned", "instance_number": "{{fix.response.body.$.data.instance_number}}" }
 
-### E6. EXPECTED 400: the new attributes replace the old ones, so a required one cannot be dropped ("'region' is required.")
+### E6. EXPECTED 400: a correction sends the complete data again, so a required attribute cannot be dropped ("'region' is required.")
+# The requester corrects with a SUBMIT on the same instance (not a task button).
 # @expect 400
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{correction.response.body.$.data.items[0].id}}/complete
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "RESUBMIT", "data": { "attributes": { "claimAmount": 900, "incidentDate": "2026-02-10" } }, "expected_revision": {{correction.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{"save_type": "SUBMIT", "instance_number": "{{fix.response.body.$.data.instance_number}}", "row_version": {{act3.response.body.$.data.row_version}},
+ "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 900}, {"attribute_key": "incidentDate", "attribute_value": "2026-02-10"}]}]}
 
-### E7. Resubmit the full, valid set (202); triage opens again with attribute revision 2
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{correction.response.body.$.data.items[0].id}}/complete
+### E7. Submit the full, valid set; triage opens again
+# @name resubmit
+# @assert $.data.current_stage_key == A
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "RESUBMIT", "data": { "attributes": { "claimAmount": 900, "region": "EU", "incidentDate": "2026-02-10" } }, "expected_revision": {{correction.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{"save_type": "SUBMIT", "instance_number": "{{fix.response.body.$.data.instance_number}}", "row_version": {{act3.response.body.$.data.row_version}},
+ "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 900}, {"attribute_key": "region", "attribute_value": "EU"}, {"attribute_key": "incidentDate", "attribute_value": "2026-02-10"}]}]}
 
-### E8. The ticket: attributes, attribute_revision 2 and attribute_history
-GET {{baseUrl}}/api/v1/tickets/{{fix.response.body.$.data.id}}
+### E8. The instance's history: the first submit, bob's RETURN, and the correction's submit
+# @assert $.data[1].action == RETURN
+# @assert $.data[2].action == #SUBMIT
+POST {{baseUrl}}/api/v1/workflow-instances/history
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"instance_number": "{{fix.response.body.$.data.instance_number}}"}
 
 
 #####################################################################

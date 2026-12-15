@@ -52,6 +52,13 @@ Content-Type: application/json
 # A. RoundRobin: alice, amy, bella, then alice again, whatever their workload
 #####################################################################
 
+### Attribute configuration version 1 for {{roundRobinDefinitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{roundRobinDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": []}}
+
 ### A1. Create
 # @name rrDraft
 POST {{baseUrl}}/api/v1/workflow-configurations
@@ -60,6 +67,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{roundRobinDefinitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "stages": [
@@ -81,54 +89,61 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### A3. Ticket 1 (goes to alice)
 # @name rrRun1
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{roundRobinDefinitionId}}", "data": []}
 
 ### A4. Ticket 2 (goes to amy)
 # @name rrRun2
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{roundRobinDefinitionId}}", "data": []}
 
 ### A5. Ticket 3 (goes to bella)
 # @name rrRun3
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{roundRobinDefinitionId}}", "correlation_id": "RR-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{roundRobinDefinitionId}}", "data": []}
 
 ### A6. Who got ticket 1? (alice)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{rrRun1.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{rrRun1.response.body.$.data.instance_number}}" }
 
 ### A7. Who got ticket 2? (amy)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{rrRun2.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{rrRun2.response.body.$.data.instance_number}}" }
 
 ### A8. Who got ticket 3? (bella)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{rrRun3.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{rrRun3.response.body.$.data.instance_number}}" }
 
 
 #####################################################################
 # B. BestAvailable: the member with the fewest OPEN tasks right now (all workflows; finished work does not count).
 #    After section A, alice, amy and bella each have one more open task; the result depends on their other open work.
 #####################################################################
+
+### Attribute configuration version 1 for {{bestAvailableDefinitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{bestAvailableDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": []}}
 
 ### B1. Create
 # @name baDraft
@@ -138,6 +153,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{bestAvailableDefinitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "stages": [
@@ -159,23 +175,30 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### B3. Ticket
 # @name baRun
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{bestAvailableDefinitionId}}", "correlation_id": "BA-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{bestAvailableDefinitionId}}", "data": []}
 
 ### B4. Who got it? (the member with the fewest open tasks; ties go to the first in the list)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{baRun.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{baRun.response.body.$.data.instance_number}}" }
 
 
 #####################################################################
 # C. Specific without rules: the stage groups share the task, like Bucket (clara's group here).
 #####################################################################
+
+### Attribute configuration version 1 for {{specificDefinitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{specificDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": []}}
 
 ### C1. Create
 # @name specificDraft
@@ -185,6 +208,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{specificDefinitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "stages": [
@@ -206,24 +230,31 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### C3. Ticket
 # @name specificRun
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{specificDefinitionId}}", "correlation_id": "SP-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{specificDefinitionId}}", "data": []}
 
 ### C4. Who got it? (clara)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{specificRun.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{specificRun.response.body.$.data.instance_number}}" }
 
 
 #####################################################################
 # D. Specific with rules: claims above 5000 are assigned straight to dan (assign_to is a USER who is a member of the
 #    stage groups); any other claim goes to the bob + dan pool. If dan releases it, bob and dan can claim it.
 #####################################################################
+
+### Attribute configuration version 1 for {{rulesDefinitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{rulesDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": [{"section_sequence": 1, "section_code": "MAIN", "section_title": "Main", "attributes": [{"sequence": 1, "attribute_key": "claimAmount", "display_name": "claimAmount", "data_type": "Decimal", "is_mandatory": true, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}]}]}}
 
 ### D1. Create
 # @name rulesDraft
@@ -233,6 +264,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{rulesDefinitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
@@ -261,26 +293,26 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### D3. A 9000 claim (the rule matches)
 # @name rulesHigh
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 9000} }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{rulesDefinitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 9000}]}]}
 
 ### D4. Who got it? (dan, assigned directly; summary = stage_description)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{rulesHigh.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{rulesHigh.response.body.$.data.instance_number}}" }
 
 ### D5. A 1200 claim (no rule matches)
 # @name rulesLow
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{rulesDefinitionId}}", "correlation_id": "RULE-{{$guid}}", "attributes": {"claimAmount": 1200} }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{rulesDefinitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 1200}]}]}
 
 ### D6. Bob sees it in his available list: no owner, bob and dan share it as a pool
 # @name bobAvailable
@@ -288,7 +320,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{rulesLow.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{rulesLow.response.body.$.data.instance_number}}" }
 
 ### D7. Bob claims it (now only bob can complete it)
 # @name bobClaim
@@ -299,16 +331,23 @@ Content-Type: application/json
 { "expected_revision": {{bobAvailable.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### D8. Bob approves (202 Accepted)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{bobAvailable.response.body.$.data.items[0].id}}/complete
+# @name act1
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "APPROVE", "data": {}, "expected_revision": {{bobClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
-
+{"instance_number": "{{rulesLow.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{rulesLow.response.body.$.data.row_version}}}
 
 #####################################################################
 # E. Action rules: APPROVE normally ends the ticket, but a claim of 10000 or more goes to clara's CFO review first.
 #####################################################################
+
+### Attribute configuration version 1 for {{routingDefinitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{routingDefinitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": [{"section_sequence": 1, "section_code": "MAIN", "section_title": "Main", "attributes": [{"sequence": 1, "attribute_key": "claimAmount", "display_name": "claimAmount", "data_type": "Decimal", "is_mandatory": true, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}]}]}}
 
 ### E1. Create
 # @name routingDraft
@@ -318,6 +357,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{routingDefinitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
@@ -353,11 +393,11 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### E3. A 12000 claim
 # @name routingRun
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{routingDefinitionId}}", "correlation_id": "ROUTE-{{$guid}}", "attributes": {"claimAmount": 12000} }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{routingDefinitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 12000}]}]}
 
 ### E4. Bob's task
 # @name managerTasks
@@ -365,7 +405,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_instance_id": "{{routingRun.response.body.$.data.id}}" }
+{ "scope": "available", "instance_number": "{{routingRun.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -377,18 +417,19 @@ Content-Type: application/json
 {"expected_revision": {{managerTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### E5. Bob approves: the rule matches, so the ticket goes to CFO instead of ending
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{managerTasks.response.body.$.data.items[0].id}}/complete
+# @name act2
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "action_key": "APPROVE", "data": {}, "expected_revision": {{managerClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{"instance_number": "{{routingRun.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{routingRun.response.body.$.data.row_version}}}
 
 ### E6. Who has it now? (clara, stage CFO)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{routingRun.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{routingRun.response.body.$.data.instance_number}}" }
 
 
 #####################################################################

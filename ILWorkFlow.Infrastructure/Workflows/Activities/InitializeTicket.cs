@@ -9,7 +9,7 @@ public sealed class InitializeTicket : Activity
 {
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        // POST /api/v1/tickets has already validated the request and set the requester from the caller's token.
+        // The workflow instance's first submit (POST /api/v1/workflow-instances/save) has already validated the request and set the requester from the caller's token.
         TicketState.Initialize(context);
         await context.CompleteActivityAsync();
     }

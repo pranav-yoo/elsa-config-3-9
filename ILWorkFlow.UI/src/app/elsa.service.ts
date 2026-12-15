@@ -61,8 +61,16 @@ export class ElsaService {
     return this.command(token, task, 'assign', { user_id: userId, ...(reason ? { reason } : {}) });
   }
 
-  completeTask(token: string, task: any, actionKey: string, data: any = {}): Promise<any> {
-    return this.command(token, task, 'complete', { action_key: actionKey, data });
+  /** Press a stage button: POST /api/v1/instance-management/actions on the task's workflow instance (its reference is the
+   *  instance number), with the instance's current row_version. A requester's correction is a save, not a button. */
+  async completeTask(token: string, task: any, actionKey: string, data: any = {}): Promise<any> {
+    const headers = this.auth(token);
+    const instance = unwrap(await firstValueFrom(this.http.post<any>('/api/v1/workflow-instances/get',
+      { instance_number: task.reference }, { headers })));
+    return firstValueFrom(this.http.post('/api/v1/instance-management/actions', {
+      instance_number: task.reference, action_key: actionKey,
+      remark: data?.reason ?? data?.comment ?? null, row_version: instance.row_version,
+    }, { headers }));
   }
 
   /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */

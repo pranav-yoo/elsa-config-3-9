@@ -47,11 +47,11 @@ Legend:
 | `Authentication/`, `Authorization/`, `Groups/`, `Identity/`, `Workflows/` (with `Activities/` and `Rules/`) | Copy (new folders) |
 | `Common/ConfigurationJson.cs` | Copy (next to the office `ActorContext` and `Formatting`) |
 | `Interface/*` (all of ours: `I*Infra`, `IAttributeConfigurationLookup`, `ITaskPermissions`, `IMemberGroups`, `IAssignmentLoad`) | Copy. They don't clash with the office `IAttributeConfigurationInfra` or `IWorkflowInfra`. |
-| `Services/*` (all of ours: `*Infra`, `AttributeConfigurationLookup`) | Copy. `WorkflowConfigurationVersionInfra` is named that way so it doesn't clash with the office's unrelated `WorkFlowConfigurationInfra`. |
-| `Persistence/Entities/MemberGroup.cs`, `WorkflowConfiguration.cs`, `WorkflowInstanceRecord.cs` | Copy |
+| `Services/*` (all of ours: `*Infra`, `AttributeConfigurationLookup`), except `DevAttributeConfigurationSeed.cs` and its `Interface/IDevAttributeConfigurationSeed.cs` (Skip; remove their registration from `DependencyInjection.cs`) | Copy. `WorkflowConfigurationVersionInfra` is named that way so it doesn't clash with the office's unrelated `WorkFlowConfigurationInfra`. |
+| `Persistence/Entities/MemberGroup.cs`, `WorkflowConfiguration.cs`, `WorkflowInstanceRecord.cs`, `DashboardLayoutRecord.cs` | Copy |
 | `Persistence/Entities/AttributeConfiguration.cs` | Skip (office entity) |
-| `Persistence/UserTasks/` | Copy (Elsa user tasks on PostgreSQL) |
-| `Persistence/WorkFlowDbContext.cs` | **Merge**. Add our `DbSet`s (`WorkflowConfigurations`, `MemberGroups`, `MemberGroupUsers`, `WorkflowInstances`, `StageSubmissions`, `InstanceSearchIndex`) and their `OnModelCreating` blocks to the office context (`instance_number_counters` is used through raw SQL, so it needs no `DbSet`). Leave out our `AttributeConfiguration` block: the office maps that table already. |
+| `Persistence/UserTasks/` | Copy (Elsa user tasks on PostgreSQL; `ElsaTaskQuery` binds Elsa 3.10.3 internals and fails at startup if the Elsa version differs) |
+| `Persistence/WorkFlowDbContext.cs` | **Merge**. Add our `DbSet`s (`WorkflowConfigurations`, `MemberGroups`, `MemberGroupUsers`, `WorkflowInstances`, `StageSubmissions`, `InstanceSearchIndex`, `DashboardLayouts`) and their `OnModelCreating` blocks to the office context (`instance_number_counters` is used through raw SQL, so it needs no `DbSet`). Leave out our `AttributeConfiguration` block: the office maps that table already. |
 | `DependencyInjection.cs` | **Merge**. Ours is `AddInfrastructure(configuration, environment, swaggerPreview)`: Elsa, its PostgreSQL persistence, identity, user tasks, our DbContext, and every Infra. Paste its body into the office method, or keep ours as a second method and call both. |
 | `GlobalUsings.cs` | Merge |
 | `ILWorkFlow.Infrastructure.csproj` | **Merge** the package references: `Elsa`, `Elsa.Persistence.EFCore.PostgreSql`, `Elsa.Http`, `Elsa.Identity`, `Elsa.Workflows.Api`, `Elsa.UserTasks`, `Elsa.UserTasks.Persistence.EFCore.PostgreSql` (all 3.10.3), `FluentValidation` 12.1.1, and `<FrameworkReference Include="Microsoft.AspNetCore.App" />`. Infrastructure references only Contracts. |
@@ -60,7 +60,7 @@ Legend:
 
 | Path | Action |
 |---|---|
-| `Services/*` (`WorkflowConfigurationService`, `WorkflowInstanceService`, `TicketService`, `TaskService`, `UserService`, `RoleService`, `GroupService`) | Copy. They don't clash with the office `AttributeService` or `WorkFlowService`. |
+| `Services/*` (`WorkflowConfigurationService`, `WorkflowInstanceService`, `TaskService`, `DashboardLayoutService`, `UserService`, `RoleService`, `GroupService`) | Copy. They don't clash with the office `AttributeService` or `WorkFlowService`. |
 | `Interface/IWorkflowConfigurationService.cs` | Copy |
 | `Validator/<Feature>/` | Copy. The office validators move here too, which you do yourself. |
 | `Common/ValidationPatterns.cs` | Copy |
@@ -75,7 +75,7 @@ provider runs them, and Infrastructure cannot reference Application.
 
 | Path | Action |
 |---|---|
-| `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`) |
+| `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`), **except** `DevController.cs`: Skip. It exists only so the local samples can create attribute configurations, which the office API does. If an earlier copy brought `TasksController.cs` or `TicketsController.cs`, delete them. |
 | `Common/ApiResultHelper.cs` | Copy, **replacing** the office one |
 | `Common/TaskOutcomes.cs` | Copy |
 | `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `SwaggerSnakeCase.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`) |
@@ -93,7 +93,7 @@ provider runs them, and Infrastructure cannot reference Application.
 
 | Path | Action |
 |---|---|
-| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table). See `changelog-files/README.md`. |
+| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table; its status is already uppercase `ACTIVE` there). `06` gains a changeset that renames old `SUBMIT` audit rows to `#SUBMIT`; `07_dashboard_layouts.sql` is new. See `changelog-files/README.md`. |
 | `ILWorkFlow.UnitTests/`, `ILWorkFlow.Tests/` | Copy as new projects and add them to the solution |
 | `ILWorkFlow.UI/` | Copy if you want the Angular task UI (it only calls the HTTP API) |
 | `*.http` samples | Copy to the solution root (the live tests run them) |

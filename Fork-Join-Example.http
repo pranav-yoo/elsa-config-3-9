@@ -61,6 +61,13 @@ Content-Type: application/json
 
 { "username": "configured-dan", "password": "{{samplePassword}}" }
 
+### Attribute configuration version 1 for {{definitionId}} (Development only; in the office its API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"work_flow_definition_id": "{{definitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": []}}
+
 ### 2. Create the workflow
 # A's SEND lists three stage_keys, so B, C and D open together.
 # E has "join": "All": it opens only after B, C and D all approved. A REJECT (End) on B, C or D ends the ticket at once.
@@ -73,6 +80,7 @@ Content-Type: application/json
 
 {
   "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
     "stages": [
@@ -147,11 +155,11 @@ Authorization: Bearer {{admin.response.body.$.accessToken}}
 
 ### 4. Start a ticket (any signed-in user with execute permission; admin works)
 # @name run
-POST {{baseUrl}}/api/v1/tickets
+POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "correlation_id": "FORKJOIN-{{$guid}}" }
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": []}
 
 ### 5. Alice finds A
 # @name aTask
@@ -159,7 +167,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -171,11 +179,12 @@ Content-Type: application/json
 {"expected_revision": {{aTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 6. Alice sends A (opens B, C and D together)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{aTask.response.body.$.data.items[0].id}}/complete
+# @name act1
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{aClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "SEND", "row_version": {{run.response.body.$.data.row_version}}}
 
 ### 7. Bob finds B
 # @name bTask
@@ -183,7 +192,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -195,11 +204,12 @@ Content-Type: application/json
 {"expected_revision": {{bTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 8. Bob approves B (E stays closed: it waits for C and D too)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{bTask.response.body.$.data.items[0].id}}/complete
+# @name act2
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{bClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act1.response.body.$.data.row_version}}}
 
 ### 9. Clara finds C
 # @name cTask
@@ -207,7 +217,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -219,11 +229,12 @@ Content-Type: application/json
 {"expected_revision": {{cTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 10. Clara approves C
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{cTask.response.body.$.data.items[0].id}}/complete
+# @name act3
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{cClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act2.response.body.$.data.row_version}}}
 
 ### 11. Dan finds D
 # @name dTask
@@ -231,7 +242,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -244,18 +255,19 @@ Content-Type: application/json
 
 ### 11R. OPTIONAL fail fast: Dan rejects D instead of approving
 # The ticket ends immediately (REJECT goes to End) and nobody gets E. Start a new ticket (request 4) to continue.
-# POST {{baseUrl}}/api/v1/instance-management/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
+# POST {{baseUrl}}/api/v1/instance-management/actions
 # Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expected_revision": {{dClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "REJECT", "data": { "reason": "Too risky" } }
+# {"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "REJECT", "remark": "Too risky", "row_version": {{act3.response.body.$.data.row_version}}}
 
 ### 12. Dan approves D (the last of B, C and D: E opens now)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{dTask.response.body.$.data.items[0].id}}/complete
+# @name act5
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{danLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{dClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act3.response.body.$.data.row_version}}}
 
 ### 13. Amy finds E
 # @name eTask
@@ -263,7 +275,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -275,11 +287,12 @@ Content-Type: application/json
 {"expected_revision": {{eTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 14. Amy sends E (opens F and G together)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{eTask.response.body.$.data.items[0].id}}/complete
+# @name act6
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{amyLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{eClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "SEND", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "SEND", "row_version": {{act5.response.body.$.data.row_version}}}
 
 ### 15. Bella finds F
 # @name fTask
@@ -287,7 +300,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -304,7 +317,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -317,25 +330,26 @@ Content-Type: application/json
 
 ### 17A. Bella approves F first (S opens now and G is cancelled)
 # To let G win instead, run 17B on a fresh ticket and skip this request.
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{fTask.response.body.$.data.items[0].id}}/complete
+# @name act7
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{bellaLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{fClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act6.response.body.$.data.row_version}}}
 
 ### 17B. OPTIONAL: Bob approves G first instead of F
-# POST {{baseUrl}}/api/v1/instance-management/tasks/{{gTask.response.body.$.data.items[0].id}}/complete
+# POST {{baseUrl}}/api/v1/instance-management/actions
 # Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
 # Content-Type: application/json
 #
-# { "expected_revision": {{gClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+# {"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act7.response.body.$.data.row_version}}}
 
 ### 18. Inspect all task statuses (G shows as closed, not Assigned)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "all", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 ### 19. Alice finds S
 # @name sTask
@@ -343,7 +357,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "workflow_instance_id": "{{run.response.body.$.data.id}}" }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
@@ -355,13 +369,17 @@ Content-Type: application/json
 {"expected_revision": {{sTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 20. Alice approves S (ends the ticket)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{sTask.response.body.$.data.items[0].id}}/complete
+# @name act9
+POST {{baseUrl}}/api/v1/instance-management/actions
 Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "expected_revision": {{sClaim.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
+{"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act7.response.body.$.data.row_version}}}
 
 ### 21. Read the result
-# data.status Finished; data.last_decision is the last action pressed (APPROVE).
-GET {{baseUrl}}/api/v1/tickets/{{run.response.body.$.data.id}}
+# data.status COMPLETED; the history lists every action pressed (APPROVE).
+POST {{baseUrl}}/api/v1/workflow-instances/get
 Authorization: Bearer {{admin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{"instance_number": "{{run.response.body.$.data.instance_number}}"}

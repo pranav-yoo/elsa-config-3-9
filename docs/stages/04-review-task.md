@@ -42,12 +42,12 @@ Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Re
 
 | Request | Purpose |
 |---|---|
-| `GET /api/v1/instance-management/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
+| `POST /api/v1/instance-management/tasks` | Lists (`scope` assigned, available = tasks I could claim, history, all), with filters, `instance_number` and dashboard attributes |
 | `GET /api/v1/instance-management/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
 | `GET /api/v1/instance-management/tasks/{id}/events` | Audit trail |
 | `POST /api/v1/instance-management/tasks/{id}/claim` / `release` | Take or give back a bucket task |
 | `POST /api/v1/instance-management/tasks/{id}/assign` | Reassign (owner or supervisor) |
-| `POST /api/v1/instance-management/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
+| `POST /api/v1/instance-management/actions` | Press a button on the instance: `{ instance_number, action_key, remark?, row_version }` (the holder of the stage's task) |
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a

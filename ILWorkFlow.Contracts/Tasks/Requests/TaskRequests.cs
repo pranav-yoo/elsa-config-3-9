@@ -10,13 +10,9 @@ public sealed record TaskCommandRequest([Required] int? ExpectedRevision, [Requi
 public sealed record AssignTaskRequest(
     [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
-/// <summary>Press a task button. <c>ActionKey</c> is a key configured on the stage (or RESUBMIT); <c>Data</c> carries the reason or comment.</summary>
-public sealed record CompleteTaskRequest(
-    [Required] string ActionKey, JsonElement? Data, [Required] int? ExpectedRevision, [Required] string OperationId);
-
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: assigned | available | history | all (all: every task
 /// for a configurator, the monitored workflows' tasks for a supervisor). status: an Elsa task status. Filters combine with
-/// AND; workflow_instance_id is the Elsa instance id; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.</summary>
+/// AND; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.</summary>
 public sealed record TaskListRequest(
     string? Scope = "assigned",
     string? Status = null,
@@ -26,7 +22,6 @@ public sealed record TaskListRequest(
     string? WorkflowDefinitionId = null,
     string? InstanceNumber = null,
     string? StageKey = null,
-    string? WorkflowInstanceId = null,
     DateTimeOffset? CreatedFrom = null,
     DateTimeOffset? CreatedTo = null,
     IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null);

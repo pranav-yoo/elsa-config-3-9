@@ -33,7 +33,7 @@ One role per user. The code checks permissions, never role names (`TaskPermissio
 
 `Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
 login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
-`/api/v1/workflow-configurations`, `/api/v1/tickets`, `/api/v1/instance-management/tasks` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
+`/api/v1/workflow-configurations`, `/api/v1/workflow-instances`, `/api/v1/instance-management`, `/api/v1/dashboard-layouts` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
 groups, not roles: `monitor_groups` and `requester_groups` in the configuration (`WorkflowAccess` for tickets,
 `TaskAccessPolicy` for tasks).
 

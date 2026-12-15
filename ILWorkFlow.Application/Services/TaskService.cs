@@ -15,7 +15,6 @@ namespace ILWorkFlow.Application.Services;
 /// this adds ours: review attributes only travel through the workflow-instances API, so every change leaves an audit row.</summary>
 public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instances, IDashboardLayoutInfra layouts, IAttributeConfigurationLookup attributeConfigurations)
 {
-    private static readonly JsonElement EmptyData = JsonSerializer.SerializeToElement(new { });
 
     private static readonly UserTaskQueryScopeKind[] Scopes =
         [UserTaskQueryScopeKind.Assigned, UserTaskQueryScopeKind.Available, UserTaskQueryScopeKind.History, UserTaskQueryScopeKind.All];
@@ -40,7 +39,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         {
             Limit = Math.Clamp(request.Limit, 1, 100), Cursor = request.Cursor, IncludeTotalCount = request.IncludeTotalCount,
             Statuses = status is { } s ? [s] : [], Sort = "created", Descending = true,
-            WorkflowDefinitionId = request.WorkflowDefinitionId, WorkflowInstanceId = request.WorkflowInstanceId,
+            WorkflowDefinitionId = request.WorkflowDefinitionId,
             TaskType = request.StageKey is { Length: > 0 } stage ? TicketReview.StageTaskType(stage) : null,
         };
         var (items, nextCursor, total) = await tasks.ListAsync(user, query, scope, filter, monitored, ct);
@@ -119,14 +118,4 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
 
     public Task<UserTaskOperationResult> AssignAsync(ClaimsPrincipal user, string taskId, AssignTaskRequest request, CancellationToken ct) =>
         tasks.AssignAsync(user, taskId, request.ExpectedRevision!.Value, request.UserId!, request.Reason!, request.OperationId, ct);
-
-    /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
-    public Task<UserTaskOperationResult> CompleteAsync(ClaimsPrincipal user, string taskId, CompleteTaskRequest request, CancellationToken ct)
-    {
-        // A review that changes the routing attributes must leave an audit row: only the workflow-instances API sends them.
-        if (request.Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("attributes", out _)
-            && !string.Equals(request.ActionKey, TaskActionKeys.Resubmit, StringComparison.OrdinalIgnoreCase))
-            throw Errors.Validation("Review decisions take no attributes here; use POST /api/v1/instance-management/actions.");
-        return tasks.CompleteAsync(user, taskId, request.ExpectedRevision!.Value, request.OperationId, request.ActionKey!, request.Data ?? EmptyData, ct);
-    }
 }

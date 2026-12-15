@@ -76,7 +76,6 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 // A list asserted to be empty must not wait for items.
                 var isTaskList = method == "POST" && url.EndsWith("/api/v1/instance-management/tasks", StringComparison.Ordinal)
                     && !request.Template.Contains("# @assert $.data.total_count == 0", StringComparison.Ordinal);
-                var isTicketTasks = method == "GET" && url.EndsWith("/tasks", StringComparison.Ordinal);
                 JsonNode? result = null;
                 var status = 0;
                 var waiting = true;
@@ -84,18 +83,15 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 {
                     (status, result) = await RawAsync(method, url, headers, body, request.Expected);
                     waiting = (isTaskList && result?["data"]?["items"]?.AsArray().Count == 0)
-                        || (isTicketTasks && result?["data"]?.AsArray().Count == 0)
-                        || (FinishedNames.Contains(name) && (string?)result?["data"]?["status"] != "Finished");
+                        || (FinishedNames.Contains(name) && (string?)result?["data"]?["status"] != "COMPLETED");
                     if (waiting) await Task.Delay(100, TestContext.Current.CancellationToken);
                 }
                 Assert.False(waiting, $"{filename} {name}: the expected task or finished state never appeared.");
-                if (name == "startTicket") Assert.Equal("Suspended", (string)result!["data"]!["sub_status"]!);
                 foreach (var (path, expected) in HttpFile.Assertions(request, variables, responses))
                     Assert.True(HttpFile.Read(result, path) == expected, $"{filename} {name}: {path} is {HttpFile.Read(result, path)}, expected {expected}");
                 responses[name] = result;
                 count++;
 
-                if (FinishedNames.Contains(name)) Assert.Equal("APPROVE", (string)result!["data"]!["last_decision"]!);
                 output.WriteLine($"PASS {filename}: {name} HTTP {status}");
             }
         }

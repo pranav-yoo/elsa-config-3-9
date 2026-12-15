@@ -116,7 +116,7 @@ public sealed class WorkflowConfigurationVersionInfra(
             throw new DomainException(ErrorCode.Conflict, "A newer version exists: publish or update that one instead of unpublishing this.");
 
         // shortcut: an instance started between this count and the retract is not seen; take the definition lock in
-        // WorkflowInstanceService and TicketService too if unpublishing ever happens under load.
+        // WorkflowInstanceService too if unpublishing ever happens under load.
         var running = await elsaInstances.CountAsync(new WorkflowInstanceFilter
             { DefinitionVersionId = row.DefinitionVersionId, WorkflowStatus = Elsa.Workflows.WorkflowStatus.Running }, ct);
         var pinned = await db.WorkflowInstances.CountAsync(x => x.DefinitionVersionId == row.DefinitionVersionId

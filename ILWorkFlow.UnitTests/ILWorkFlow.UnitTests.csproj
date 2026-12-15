@@ -31,7 +31,6 @@
     <Using Include="ILWorkFlow.Application.Services" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowConfigurations" />
     <Using Include="ILWorkFlow.Application.Validator.WorkflowInstances" />
-    <Using Include="ILWorkFlow.Application.Validator.Tickets" />
     <Using Include="ILWorkFlow.Contracts.Common" />
     <Using Include="ILWorkFlow.Contracts.Enums.WorkFlowEnum" Static="true" />
     <Using Include="ILWorkFlow.Contracts.WorkflowConfigurations.Model" />

@@ -96,9 +96,6 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return await manager.AssignAsync("", taskId, new(expectedRevision, assignee, reason, operationId), await ActorAsync(user, ct), ct);
     }
 
-    public async Task<UserTaskOperationResult> CompleteAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, string actionKey, JsonElement data, CancellationToken ct) =>
-        await manager.CompleteAsync("", taskId, new(expectedRevision, operationId, actionKey, data), await ActorAsync(user, ct), ct);
-
     private async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
         await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
 }

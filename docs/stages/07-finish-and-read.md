@@ -8,8 +8,8 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 ## Reading
 
 ```http
-GET  /api/v1/tickets/{ticketId}          → status, sub_status and the ticket output below (`TicketService`, mapped by `TicketState.ToResponse`)
-GET  /api/v1/tickets/{ticketId}/journal  → every step Elsa recorded (IWorkflowExecutionLogStore), oldest first; skip/take
+POST /api/v1/workflow-instances/get      → the instance: status, current stage, submitted and draft data
+POST /api/v1/workflow-instances/history  → every submit, action and cancel, oldest first (our audit)
 GET  /api/v1/instance-management/tasks/{taskId}/events       → the audit trail of one task
 ```
 
@@ -26,11 +26,11 @@ Workflow output (written through `TicketState`):
 
 ## Who may read an instance: `WorkflowAccessService.CanReadInstanceAsync`
 
-`GET /api/v1/tickets/{id}` returns a ticket only when this returns true (otherwise 404). The checks, in order:
+`POST /api/v1/workflow-instances/get` returns a started instance to anyone but its creator and configurators only when this returns true (otherwise 404). The checks, in order:
 
 1. The instance exists and belongs to the caller's organization (otherwise 404, never 403, so IDs are not confirmed).
 2. `WorkflowAccess.CanRead` (pure, unit tested in `WorkflowAccessTests`): configurators, the requester, or a member of
    the version's `monitor_groups` (from the user's `groups` claims) → yes. The same module answers who may raise
-   (`CanSubmit`, `CanRaise`) and list (`CanListAll`, `IsMonitor`) tickets for `TicketService`.
+   (`CanSubmit`, `CanRaise`) and list (`CanListAll`, `IsMonitor`) instances.
 3. Anyone who has, could claim, or once handled one of its tasks → yes. This asks Elsa's task repository with the
    user's own scope and `Limit = 1`; it never loads all tasks.

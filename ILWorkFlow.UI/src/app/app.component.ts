@@ -83,7 +83,7 @@ export class AppComponent implements OnInit {
     finally { this.busy.set(false); }
   }
 
-  /** Re-read for the latest revision, then POST /complete with the chosen action. */
+  /** Re-read the task, then press the chosen action on its instance (POST /actions). */
   async submit(d: Decision) {
     const id = this.detail()?.id;
     if (!id) return;
@@ -93,7 +93,7 @@ export class AppComponent implements OnInit {
       const fresh = await this.elsa.getTask(this.token(), id);
       await this.elsa.completeTask(this.token(), fresh, d.action.key, d.data);
       this.detail.set(null);
-      await new Promise(r => setTimeout(r, 1200)); // 202: the next task appears shortly
+      await new Promise(r => setTimeout(r, 1200)); // the next task appears shortly
     } catch (e) { this.fail(d.action.label + ' failed', e); }
     finally { this.busy.set(false); }
     const err = this.error();

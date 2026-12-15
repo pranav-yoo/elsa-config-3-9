@@ -16,8 +16,8 @@ Configurator token
   -> native Elsa draft / publish services
 
 Requester token
-  -> POST /api/v1/tickets
-  -> TicketService: authenticate, validate, pin version, requester from the token
+  -> POST /api/v1/workflow-instances/save (SUBMIT)
+  -> WorkflowInstanceService: authenticate, validate the data, pin version, requester from the token
   -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
   -> generated flowchart
@@ -59,7 +59,7 @@ Approver token
 - Application `id`: numeric configuration record ID. Omitted/null/zero creates; positive updates a draft.
 - `definitionId`: stable Elsa workflow family ID; use this in native execute URLs.
 - `definitionVersionId`: exact native definition version linked to a configuration snapshot.
-- `definitionVersion`: native numeric version that `POST /api/v1/tickets` starts.
+- `definitionVersion`: native numeric version that a workflow instance's first submit starts.
 - `workflowState.id`: the submitted ticket/workflow instance ID.
 - Task `id`: one stage visit's human task. Returning to A creates another task, not a reset of the old task.
 - `operationId`: one native task command UUID. Reuse the original command body for a retry.
@@ -72,7 +72,7 @@ Approver token
 
 `PublishAsync` takes a PostgreSQL advisory transaction lock per workflow family. This serializes saves, new versions and publishes across application processes. It does not serialize unrelated workflows.
 
-Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/v1/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/v1/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
+Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. A workflow instance's submit refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through a workflow instance submit. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
 
 Elsa normalizes serialized drafts. Hash the representation read back from its native store, not the pre-save JSON text. The hash is an integrity check against accidental raw edits, not an authorization secret. Trusted administrators/SDK callers must still follow the configuration boundary.
 
@@ -98,7 +98,7 @@ Middleware runs after authentication/authorization and before native Elsa handle
 
 `SwaggerPreview=true` is Development-only documentation mode. Elsa's migrations are skipped. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
-`TicketService.StartAsync` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
+`WorkflowInstanceService.SaveAsync` validates before an Elsa instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 

@@ -80,11 +80,4 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
     public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct) =>
         TaskOutcomes.From(await service.AssignAsync(User, taskId, request, ct));
-
-    /// <summary>Press a task button. Elsa validates the data with the task's form provider.</summary>
-    [HttpPost("tasks/{taskId}/complete")]
-    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
-    [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
-    public async Task<IActionResult> Complete(string taskId, CompleteTaskRequest request, CancellationToken ct) =>
-        TaskOutcomes.From(await service.CompleteAsync(User, taskId, request, ct));
 }

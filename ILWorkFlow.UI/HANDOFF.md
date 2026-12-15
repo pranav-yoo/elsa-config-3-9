@@ -32,15 +32,16 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 ## Task API (`/api/v1/instance-management/tasks`, all properties and query names are snake_case)
 | Call | Notes |
 |---|---|
-| `GET /api/v1/instance-management/tasks?scope=&status=&include_total_count=true` | Returns `{items:[...]}`. scope: assigned, available, history, all |
+| `POST /api/v1/instance-management/tasks` | Body `{scope, status?, include_total_count?, cursor?, limit?, workflow_definition_id?, instance_number?, stage_key?, created_from?, created_to?, filters?}`. Returns `{items:[...], next_cursor, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
 | `GET /api/v1/instance-management/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
 | `GET /api/v1/instance-management/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
 | `POST /api/v1/instance-management/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
 | `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
-| `POST /api/v1/instance-management/tasks/{id}/complete` | `{action_key, data, expected_revision, operation_id}` |
+| `POST /api/v1/instance-management/actions` | Press a stage button: `{instance_number, action_key, remark?, row_version}`. The instance number is the task's `reference`; read `row_version` with `POST /api/v1/workflow-instances/get` first. Returns the instance (200). |
+| `GET /api/v1/instance-management/dashboard-count?scope=mine\|all` | `{workflows: [{workflow_definition_id, workflow_name, pending_count, assigned_count, completed_count}]}` |
 
-- Commands return 202 (accepted; the next task appears shortly, so wait about 1.2 s then reload) or 409 (conflict; reload and retry).
+- Task commands (claim, release, assign) return 202 (accepted; wait about 1.2 s then reload) or 409 (conflict; reload and retry). An action returns the instance, or 409 when `row_version` is stale (read the instance again).
 - `operation_id` is a fresh GUID per call (`crypto.randomUUID()`). `expected_revision` is the task's `revision`; read the task right before sending.
 - Responses are snake_case. `ElsaService` converts keys to camelCase with a recursive `camel()` helper, except `data` (ticket attributes such as `claimAmount` keep their names). Components only see camelCase.
 - Example task keys after conversion: `id, title, summary, status, assignee{displayName}, workflowInstanceId, createdAt, revision, actions[{key,label}], allowedActions[], data, workflow{definitionName}`.
@@ -60,13 +61,13 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
   - **History** lists events (type, time, reason).
   - Errors from the server are shown inside the drawer.
 
-## Complete payloads (server validation, `TaskDecisionValidator`)
-| Action key (case-insensitive match in UI) | `data` |
+## Action remarks (server validation)
+| Action key (case-insensitive match in UI) | `remark` |
 |---|---|
-| APPROVE | `{}` or `{"comment": "..."}`. No other fields |
-| REJECT | `{"reason": "..."}`. Reason is required and non-empty |
-| RESUBMIT | `{"attributes": {...}}`. Complete attribute object, nothing else |
-| any other key | `{"reason": "..."}` if given, otherwise `{}` |
+| APPROVE | optional |
+| REJECT, or any action with `require_reason` | required and non-empty |
+| RESUBMIT | not an action: the requester corrects with `POST /api/v1/workflow-instances/save` (`save_type: SUBMIT`, the whole data, `instance_number`, `row_version`) |
+| any other key | optional |
 
 ## Files
 ```
@@ -97,7 +98,7 @@ npm.cmd start        # http://localhost:4200, API must be running in Development
 ## Pending: member groups (API changed)
 
 Configurations now name member groups instead of users: `assignment.groups`, `monitor_groups` and `requester_groups`
-(see the README, "Groups and users"). Users have exactly one role (`role`); monitors can list tickets with
-`POST /api/v1/tickets/search` (`{ "scope": "monitored", "attributes": {...} }`) and a ticket's tasks with `GET /api/v1/tickets/{id}/tasks`. This UI does not edit configurations,
+(see the README, "Groups and users"). Users have exactly one role (`role`); monitors can search instances with
+`POST /api/v1/workflow-instances/search` and list an instance's tasks with the task list's `instance_number` filter. This UI does not edit configurations,
 so nothing breaks; group and user management screens (`GET`/`POST /api/v1/groups`, `GET`/`POST /api/v1/users`) are still to
 be built. Task inboxes are unchanged: group members see a group's tasks under "available" and claim them.
