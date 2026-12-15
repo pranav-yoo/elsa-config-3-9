@@ -9,7 +9,7 @@ public sealed record HttpFileRequest(string Name, string Template, int[] Expecte
 /// <summary>
 /// Reads the MAIN SEQUENCE (everything before <c># END MAIN SEQUENCE</c>, or the whole file) of a <c>.http</c> file: every
 /// request, named or not (unnamed ones are called "#n", n = section number), with <c># @expect</c> statuses. It
-/// expands <c>{{variable}}</c>, <c>{{$guid}}</c> and <c>{{name.response.body.$.path[0].x}}</c> references.
+/// <c># @assert $.path == value</c> checks (value may use references), and expands <c>{{variable}}</c>, <c>{{$guid}}</c> and <c>{{name.response.body.$.path[0].x}}</c> references.
 /// </summary>
 public sealed partial class HttpFile
 {
@@ -63,6 +63,28 @@ public sealed partial class HttpFile
         return (line.Groups[1].Value, line.Groups[2].Value, headers, body);
     }
 
+    /// <summary>The request's <c># @assert $.path == value</c> lines, with references in the value expanded.</summary>
+    public static IReadOnlyList<(string Path, string Expected)> Assertions(
+        HttpFileRequest request, IReadOnlyDictionary<string, string> variables, IReadOnlyDictionary<string, JsonNode?> responses) =>
+        AssertRegex().Matches(request.Template)
+            .Select(m => (m.Groups[1].Value, ReferenceRegex().Replace(m.Groups[2].Value.Trim(), r => Substitute(r.Groups[1].Value, variables, responses))))
+            .ToList();
+
+    /// <summary>The value at <paramref name="path"/> (<c>$.a.b[0].c</c>) as text: strings bare, null as "null", else JSON.</summary>
+    public static string Read(JsonNode? node, string path)
+    {
+        foreach (Match segment in PathRegex().Matches(path.TrimStart('$', '.')))
+            node = segment.Groups[2].Success ? node?[int.Parse(segment.Groups[2].Value)] : node?[segment.Groups[1].Value];
+        return Text(node);
+    }
+
+    private static string Text(JsonNode? value) => value switch
+    {
+        null => "null",
+        JsonValue v when v.TryGetValue<string>(out var s) => s,
+        _ => value.ToJsonString(),
+    };
+
     private static string Substitute(string expression, IReadOnlyDictionary<string, string> variables, IReadOnlyDictionary<string, JsonNode?> responses)
     {
         if (expression == "$guid") return Guid.NewGuid().ToString();
@@ -72,12 +94,7 @@ public sealed partial class HttpFile
         var value = responses[parts[0]];
         foreach (Match segment in PathRegex().Matches(parts[1]))
             value = segment.Groups[2].Success ? value![int.Parse(segment.Groups[2].Value)] : value![segment.Groups[1].Value];
-        return value switch
-        {
-            null => "null",
-            JsonValue v when v.TryGetValue<string>(out var s) => s,
-            _ => value.ToJsonString(),
-        };
+        return Text(value);
     }
 
     [GeneratedRegex(@"^@(\w+)\s*=\s*(.*)$", RegexOptions.Multiline)]
@@ -91,6 +108,9 @@ public sealed partial class HttpFile
 
     [GeneratedRegex(@"^# @expect ([\d ]+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ExpectRegex();
+
+    [GeneratedRegex(@"^# @assert (\$\S*) == (.*?)\r?$", RegexOptions.Multiline)]
+    private static partial Regex AssertRegex();
 
     [GeneratedRegex(@"\{\{(.*?)\}\}")]
     private static partial Regex ReferenceRegex();

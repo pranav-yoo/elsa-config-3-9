@@ -31,6 +31,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     [InlineData("Users.http")]
     [InlineData("Roles.http")]
     [InlineData("Monitors.http")]
+    [InlineData("Dashboard.http")]
     public async Task Sample_runs_end_to_end(string files)
     {
         LiveSettings.Require();
@@ -87,6 +88,8 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
                 }
                 Assert.False(waiting, $"{filename} {name}: the expected task or finished state never appeared.");
                 if (name == "startTicket") Assert.Equal("Suspended", (string)result!["data"]!["sub_status"]!);
+                foreach (var (path, expected) in HttpFile.Assertions(request, variables, responses))
+                    Assert.True(HttpFile.Read(result, path) == expected, $"{filename} {name}: {path} is {HttpFile.Read(result, path)}, expected {expected}");
                 responses[name] = result;
                 count++;
 

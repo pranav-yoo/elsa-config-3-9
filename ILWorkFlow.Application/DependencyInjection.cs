@@ -13,6 +13,7 @@ public static class DependencyInjection
         services.AddScoped<TaskService>();
         services.AddScoped<WorkflowInstanceService>();
         services.AddScoped<GroupService>();
+        services.AddScoped<DashboardLayoutService>();
         services.AddScoped<UserService>();
         services.AddScoped<RoleService>();
         return services;

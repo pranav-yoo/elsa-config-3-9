@@ -1,0 +1,154 @@
+# Dashboard: the dashboard layout (the order of a workflow's for_dashboard attributes), the task list with those
+# attributes, the dashboard count, and cancel. Run Authentication.http first. Lines "# @assert $.path == value" are
+# checked by the live tests (ILWorkFlow.Tests) against that request's response.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+@definitionId = dashboard-claims
+
+### Login: configured-configurator
+# @name configuratorLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-configurator", "password": "{{samplePassword}}" }
+
+
+### Login: configured-requester
+# @name requesterLogin
+POST {{baseUrl}}/elsa/api/identity/login
+Content-Type: application/json
+
+{ "username": "configured-requester", "password": "{{samplePassword}}" }
+
+
+### 1. Attribute configuration version 1, ACTIVE (Development only; the office API saves it there)
+# Dashboard attributes: claimAmount, region. note is not for the dashboard.
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "status": "ACTIVE",
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1, "section_code": "CLAIM", "section_title": "Claim details",
+        "attributes": [
+          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+            "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false },
+          { "sequence": 2, "attribute_key": "region", "display_name": "Region", "data_type": "Text",
+            "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false },
+          { "sequence": 3, "attribute_key": "note", "display_name": "Note", "data_type": "Text",
+            "is_mandatory": false, "is_searchable": false, "for_dashboard": false, "applicable_in_workflow": false, "only_for_system": false }
+        ]
+      }
+    ]
+  }
+}
+
+
+### 2. Attribute configuration version 2, still DRAFT
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 2,
+  "status": "DRAFT",
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1, "section_code": "CLAIM", "section_title": "Claim details",
+        "attributes": [
+          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+            "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false }
+        ]
+      }
+    ]
+  }
+}
+
+
+### 3. Layout before any save: the dashboard attributes in configuration order
+# @assert $.data[0].attribute_key == claimAmount
+# @assert $.data[1].attribute_key == region
+# @assert $.data[1].sequence == 2
+POST {{baseUrl}}/api/v1/dashboard-layouts/get
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1 }
+
+
+### 4. Save a new order (configurators only). display_name is ignored: names come from the configuration.
+# @assert $.data[0].attribute_key == region
+# @assert $.data[0].display_name == Region
+POST {{baseUrl}}/api/v1/dashboard-layouts/save
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "attribute_version_id": 1,
+  "dashboard_config": [
+    { "sequence": 1, "attribute_key": "region", "display_name": "anything" },
+    { "sequence": 2, "attribute_key": "claimAmount", "display_name": "First Name" }
+  ]
+}
+
+
+### 5. Read it back: the saved order
+# @assert $.data[0].attribute_key == region
+# @assert $.data[1].attribute_key == claimAmount
+# @assert $.data[1].display_name == Claim amount
+POST {{baseUrl}}/api/v1/dashboard-layouts/get
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1 }
+
+
+### 5b. EXPECTED 400: every dashboard attribute must be placed, and only those
+# @expect 400
+POST {{baseUrl}}/api/v1/dashboard-layouts/save
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "attribute_version_id": 1,
+  "dashboard_config": [
+    { "sequence": 1, "attribute_key": "region" },
+    { "sequence": 2, "attribute_key": "note" }
+  ]
+}
+
+
+### 5c. EXPECTED 409: version 2 is not ACTIVE yet, so its layout cannot be saved
+# @expect 409
+POST {{baseUrl}}/api/v1/dashboard-layouts/save
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 2, "dashboard_config": [{ "sequence": 1, "attribute_key": "claimAmount" }] }
+
+
+### 5d. EXPECTED 403: only configurators save layouts
+# @expect 403
+POST {{baseUrl}}/api/v1/dashboard-layouts/save
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1, "dashboard_config": [] }
+
+
+### 5e. EXPECTED 404: no such attribute configuration version
+# @expect 404
+POST {{baseUrl}}/api/v1/dashboard-layouts/get
+Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }

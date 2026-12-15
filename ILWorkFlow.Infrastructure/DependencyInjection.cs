@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IUserInfra, Services.UserInfra>();
         services.AddScoped<IRoleInfra, Services.RoleInfra>();
         services.AddScoped<IGroupInfra, Services.GroupInfra>();
+        services.AddScoped<IDashboardLayoutInfra, Services.DashboardLayoutInfra>();
         services.AddScoped<WorkflowAccessService>();
         return services;
     }

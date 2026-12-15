@@ -14,6 +14,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
     public DbSet<WorkflowInstanceRecord> WorkflowInstances => Set<WorkflowInstanceRecord>();
     public DbSet<StageSubmission> StageSubmissions => Set<StageSubmission>();
     public DbSet<InstanceSearchRow> InstanceSearchIndex => Set<InstanceSearchRow>();
+    public DbSet<DashboardLayoutRecord> DashboardLayouts => Set<DashboardLayoutRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +36,17 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
             row.HasIndex(x => new { x.TenantId, x.DefinitionVersionId }).IsUnique()
                 .HasDatabaseName("ix_workflow_configurations_tenant_id_definition_version_id");
+        });
+
+        modelBuilder.Entity<DashboardLayoutRecord>(row =>
+        {
+            row.ToTable("dashboard_layouts", Schema);
+            row.HasKey(x => new { x.WorkflowDefinitionId, x.AttrConfigVersionId }).HasName("pk_dashboard_layouts");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
+            row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
+            row.Property(x => x.AttributeKeys).HasColumnName("attribute_keys");
+            row.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+            row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         });
 
         modelBuilder.Entity<MemberGroup>(row =>
