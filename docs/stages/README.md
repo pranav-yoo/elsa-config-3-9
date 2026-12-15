@@ -63,7 +63,6 @@ Configurator                         Requester                 Approvers        
 | `ILWorkFlow.Application/DependencyInjection.cs` (`AddApplication`) | 0 |
 | `ILWorkFlow.Application/Validator/WorkflowConfigurations/*` | 1, 2 |
 | `ILWorkFlow.Application/Interface/IWorkflowConfigurationService.cs` | 1, 2 |
-| `ILWorkFlow.Application/Validator/Tickets/StartTicketRequestValidator.cs` | 3 |
 | `ILWorkFlow.Application/Services/AssignmentResolver.cs` | 4 |
 | `ILWorkFlow.Application/Validator/Tasks/TaskDecisionValidator.cs` | 4, 5 |
 | `ILWorkFlow.Application/Common/ConfigurationJson.cs`; `ILWorkFlow.Contracts/Common/Exception.cs` (`DomainException`) | all |

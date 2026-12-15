@@ -156,22 +156,21 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         row.DraftData = null;
         row.Status = InstanceStatus.Cancelled;
         Touch(row);
-        var submission = Audit(row, me, setup, null, WorkflowInstanceInfra.CancelAction, request.Remark.Trim(), callsElsa);
+        var submission = Audit(row, me, setup, null, WorkflowInstanceInfra.CancelAction, request.Remark.Trim(), toElsa: false);
         submission.SubmissionStageKey = row.CurrentStageKey;
+
+        // Elsa first, inside our transaction: if it does not stop the run nothing is committed and the cancel can simply be
+        // retried. If our commit fails after Elsa stopped, the next read follows Elsa to CANCELLED (FollowElsaAsync).
+        // Not CallElsaAsync: the outcome is known, and following Elsa now would read the run before it stopped.
+        if (callsElsa)
+        {
+            if (!await instances.CancelElsaAsync(row, ct))
+                throw new DomainException(ErrorCode.ServiceUnavailable, "The workflow engine did not stop the run; nothing was changed. Try again later.");
+            submission.ElsaSyncStatus = SyncStatus.Done;
+        }
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-
-        if (!callsElsa) return ToResponse(row);
-        // Not CallElsaAsync: the outcome is known (CANCELLED), and following Elsa now would read the run before it stopped.
-        var cancelled = false;
-        try { cancelled = await instances.CancelElsaAsync(row, ct); }
-        finally
-        {
-            submission.ElsaSyncStatus = cancelled ? SyncStatus.Done : SyncStatus.Failed;
-            await instances.SaveChangesAsync(CancellationToken.None);
-        }
-        return cancelled ? ToResponse(row)
-            : throw new DomainException(ErrorCode.ServiceUnavailable, "The workflow engine did not stop the run; the cancel is recorded as failed. Try again later.");
+        return ToResponse(row);
     }
 
     /// <summary>Read an instance: its creator, configurators, and whoever may read its Elsa instance (monitors, task

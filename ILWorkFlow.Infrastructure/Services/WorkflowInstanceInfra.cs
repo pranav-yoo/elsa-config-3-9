@@ -113,7 +113,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     public async Task<bool> CancelElsaAsync(WorkflowInstanceRecord row, CancellationToken ct)
     {
         if (!await cancellation.CancelWorkflowAsync(row.ElsaInstanceId!, ct)) return false;
-        await finalizer.CloseTasksWithoutBookmarkAsync(row.TenantId, row.ElsaInstanceId!, ct, runEnded: true); // Elsa leaves them open
+        await finalizer.CloseTasksNoLongerAwaitedAsync(row.TenantId, row.ElsaInstanceId!, ct, runEnded: true); // Elsa leaves them open
         return true;
     }
 

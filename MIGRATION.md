@@ -33,7 +33,7 @@ Legend:
 
 | Path | Action |
 |---|---|
-| `Groups/`, `Roles/`, `Tasks/`, `Tickets/`, `Users/`, `WorkflowConfigurations/`, `WorkflowInstances/` | Copy (new folders) |
+| `DashboardLayouts/`, `Groups/`, `Roles/`, `Tasks/`, `Tickets/`, `Users/`, `WorkflowConfigurations/`, `WorkflowInstances/` | Copy (new folders) |
 | `SharedContracts/Result.cs` | Skip (the office file, verbatim) |
 | `Common/Exception.cs` (`DomainError`, `DomainException`, `Errors`) | Skip (office file) |
 | `Enums/WorkFlowEnum.cs` | Skip (a stand-in that holds only our error codes; see step 0) |
