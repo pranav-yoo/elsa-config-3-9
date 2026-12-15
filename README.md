@@ -63,8 +63,8 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
 2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
 3. Requester     POST /api/v1/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
-4. Approver      GET  /api/v1/tasks?scope=assigned                       the task shows the stage's buttons
-5. Approver      POST /api/v1/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
+4. Approver      GET  /api/v1/instance-management/tasks?scope=assigned                       the task shows the stage's buttons
+5. Approver      POST /api/v1/instance-management/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
 6. Participant   GET  /api/v1/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
 ```
 

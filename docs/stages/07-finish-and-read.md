@@ -10,7 +10,7 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 ```http
 GET  /api/v1/tickets/{ticketId}          → status, sub_status and the ticket output below (`TicketService`, mapped by `TicketState.ToResponse`)
 GET  /api/v1/tickets/{ticketId}/journal  → every step Elsa recorded (IWorkflowExecutionLogStore), oldest first; skip/take
-GET  /api/v1/tasks/{taskId}/events       → the audit trail of one task
+GET  /api/v1/instance-management/tasks/{taskId}/events       → the audit trail of one task
 ```
 
 Workflow output (written through `TicketState`):

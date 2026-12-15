@@ -152,12 +152,12 @@ GET {{baseUrl}}/api/v1/tickets/{{startTicket.response.body.$.data.id}}
 Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
 
 ### 8. The Viewer reads task A
-GET {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}
+GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}
 Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
 
 ### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
 # @expect 403
-POST {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}/assign
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}/assign
 Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -165,12 +165,12 @@ Content-Type: application/json
 
 ### 9b. Task A as the Supervisor sees it (for the current revision)
 # @name taskA
-GET {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}
+GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 
 ### 10. The Supervisor assigns task A to alice
 # @name assignToAlice
-POST {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}/assign
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}/assign
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -178,14 +178,14 @@ Content-Type: application/json
 
 ### 11. EXPECTED 403: the Supervisor cannot approve it: only a reviewer of the stage completes a task
 # @expect 403
-POST {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}/complete
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}/complete
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "expected_revision": {{assignToAlice.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}", "action_key": "APPROVE", "data": {} }
 
 ### 12. The Supervisor releases it: the task goes back to alice's group
-POST {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}/release
+POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}/release
 Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
@@ -193,7 +193,7 @@ Content-Type: application/json
 
 ### 13. EXPECTED 404: the outsider cannot read the task
 # @expect 404
-GET {{baseUrl}}/api/v1/tasks/{{ticketTasks.response.body.$.data[0].id}}
+GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data[0].id}}
 Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
 
 ### 14. EXPECTED 404: nor the ticket

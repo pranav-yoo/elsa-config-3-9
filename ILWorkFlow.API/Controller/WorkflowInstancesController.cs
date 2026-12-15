@@ -28,12 +28,6 @@ public sealed class WorkflowInstancesController(WorkflowInstanceService instance
     public async Task<IActionResult> Save([FromBody] SaveInstanceRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.SaveAsync(User, request, ct));
 
-    /// <summary>Press one of the current stage's buttons (the approver holding its task) on the submitted data.</summary>
-    [HttpPost("actions")]
-    [ProducesResponseType(typeof(Result<WorkflowInstanceResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Act([FromBody] InstanceActionRequest request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await instances.ActAsync(User, request, ct));
-
     /// <summary>Instances whose searchable attributes match every filter, newest first.</summary>
     [HttpPost("search")]
     [ProducesResponseType(typeof(Result<InstanceSearchPage>), StatusCodes.Status200OK)]

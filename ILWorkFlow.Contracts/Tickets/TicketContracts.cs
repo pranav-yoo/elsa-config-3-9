@@ -32,7 +32,7 @@ public sealed record TicketListRequest(string Scope = "monitored", JsonElement? 
 /// <summary>One page of tickets, newest first, with the total for the whole list.</summary>
 public sealed record TicketPage(IReadOnlyList<TicketResponse> Items, long TotalCount);
 
-/// <summary>One task of a ticket, as GET /api/v1/tickets/{id}/tasks lists it (open the task itself with GET /api/v1/tasks/{id}).</summary>
+/// <summary>One task of a ticket, as GET /api/v1/tickets/{id}/tasks lists it (open the task itself with GET /api/v1/instance-management/tasks/{id}).</summary>
 /// <param name="Revision">Send it back as expected_revision when acting on the task.</param>
 public sealed record TicketTask(string Id, string? Title, string Status, int Revision, string? AssigneeId, string? AssigneeName,
     DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt, string? CompletionActionKey);

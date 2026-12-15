@@ -29,16 +29,16 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 3. Selecting a user: sign a token with that user's `uid`.
 4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
 
-## Task API (`/api/v1/tasks`, all properties and query names are snake_case)
+## Task API (`/api/v1/instance-management/tasks`, all properties and query names are snake_case)
 | Call | Notes |
 |---|---|
-| `GET /api/v1/tasks?scope=&status=&include_total_count=true` | Returns `{items:[...]}`. scope: assigned, available, history, all |
-| `GET /api/v1/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
-| `GET /api/v1/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
-| `POST /api/v1/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
-| `POST /api/v1/tasks/{id}/release` | Same body |
-| `POST /api/v1/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
-| `POST /api/v1/tasks/{id}/complete` | `{action_key, data, expected_revision, operation_id}` |
+| `GET /api/v1/instance-management/tasks?scope=&status=&include_total_count=true` | Returns `{items:[...]}`. scope: assigned, available, history, all |
+| `GET /api/v1/instance-management/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
+| `GET /api/v1/instance-management/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
+| `POST /api/v1/instance-management/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
+| `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
+| `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
+| `POST /api/v1/instance-management/tasks/{id}/complete` | `{action_key, data, expected_revision, operation_id}` |
 
 - Commands return 202 (accepted; the next task appears shortly, so wait about 1.2 s then reload) or 409 (conflict; reload and retry).
 - `operation_id` is a fresh GUID per call (`crypto.randomUUID()`). `expected_revision` is the task's `revision`; read the task right before sending.
@@ -50,7 +50,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 - **Status chips** (all tabs): Assigned, Available, Completing, Completed. A chip is sent as `&status=`. It overrides the tab default (assigned tab sends `Assigned`, available tab sends `Available`). Clicking the active chip clears it.
 - **Table columns**: name, status, data (JSON), assignee (show `assignee.displayName`, not the object), workflow instance, created, actions.
 - **Claim**: only on `Available` rows. After claiming, switch to the assigned tab.
-- **Open** (assigned rows, or click the row): `GET /api/v1/tasks/{id}` then open the drawer. Also load events (ignore failures).
+- **Open** (assigned rows, or click the row): `GET /api/v1/instance-management/tasks/{id}` then open the drawer. Also load events (ignore failures).
 - **Drawer**:
   - Shows summary, workflow name, reference, assignee, revision and the submitted `data` as key/value rows.
   - **Decision**: one button per `actions` entry (`key`, `label`), keys sent exactly as given (for example `Approve`, `Reject`, `REFER_UW`). `allowed_actions` holds permissions (`release`, `complete`, `assign`...). A decision button is enabled when `allowed_actions` contains `complete`. Observers get disabled buttons.

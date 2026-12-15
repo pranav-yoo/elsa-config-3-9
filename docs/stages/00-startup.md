@@ -51,7 +51,7 @@ UseAuthorization
 WorkflowRequestGuard          our rules in front of Elsa's /elsa/api endpoints     → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware
 UseSwaggerUI + "/" redirect   (Development)
-MapControllers                /api/v1/workflow-configurations, /api/v1/tasks
+MapControllers                /api/v1/workflow-configurations, /api/v1/instance-management/tasks
 MapWorkflowsApi               /elsa/api/* (Elsa's own endpoints)
 ```
 

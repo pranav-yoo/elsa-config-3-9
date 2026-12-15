@@ -39,7 +39,7 @@ public sealed class TaskService(ITaskInfra tasks)
         // A review that changes the routing attributes must leave an audit row: only the workflow-instances API sends them.
         if (request.Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("attributes", out _)
             && !string.Equals(request.ActionKey, TaskActionKeys.Resubmit, StringComparison.OrdinalIgnoreCase))
-            throw Errors.Validation("Review decisions take no attributes here; use POST /api/v1/workflow-instances/actions.");
+            throw Errors.Validation("Review decisions take no attributes here; use POST /api/v1/instance-management/actions.");
         return tasks.CompleteAsync(user, taskId, request.ExpectedRevision!.Value, request.OperationId, request.ActionKey!, request.Data ?? EmptyData, ct);
     }
 }

@@ -9,7 +9,7 @@ Read them in order the first time; later, jump to the stage you are changing.
 | 1 | [Configure](01-configure.md) | Save a workflow setup; it is validated and compiled into an Elsa flowchart | `WorkflowConfigurationService.SaveAsync`, `WorkflowConfigurationValidator`, `WorkflowDefinitionBuilder` |
 | 2 | [Publish](02-publish.md) | Freeze a version so tickets can start | `WorkflowConfigurationService.PublishAsync` |
 | 3 | [Submit a ticket](03-submit-ticket.md) | Requester starts a ticket; the request is checked and the exact version started | `TicketService.StartAsync`, `InitializeTicket` |
-| 4 | [Review task](04-review-task.md) | A stage creates a user task, someone presses a button, the ticket moves on | `TicketReview`, `AssignmentResolver`, `TasksController`, `TicketFormProvider` |
+| 4 | [Review task](04-review-task.md) | A stage creates a user task, someone presses a button, the ticket moves on | `TicketReview`, `AssignmentResolver`, `InstanceManagementController`, `TicketFormProvider` |
 | 5 | [Correction](05-correction.md) | Ticket goes back to the requester, who resubmits | `TicketReview` (correction mode), `TicketState.AddAttributeRevision` |
 | 6 | [Parallel fork / join](06-parallel-fork-join.md) | One button opens several stages at once; a join waits for All or Any | `ParallelReview`, `SiblingTaskFinalizer`, `CheckForks` |
 | 7 | [Finish and read](07-finish-and-read.md) | Ticket ends; clients read its result and history | `Elsa.End`, `WorkflowAccessService` |
@@ -29,8 +29,8 @@ Configurator                         Requester                 Approvers        
     │                   checks ──► IWorkflowStarter runs: InitializeTicket ──► stage_A            │
     │                                    │                         │                              │
     │                                    │      4 TicketReview creates a UserTask, workflow SLEEPS (saved in DB)
-    │                                    │                         │ GET /api/v1/tasks               │
-    │                                    │                         │ POST /api/v1/tasks/{id}/complete│
+    │                                    │                         │ GET /api/v1/instance-management/tasks               │
+    │                                    │                         │ POST /api/v1/instance-management/tasks/{id}/complete│
     │                                    │      Elsa wakes the workflow, follows the port named after the button
     │                                    │                         │                              │
     │              5 Correction ◄────────┤ (button → Correction)   │                              │
@@ -51,7 +51,7 @@ Configurator                         Requester                 Approvers        
 | `ILWorkFlow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
 | `ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
 | `ILWorkFlow.API/Controller/WorkflowConfigurationController.cs` | 1, 2 |
-| `ILWorkFlow.API/Controller/TasksController.cs` | 4 |
+| `ILWorkFlow.API/Controller/InstanceManagementController.cs` | 4 |
 | `ILWorkFlow.API/Controller/WorkflowInstancesController.cs` | 3, 4, 5 (our data: draft, submit, actions, search) |
 | `ILWorkFlow.Infrastructure/WorkflowInstances/WorkflowInstanceService.cs` | 3, 4, 5: saves instance data in our tables, then starts or resumes Elsa |
 | `ILWorkFlow.Application/Rules/Instance*.cs`, `Validator/WorkflowInstances/*` | 3, 4, 5: instance number, section data checks, search values, what Elsa receives |

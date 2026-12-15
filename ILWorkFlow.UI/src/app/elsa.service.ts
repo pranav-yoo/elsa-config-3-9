@@ -33,25 +33,25 @@ export class ElsaService {
     return `${unsigned}.${b64url(new Uint8Array(sig))}`;
   }
 
-  /** GET /api/v1/tasks — scope: assigned | available | history | all. */
+  /** GET /api/v1/instance-management/tasks — scope: assigned | available | history | all. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
     // "assigned" also returns completed history (paged); show only open work for the inbox tabs.
     // A chosen status chip overrides that default.
     const status = statusFilter ? '&status=' + statusFilter
       : scope === 'assigned' ? '&status=Assigned' : scope === 'available' ? '&status=Available' : '';
     const res = await firstValueFrom(this.http.get<any>(
-      `/api/v1/tasks?scope=${scope}${status}&include_total_count=true`, { headers: this.auth(token) }));
+      `/api/v1/instance-management/tasks?scope=${scope}${status}&include_total_count=true`, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
-  /** GET /api/v1/tasks/{id} — detail with actions, allowed_actions, revision and data. */
+  /** GET /api/v1/instance-management/tasks/{id} — detail with actions, allowed_actions, revision and data. */
   async getTask(token: string, id: string): Promise<any> {
-    return camel(unwrap(await firstValueFrom(this.http.get<any>(`/api/v1/tasks/${id}`, { headers: this.auth(token) }))));
+    return camel(unwrap(await firstValueFrom(this.http.get<any>(`/api/v1/instance-management/tasks/${id}`, { headers: this.auth(token) }))));
   }
 
-  /** GET /api/v1/tasks/{id}/events — task history. */
+  /** GET /api/v1/instance-management/tasks/{id}/events — task history. */
   async getEvents(token: string, id: string): Promise<any[]> {
-    const res = await firstValueFrom(this.http.get<any>(`/api/v1/tasks/${id}/events?limit=50`, { headers: this.auth(token) }));
+    const res = await firstValueFrom(this.http.get<any>(`/api/v1/instance-management/tasks/${id}/events?limit=50`, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
@@ -68,7 +68,7 @@ export class ElsaService {
 
   /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */
   private command(token: string, task: any, name: string, body: object = {}): Promise<any> {
-    return firstValueFrom(this.http.post(`/api/v1/tasks/${task.id}/${name}`,
+    return firstValueFrom(this.http.post(`/api/v1/instance-management/tasks/${task.id}/${name}`,
       { expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));
   }
 

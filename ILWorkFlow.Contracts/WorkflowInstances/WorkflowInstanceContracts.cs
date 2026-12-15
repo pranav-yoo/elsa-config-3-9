@@ -18,7 +18,7 @@ public sealed record SaveInstanceRequest(string? SaveType, string? WorkflowDefin
 /// <summary>Body of POST .../workflow-instances/get.</summary>
 public sealed record GetInstanceRequest(string InstanceNumber);
 
-/// <summary>Body of POST .../workflow-instances/actions. No data: the action uses the submitted data.</summary>
+/// <summary>Body of POST .../instance-management/actions. No data: the action uses the submitted data.</summary>
 /// <param name="Remark">Sent to the task as its reason; required when the action requires a reason.</param>
 public sealed record InstanceActionRequest(string InstanceNumber, string ActionKey, string? Remark, int RowVersion);
 
