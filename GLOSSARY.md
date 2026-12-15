@@ -7,10 +7,9 @@ Domain terms used in code and docs. Keep names in code matching these.
 - **Stage**: one approval step; each visit creates one review task.
 - **Workflow instance**: our record of one request through a workflow, from its first draft to its end; it holds the attribute values. Not Elsa's `WorkflowInstance`.
 - **Instance number**: a workflow instance's identity, year, month and a counter that restarts monthly (`2612000001`).
+- **Instance history**: the audit of a workflow instance, one entry per submit, action or cancel: who, stage, action, remark and what changed.
 - **Elsa instance**: the Elsa run behind a workflow instance, started by its first submit; it routes, it does not own the data. Current code calls it "Ticket".
-- **Ticket**: one run of a published configuration (an Elsa workflow instance), started with `POST /api/v1/tickets`.
-- **Ticket record**: what a ticket holds (requester, current stage, last decision, attributes with revisions), kept in the workflow output. Only `TicketState` knows its keys.
-- **Ticket intake**: the rules for starting and reading a ticket (`TicketService`).
+- **Ticket record**: what an Elsa instance holds for routing: requester, current stage, last decision and a copy of the attributes.
 - **Attributes**: a ticket's business data; only the keys the configuration declares, each of its type. A workflow instance owns the values (section data in our tables); its Elsa instance keeps a routing copy of the declared ones, which each submit or action replaces as the next revision.
 - **Dashboard layout**: the order in which a workflow's dashboard attributes (those marked for dashboard) appear beside each task, one per workflow and attribute configuration version, shared by every user. Fixed once that attribute configuration is active.
 - **Task snapshot**: what a review or correction task carries from creation to completion: setup version, stage, task kind, assignment and display names (`TaskSnapshot`). It is the task form's binding.
