@@ -71,14 +71,12 @@ public static class DependencyInjection
                 .UseDefaultAuthentication()
                 .UseWorkflowManagement(management => { if (!swaggerPreview) management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
                 .UseWorkflowRuntime(runtime => { if (!swaggerPreview) runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
-                .UseWorkflowsApi()
                 // Tasks, candidate lists, revisions and audit events survive a restart.
                 .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
                 .AddActivitiesFrom<TicketReview>()
                 .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
-
-            if (environment.IsDevelopment()) elsa.AddSwagger();
+            // No UseWorkflowsApi(): Elsa's own REST API (/elsa/api) is not offered; everything goes through /api/v1.
         });
     }
 
@@ -110,6 +108,7 @@ public static class DependencyInjection
     {
         services.AddHttpContextAccessor();
         services.AddUserTokenAuthentication(configuration);
+        services.AddScoped<IUserTokenIssuer, UserTokenIssuer>();
         services.AddScoped<ITaskPermissions, TaskPermissions>();
         // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
         services.AddScoped<MemberGroups>();

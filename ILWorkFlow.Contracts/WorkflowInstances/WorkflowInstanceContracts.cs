@@ -56,8 +56,9 @@ public sealed record InstanceSearchPage(IReadOnlyList<InstanceSummary> Items, lo
 public sealed record InstanceHistoryRequest(string? InstanceNumber);
 
 /// <summary>One entry of an instance's history (its audit), oldest first. action: a pressed action key, or a system entry
-/// starting with '#' (#SUBMIT, #CANCEL). field_diffs: what changed, when the backend has filled it in.</summary>
-public sealed record InstanceHistoryEntry(string? StageKey, string Action, string? Remark, string SubmittedBy, string? SubmittedByGroup,
+/// starting with '#' (#SUBMIT, #CANCEL). submitted_by_name: the user's display name (deleted users keep theirs; the user id when
+/// the user has no employee details). field_diffs: what changed, when the backend has filled it in.</summary>
+public sealed record InstanceHistoryEntry(string? StageKey, string Action, string? Remark, string SubmittedBy, string SubmittedByName, string? SubmittedByGroup,
     IReadOnlyList<string>? NextStageKeys, System.Text.Json.JsonElement? FieldDiffs, DateTimeOffset CreatedAt);
 
 /// <summary>Body of POST /api/v1/instance-management/cancel: ends the whole instance (its Elsa run and every open task).</summary>

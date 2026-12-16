@@ -23,7 +23,7 @@ namespace ILWorkFlow.Application.Services;
 /// call fails the audit row says FAILED and the data stays saved; the caller sees the error and presses the button again.
 /// </summary>
 public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IWorkflowConfigurationService configurations,
-    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access)
+    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access, IUserInfra users)
 {
     private const string CorrectionStage = WorkflowInstanceInfra.CorrectionStage;
     private static readonly JsonSerializerOptions Json = AttributeConfigurationLookup.Json;
@@ -134,8 +134,11 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     {
         if (string.IsNullOrWhiteSpace(request.InstanceNumber)) throw Errors.Validation("instance_number is required.");
         await GetAsync(user, request.InstanceNumber, ct); // the read rules: 404 when the caller may not read it
-        return (await instances.HistoryAsync(request.InstanceNumber, ct)).Select(x => new InstanceHistoryEntry(
-            x.SubmissionStageKey, x.SubmissionAction, x.SubmissionRemark, x.SubmittedBy, x.SubmittedByGroup, x.NextStageKeys,
+        var rows = await instances.HistoryAsync(request.InstanceNumber, ct);
+        var names = await users.DetailsAsync(rows.Select(x => x.SubmittedBy).Distinct().ToArray(), ct);
+        return rows.Select(x => new InstanceHistoryEntry(
+            x.SubmissionStageKey, x.SubmissionAction, x.SubmissionRemark, x.SubmittedBy,
+            names.GetValueOrDefault(x.SubmittedBy)?.Name ?? x.SubmittedBy, x.SubmittedByGroup, x.NextStageKeys,
             x.FieldDiffs is null ? null : JsonSerializer.Deserialize<JsonElement>(x.FieldDiffs), x.CreatedAt)).ToList();
     }
 

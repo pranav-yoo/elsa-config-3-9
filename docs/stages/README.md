@@ -47,7 +47,6 @@ Configurator                         Requester                 Approvers        
 | `ILWorkFlow.API/Program.cs` | 0 |
 | `ILWorkFlow.API/Middleware/ApiServiceCollectionExtensions.cs` (`AddApi`) | 0 |
 | `ILWorkFlow.API/Middleware/DevelopmentDatabaseExtensions.cs` | 0 |
-| `ILWorkFlow.API/Middleware/SwaggerSnakeCase.cs` | 0 (Swagger only) |
 | `ILWorkFlow.API/Middleware/ExceptionHandlingMiddleware.cs` | 8 |
 | `ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs` | 3, 7, 8 |
 | `ILWorkFlow.API/Controller/WorkflowConfigurationController.cs` | 1, 2 |

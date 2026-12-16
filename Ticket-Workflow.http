@@ -11,73 +11,73 @@
 @definitionId = PASTE_PUBLISHED_DEFINITION_ID
 
 ### Login: configured-requester
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name requesterLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-requester",
+  "name": "configured-requester@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### Login: configured-alice
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name aliceLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-alice",
+  "name": "configured-alice@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### Login: configured-bob
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name bobLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-bob",
+  "name": "configured-bob@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### Login: configured-clara
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name claraLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-clara",
+  "name": "configured-clara@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### Login: configured-dan
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name danLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-dan",
+  "name": "configured-dan@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### Login: configured-supervisor
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name supervisorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-supervisor",
+  "name": "configured-supervisor@example.com",
   "password": "{{samplePassword}}"
 }
 
@@ -89,7 +89,7 @@ Content-Type: application/json
 # @assert $.data.status == OPEN
 # @assert $.data.current_stage_key == A
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -102,7 +102,7 @@ Content-Type: application/json
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name aTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
@@ -111,7 +111,7 @@ Content-Type: application/json
 ### A: claim it (the stage's group shares the task; one member claims it)
 # Elsa enforces one owner and revision conflicts.
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{aTasks.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{aTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -121,7 +121,7 @@ Content-Type: application/json
 # Sends the instance's latest row_version (from the previous response that changed it).
 # @name aAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "remark": "A reviewed", "row_version": {{run.response.body.$.data.row_version}} }
@@ -131,7 +131,7 @@ Content-Type: application/json
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name bTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
@@ -140,7 +140,7 @@ Content-Type: application/json
 ### B: claim it (the stage's group shares the task; one member claims it)
 # Elsa enforces one owner and revision conflicts.
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{bTasks.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{bTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -150,7 +150,7 @@ Content-Type: application/json
 # Sends the instance's latest row_version (from the previous response that changed it).
 # @name bAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "REFER_UW", "remark": "High value claim", "row_version": {{aAct.response.body.$.data.row_version}} }
@@ -160,7 +160,7 @@ Content-Type: application/json
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name cTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
@@ -169,7 +169,7 @@ Content-Type: application/json
 ### C: claim it (the stage's group shares the task; one member claims it)
 # Elsa enforces one owner and revision conflicts.
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{cTasks.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{cTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -179,7 +179,7 @@ Content-Type: application/json
 # Sends the instance's latest row_version (from the previous response that changed it).
 # @name cAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "remark": "C reviewed", "row_version": {{bAct.response.body.$.data.row_version}} }
@@ -189,7 +189,7 @@ Content-Type: application/json
 # Wait/retry until items is nonempty. Every stage/visit has a NEW task ID.
 # @name dTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
@@ -198,7 +198,7 @@ Content-Type: application/json
 ### D: claim it (the stage's group shares the task; one member claims it)
 # Elsa enforces one owner and revision conflicts.
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{dTasks.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{dTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -208,7 +208,7 @@ Content-Type: application/json
 # Sends the instance's latest row_version (from the previous response that changed it).
 # @name dAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "remark": "D reviewed", "row_version": {{cAct.response.body.$.data.row_version}} }
@@ -218,7 +218,7 @@ Content-Type: application/json
 # Poll until data.status is COMPLETED.
 # @name finishedInstance
 POST {{baseUrl}}/api/v1/workflow-instances/get
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}" }
@@ -231,7 +231,7 @@ Content-Type: application/json
 # @assert $.data[4].action == APPROVE
 # @assert $.data[4].stage_key == D
 POST {{baseUrl}}/api/v1/workflow-instances/history
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}" }
@@ -240,7 +240,7 @@ Content-Type: application/json
 ### Read stage A task audit
 # @name taskEvents
 GET {{baseUrl}}/api/v1/instance-management/tasks/{{aTasks.response.body.$.data.items[0].id}}/events
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 # END MAIN SEQUENCE
 # ALTERNATIVES: use INSTEAD of that stage's approval on a fresh instance. Do not run all branches together.
@@ -249,7 +249,7 @@ Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 # A nonblank remark is mandatory for REJECT. Earlier decisions remain in the history.
 # @name rejectA
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "REJECT", "remark": "Please correct this request", "row_version": {{run.response.body.$.data.row_version}} }
@@ -258,7 +258,7 @@ Content-Type: application/json
 ### INSTEAD reject D -> correction then D
 # @name rejectD
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "REJECT", "remark": "Please correct this request", "row_version": {{cAct.response.body.$.data.row_version}} }
@@ -268,7 +268,7 @@ Content-Type: application/json
 # The workflow returns to the stage that rejected it (this fixture: A to A, D to D). Repeat that stage's requests.
 # @name resubmit
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -285,7 +285,7 @@ Content-Type: application/json
 ### Supervisor finds unassigned work
 # @name blockedTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "status": "Unassigned" }
@@ -295,7 +295,7 @@ Content-Type: application/json
 # Read task detail for the current revision. Requires supervisor and assignment permissions.
 # @name reassign
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{blockedTaskId}}/assign
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {

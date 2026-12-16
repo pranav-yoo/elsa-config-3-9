@@ -7,8 +7,8 @@ namespace ILWorkFlow.Tests;
 /// Runs every sample <c>.http</c> file end to end against the live API, exactly as written, so a sample cannot drift from the
 /// API. The runner fills what a person would paste: <c>@xxxId</c> and <c>@xxxGroupId</c> from the <c>configured-xxx</c> users and
 /// groups that Authentication.http creates, and a fresh value for every <c>...DefinitionId</c> so the file can run again. Requests marked <c># @expect 400</c>
-/// must fail that way. Requires the users from Authentication.http and <c>ElsaApi:Enabled</c> (on in Development): the samples
-/// log in through Elsa's own login endpoint.
+/// must fail that way. Requires the users from Authentication.http and the API in Development: the samples
+/// log in through POST /api/v1/auth/token.
 /// </summary>
 public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposable
 {
@@ -36,7 +36,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     {
         LiveSettings.Require();
         await api.LoginAsync("admin", "admin", "password");
-        foreach (var user in (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray())
+        foreach (var user in (await api.GetAsync("/api/v1/users")).AsArray())
             if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
         // Role ids are generated: "Agent" -> agentRoleId.

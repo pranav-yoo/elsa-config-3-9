@@ -15,50 +15,50 @@
 
 ### Log in: admin
 # @name adminLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "admin", "password": "password" }
+{ "name": "admin", "password": "password" }
 
 ### Log in: configured-configurator
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-configurator", "password": "{{samplePassword}}" }
+{ "name": "configured-configurator@example.com", "password": "{{samplePassword}}" }
 
 ### Log in: configured-requester
 # @name requesterLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-requester", "password": "{{samplePassword}}" }
+{ "name": "configured-requester@example.com", "password": "{{samplePassword}}" }
 
 ### Log in: configured-viewer
 # @name viewerLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-viewer", "password": "{{samplePassword}}" }
+{ "name": "configured-viewer@example.com", "password": "{{samplePassword}}" }
 
 ### Log in: configured-supervisor
 # @name supervisorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-supervisor", "password": "{{samplePassword}}" }
+{ "name": "configured-supervisor@example.com", "password": "{{samplePassword}}" }
 
 ### Log in: configured-outsider
 # @name outsiderLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-outsider", "password": "{{samplePassword}}" }
+{ "name": "configured-outsider@example.com", "password": "{{samplePassword}}" }
 
 ### Create the group "Claim monitors" (a Viewer and a Supervisor: the same list, different rights)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "name": "Claim monitors {{$guid}}", "add_users": ["{{viewerId}}", "{{supervisorId}}"] }
@@ -66,14 +66,14 @@ Content-Type: application/json
 ### Create the group "Claim requesters" (only configured-requester may raise these tickets)
 # @name requesters
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "name": "Claim requesters {{$guid}}", "add_users": ["{{requesterId}}"] }
 
 ### Attribute configuration version 1 for {{definitionId}} (Development only; in the office its API saves it)
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
-Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"work_flow_definition_id": "{{definitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": {"section": [{"section_sequence": 1, "section_code": "MAIN", "section_title": "Main", "attributes": [{"sequence": 1, "attribute_key": "region", "display_name": "region", "data_type": "Text", "is_mandatory": false, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": true, "only_for_system": false}]}]}}
@@ -81,7 +81,7 @@ Content-Type: application/json
 ### 1. Create the workflow: A (alice) -> B (bob) -> End, monitored by "Claim monitors", raised only by "Claim requesters"
 # @name draft
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -109,12 +109,12 @@ Content-Type: application/json
 
 ### 2. Publish
 POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
-Authorization: Bearer {{adminLogin.response.body.$.accessToken}}
+Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
 
 ### 3. EXPECTED 403: the outsider is a Requester but not in "Claim requesters"
 # @expect 403
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
+Authorization: Bearer {{outsiderLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": []}
@@ -122,7 +122,7 @@ Content-Type: application/json
 ### 4. configured-requester raises an instance (and submits it)
 # @name startTicket
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "region", "attribute_value": "EU"}]}]}
@@ -131,7 +131,7 @@ Content-Type: application/json
 # @name monitored
 # @assert $.data.total_count == 1
 POST {{baseUrl}}/api/v1/workflow-instances/search
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "take": 10 }
@@ -139,7 +139,7 @@ Content-Type: application/json
 ### 5b. Only the monitored instances with region EU
 # @assert $.data.total_count == 1
 POST {{baseUrl}}/api/v1/workflow-instances/search
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "filters": [ { "attribute_key": "region", "operator": "eq", "value": "EU" } ], "take": 10 }
@@ -147,7 +147,7 @@ Content-Type: application/json
 ### 5c. EXPECTED 400: an unknown search operator
 # @expect 400
 POST {{baseUrl}}/api/v1/workflow-instances/search
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "filters": [ { "attribute_key": "region", "operator": "like", "value": "EU" } ] }
@@ -155,26 +155,26 @@ Content-Type: application/json
 ### 6. The instance's tasks, as the Supervisor sees them (scope all = the workflows they monitor; repeat until not empty)
 # @name ticketTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "instance_number": "{{startTicket.response.body.$.data.instance_number}}" }
 
 ### 7. The Viewer reads the instance
 POST {{baseUrl}}/api/v1/workflow-instances/get
-Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
+Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"instance_number": "{{startTicket.response.body.$.data.instance_number}}"}
 
 ### 8. The Viewer reads task A
 GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
-Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
+Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 
 ### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/assign
-Authorization: Bearer {{viewerLogin.response.body.$.accessToken}}
+Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "try" }
@@ -182,12 +182,12 @@ Content-Type: application/json
 ### 9b. Task A as the Supervisor sees it (for the current revision)
 # @name taskA
 GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 
 ### 10. The Supervisor assigns task A to alice
 # @name assignToAlice
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/assign
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "expected_revision": {{taskA.response.body.$.data.revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "Alice knows this customer" }
@@ -195,14 +195,14 @@ Content-Type: application/json
 ### 11. EXPECTED 403: the Supervisor cannot approve it: only the reviewer holding the stage's task presses its buttons
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{startTicket.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{startTicket.response.body.$.data.row_version}} }
 
 ### 12. The Supervisor releases it: the task goes back to alice's group
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/release
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "expected_revision": {{assignToAlice.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
@@ -210,19 +210,19 @@ Content-Type: application/json
 ### 13. EXPECTED 404: the outsider cannot read the task
 # @expect 404
 GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
-Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
+Authorization: Bearer {{outsiderLogin.response.body.$.data.access_token}}
 
 ### 14. EXPECTED 404: nor the instance
 # @expect 404
 POST {{baseUrl}}/api/v1/workflow-instances/get
-Authorization: Bearer {{outsiderLogin.response.body.$.accessToken}}
+Authorization: Bearer {{outsiderLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"instance_number": "{{startTicket.response.body.$.data.instance_number}}"}
 
 ### 15. A configurator searches every instance
 POST {{baseUrl}}/api/v1/workflow-instances/search
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "take": 10 }

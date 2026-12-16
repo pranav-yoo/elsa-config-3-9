@@ -120,7 +120,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await api.PostAsync(Path(v1c, "/unpublish"), null, "admin", 409);
 
         // 9. Permissions and unknown targets.
-        await api.LoginAsync("approver", "config-version-approver", "Password123!");
+        await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");
         await Save(null, null, "x", "approver", 403);
         await Get(definitionId, 1, "approver", 403);
         await Get(definitionId, 999, "admin", 404);
@@ -143,17 +143,18 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
 
     private static async Task<string> EnsureApproverAsync(LiveApi api)
     {
-        var roles = (await api.GetAsync("/elsa/api/identity/roles"))["roles"]!.AsArray();
-        if (!roles.Any(r => (string)r!["id"]! == "Approver"))
-            await api.PostAsync("/elsa/api/identity/roles", new
+        var role = (await api.GetAsync("/api/v1/roles")).AsArray().FirstOrDefault(r => (string)r!["name"]! == "Approver")
+            ?? await api.PostAsync("/api/v1/roles", new
             {
-                id = "Approver", name = "Approver",
+                name = "Approver",
                 permissions = new[] { "user-tasks:view", "user-tasks:claim", "user-tasks:complete" },
             });
         const string name = "config-version-approver";
-        var users = (await api.GetAsync("/elsa/api/identity/users"))["users"]!.AsArray();
-        var user = users.FirstOrDefault(u => (string)u!["name"]! == name)
-            ?? await api.PostAsync("/elsa/api/identity/users", new { name, password = "Password123!", roles = new[] { "Approver" } });
-        return user["id"]!.ToString();
+        var user = (await api.GetAsync($"/api/v1/users?search={name}@example.com")).AsArray().FirstOrDefault()
+            ?? await api.PostAsync("/api/v1/users", new
+            {
+                empId = "TEST-" + name, name, email = $"{name}@example.com", password = "Password123!", role = role!["id"]!.ToString(),
+            });
+        return user!["id"]!.ToString();
     }
 }

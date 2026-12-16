@@ -98,11 +98,11 @@ Middleware runs after authentication/authorization and before native Elsa handle
 
 `SwaggerPreview=true` is Development-only documentation mode. Elsa's migrations are skipped. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
 
-`WorkflowInstanceService.SaveAsync` validates before an Elsa instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
+`WorkflowInstanceService.SaveAsync` validates before an Elsa instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not offered. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 
-Request and action keys use the documented casing. Keep `ElsaApi:Enabled` off in production: Elsa's endpoints carry none of the ticket rules. Configuration/directory tenancy is limited to the default organization in this version.
+Request and action keys use the documented casing. Configuration/directory tenancy is limited to the default organization in this version.
 
 Native User Tasks still enforce candidate claim rights, current owner completion, manager permissions, task revisions and operation idempotency. Do not replace these with application booleans or state columns.
 

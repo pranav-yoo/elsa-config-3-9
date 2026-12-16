@@ -7,7 +7,7 @@ namespace ILWorkFlow.API.Middleware;
 
 /// <summary>
 /// Turns known exceptions into clean HTTP errors, so code anywhere can simply <c>throw</c>.
-/// Under /api/* the body is a <see cref="Result{T}"/>; under /elsa/api/* it is { code, message }.
+/// Under /api/* the body is a <see cref="Result{T}"/>; anywhere else it is { code, message }.
 /// Anything else becomes a 500 with the same Result body; the details are only logged, never sent to the caller.
 /// </summary>
 public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)

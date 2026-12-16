@@ -20,7 +20,7 @@ public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration co
             throw new DomainException(ErrorCode.Forbidden, "This version supports the default organization only.");
 
         var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
-        var isLogin = path.TrimEnd('/').Equals("/elsa/api/identity/login", StringComparison.OrdinalIgnoreCase);
+        var isLogin = path.TrimEnd('/').Equals("/api/v1/auth/token", StringComparison.OrdinalIgnoreCase);
         if (_preview && !isRead && !isLogin)
             throw new DomainException(ErrorCode.ServiceUnavailable, "Swagger preview is documentation-only. Set SwaggerPreview=false and configure PostgreSQL.");
 

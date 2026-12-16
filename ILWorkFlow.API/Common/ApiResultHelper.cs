@@ -17,7 +17,7 @@ public static class ApiResultHelper
 
     /// <summary>
     /// Writes an error from middleware. Under /api/* it is a Result whose data holds a machine-readable code (and field errors);
-    /// Elsa's /elsa/api/* endpoints keep Elsa's own { code, message } shape.
+    /// any other path gets a plain { code, message }.
     /// </summary>
     public static Task WriteErrorAsync(HttpContext http, int status, string code, string message, object? errors = null) =>
         WriteErrorAsync(http, status, code, [message], errors);

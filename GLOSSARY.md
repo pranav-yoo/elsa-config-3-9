@@ -16,6 +16,7 @@ Domain terms used in code and docs. Keep names in code matching these.
 - **Route**: where a ticket goes when a button is pressed: `kind` plus `stage_keys`, from the action or from its first matching rule.
 - **Fork topology**: the parallel forks of a configuration: fork routes, their branch stages and the one join stage they lead to (`ForkTopology`).
 - **Task outcome**: how a task command (claim, release, assign, complete) ends as an HTTP answer (`TaskOutcomes`).
+- **User**: a person who signs in. Elsa keeps the login (its user name is the user's email, the password and the role); our users table keeps the employee details: emp_id (never changes), display name, email and a copy of the role. A deleted user loses the login but keeps the details, so history still names them. Users made before employee details existed have none until edited once.
 - **Member group**: a named, changeable set of users with a server-generated id. A configuration names groups, not individual users (the one exception: a Specific rule's assign_to user). A group grants nothing by itself; the list that names it decides what its members may do. Soft-deleted groups stop granting anything.
 - **Stage groups**: the groups whose members review a stage (claim and complete its tasks). A Specific rule assigns the task to one of these members.
 - **Monitor groups**: a workflow's groups whose members may watch it: read every ticket and task. What else they may do comes from their role.

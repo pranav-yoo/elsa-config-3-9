@@ -38,7 +38,7 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 
 ## 4b. People work on the task
 
-Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
+Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not offered.
 
 | Request | Purpose |
 |---|---|

@@ -4,8 +4,8 @@
 
 | Token | Where it comes from | Handled by |
 |---|---|---|
-| Elsa login token | `POST /elsa/api/identity/login` (only when `ElsaApi:Enabled`, which Development turns on) | Elsa's default JWT handler |
-| User token | Validated by the company gateway in front of this API (the signature is not checked again here), carries `uid`, `name` or `email` (name and email are matched against the Elsa user name) | `UserTokenAuthentication` |
+| Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development); signed by Elsa's `IAccessTokenIssuer` | Elsa's default JWT handler |
+| User token | Validated by the company gateway in front of this API (the signature is not checked again here), carries `uid`, `email` or `name` (tried in that order; email lowercased, name as sent, both matched against the Elsa user name: the user's email, or an older user's login name) | `UserTokenAuthentication` |
 
 `UserTokenAuthentication` has three parts:
 - `AddUserTokenAuthentication`: registers the `UserToken` scheme. It reads the token without checking its signature: the gateway did that, so the API must only be reachable through the gateway.
@@ -29,10 +29,9 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 One role per user. The code checks permissions, never role names (`TaskPermissions`, `TaskAccessPolicy`). Elsa's own
 `user-tasks:supervise` (all workflows) belongs to no role but the Configurator's `*`.
 
-## Elsa's REST API is off by default
+## Elsa's REST API is not offered
 
-`Program.cs` maps Elsa's `/elsa/api` endpoints only when `ElsaApi:Enabled` is true (Development turns it on for the local
-login and sample users; a warning is logged if it is on elsewhere). Clients use only our endpoints:
+Elsa's `/elsa/api` endpoints are not registered (`UseWorkflowsApi`) or mapped. Clients use only our endpoints:
 `/api/v1/workflow-configurations`, `/api/v1/workflow-instances`, `/api/v1/instance-management`, `/api/v1/dashboard-layouts` and `/api/v1/users` and `/api/v1/groups` (configurators manage both; supervisors may list users). Per-workflow rights come from
 groups, not roles: `monitor_groups` and `requester_groups` in the configuration (`WorkflowAccess` for tickets,
 `TaskAccessPolicy` for tasks).
@@ -55,6 +54,6 @@ Code anywhere can `throw`; this middleware turns known exceptions into responses
 | `JsonException` | 400 | `invalid_json` |
 
 Under `/api/*` the body is the `Result` envelope (`ApiResultHelper.WriteErrorAsync`):
-`{ trace_id, status_code, messages: ["…"], data: { code, errors? } }`. Under `/elsa/api/*` it is `{ code, message }`.
+`{ trace_id, status_code, messages: ["…"], data: { code, errors? } }`. Outside `/api/*` it is `{ code, message }`.
 Model-binding errors on `/api/*` (missing required fields, unknown enum values) are answered by ASP.NET before our code runs,
 as standard ProblemDetails.

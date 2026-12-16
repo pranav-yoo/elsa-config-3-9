@@ -11,40 +11,40 @@
 
 ### Login: configured-configurator
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-configurator", "password": "{{samplePassword}}" }
+{ "name": "configured-configurator@example.com", "password": "{{samplePassword}}" }
 
 
 ### Login: configured-requester
 # @name requesterLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-requester", "password": "{{samplePassword}}" }
+{ "name": "configured-requester@example.com", "password": "{{samplePassword}}" }
 
 
 ### Login: configured-alice (reviews stage A)
 # @name aliceLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-alice", "password": "{{samplePassword}}" }
+{ "name": "configured-alice@example.com", "password": "{{samplePassword}}" }
 
 
 ### Login: configured-supervisor (monitors this workflow)
 # @name supervisorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-supervisor", "password": "{{samplePassword}}" }
+{ "name": "configured-supervisor@example.com", "password": "{{samplePassword}}" }
 
 
 ### 1. Attribute configuration version 1, ACTIVE (Development only; the office API saves it there)
 # Dashboard attributes: claimAmount, region. note is not for the dashboard.
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -71,7 +71,7 @@ Content-Type: application/json
 
 ### 2. Attribute configuration version 2, still DRAFT
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -97,7 +97,7 @@ Content-Type: application/json
 # @assert $.data[1].attribute_key == region
 # @assert $.data[1].sequence == 2
 POST {{baseUrl}}/api/v1/dashboard-layouts/get
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1 }
@@ -107,7 +107,7 @@ Content-Type: application/json
 # @assert $.data[0].attribute_key == region
 # @assert $.data[0].display_name == Region
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -125,7 +125,7 @@ Content-Type: application/json
 # @assert $.data[1].attribute_key == claimAmount
 # @assert $.data[1].display_name == Claim amount
 POST {{baseUrl}}/api/v1/dashboard-layouts/get
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1 }
@@ -134,7 +134,7 @@ Content-Type: application/json
 ### 5b. EXPECTED 400: every dashboard attribute must be placed, and only those
 # @expect 400
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -150,7 +150,7 @@ Content-Type: application/json
 ### 5b2. EXPECTED 400: each attribute once, each sequence once
 # @expect 400
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -167,7 +167,7 @@ Content-Type: application/json
 ### 5c. EXPECTED 409: version 2 is not ACTIVE yet, so its layout cannot be saved
 # @expect 409
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 2, "dashboard_config": [{ "sequence": 1, "attribute_key": "claimAmount" }] }
@@ -176,7 +176,7 @@ Content-Type: application/json
 ### 5d. EXPECTED 403: only configurators save layouts
 # @expect 403
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 1, "dashboard_config": [] }
@@ -185,7 +185,7 @@ Content-Type: application/json
 ### 5e. EXPECTED 404: no such attribute configuration version
 # @expect 404
 POST {{baseUrl}}/api/v1/dashboard-layouts/get
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }
@@ -194,7 +194,7 @@ Content-Type: application/json
 ### 6. A monitor group with the supervisor and alice (an Agent: monitoring lets her read, not use scope all)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "name": "Dashboard monitors {{$guid}}", "add_users": ["{{supervisorId}}", "{{aliceId}}"] }
@@ -203,7 +203,7 @@ Content-Type: application/json
 ### 7. The workflow, paired with attribute configuration version 1: A (alice) -> End
 # @name draft
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -226,13 +226,13 @@ Content-Type: application/json
 
 ### 7b. Publish it
 POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
 ### 8. The requester raises a big EU claim and submits it at once
 # @name big
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -244,7 +244,7 @@ Content-Type: application/json
 ### 8b. ... and a small APAC claim
 # @name small
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -264,7 +264,7 @@ Content-Type: application/json
 # @assert $.data.items[1].instance_number == {{big.response.body.$.data.instance_number}}
 # @name aliceTasks
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
@@ -275,7 +275,7 @@ Content-Type: application/json
 # @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "limit": 1, "include_total_count": true }
@@ -285,7 +285,7 @@ Content-Type: application/json
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 # @assert $.data.next_cursor == null
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "limit": 1, "cursor": "{{page1.response.body.$.data.next_cursor}}" }
@@ -295,7 +295,7 @@ Content-Type: application/json
 # @assert $.data.total_count == 1
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "include_total_count": true,
@@ -306,7 +306,7 @@ Content-Type: application/json
 # @assert $.data.total_count == 1
 # @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "instance_number": "{{small.response.body.$.data.instance_number}}", "include_total_count": true }
@@ -315,7 +315,7 @@ Content-Type: application/json
 ### 9d. Stage and a created_at range (both tasks are at stage A, created before 2100)
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "stage_key": "A", "created_to": "2100-01-01T00:00:00Z", "include_total_count": true }
@@ -324,7 +324,7 @@ Content-Type: application/json
 ### 9e. A supervisor's scope all: every task of the workflows they monitor
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
@@ -332,7 +332,7 @@ Content-Type: application/json
 
 ### 9e2. A second workflow the supervisor does NOT monitor: its attribute configuration, workflow and one claim
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -346,7 +346,7 @@ Content-Type: application/json
 ### 9e3.
 # @name otherDraft
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -365,12 +365,12 @@ Content-Type: application/json
 
 ### 9e4.
 POST {{baseUrl}}/api/v1/workflow-configurations/{{otherDraft.response.body.$.data.workflow_definition_id}}/versions/{{otherDraft.response.body.$.data.workflow_version}}/publish
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
 ### 9e5.
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "save_type": "SUBMIT", "workflow_definition_id": "{{otherDefinitionId}}",
@@ -380,7 +380,7 @@ Content-Type: application/json
 ### 9e6. Alice sees its task ...
 # @assert $.data.total_count == 1
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{otherDefinitionId}}", "include_total_count": true }
@@ -389,7 +389,7 @@ Content-Type: application/json
 ### 9e7. ... but the supervisor's scope all does not include a workflow they do not monitor
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "workflow_definition_id": "{{otherDefinitionId}}", "include_total_count": true }
@@ -398,7 +398,7 @@ Content-Type: application/json
 ### 9f0. EXPECTED 403: alice monitors this workflow, but scope all is for supervisors (her Agent role cannot assign)
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "workflow_definition_id": "{{definitionId}}" }
@@ -407,7 +407,7 @@ Content-Type: application/json
 ### 9f. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all" }
@@ -416,7 +416,7 @@ Content-Type: application/json
 ### 9g. EXPECTED 400: unknown scope
 # @expect 400
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "everything" }
@@ -429,12 +429,12 @@ Content-Type: application/json
 # @assert $.data.workflows[0].assigned_count == 0
 # @assert $.data.workflows[0].completed_count == 0
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
 ### 10b. Alice claims both tasks ...
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "expected_revision": {{aliceTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
@@ -442,7 +442,7 @@ Content-Type: application/json
 
 ### 10c.
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[1].id}}/claim
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "expected_revision": {{aliceTasks.response.body.$.data.items[1].revision}}, "operation_id": "{{$guid}}" }
@@ -450,7 +450,7 @@ Content-Type: application/json
 
 ### 10d. ... and approves the small one (it ends)
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{small.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{small.response.body.$.data.row_version}} }
@@ -462,13 +462,13 @@ Content-Type: application/json
 # @assert $.data.workflows[0].assigned_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=mine&workflow_definition_id={{definitionId}}
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
 # @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].assigned_count}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "assigned", "status": "Assigned", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
@@ -479,25 +479,25 @@ Content-Type: application/json
 # @assert $.data.workflows[0].assigned_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{definitionId}}
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 
 
 ### 12b. A workflow the supervisor does not monitor is not counted
 # @assert $.data.workflows == []
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{otherDefinitionId}}
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 
 
 ### 12c. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
 # @expect 403
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 
 
 ### 12d. EXPECTED 400: unknown scope
 # @expect 400
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=everything
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
 ### 13. History of the small claim, oldest first: the requester's submit (a system entry, '#'), then alice's approval
@@ -505,7 +505,7 @@ Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 # @assert $.data[1].action == APPROVE
 # @assert $.data[1].stage_key == A
 POST {{baseUrl}}/api/v1/workflow-instances/history
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{small.response.body.$.data.instance_number}}" }
@@ -514,7 +514,7 @@ Content-Type: application/json
 ### 14. EXPECTED 403: an approver cannot cancel; only configurators and monitors whose role may cancel
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "duplicate", "row_version": {{big.response.body.$.data.row_version}} }
@@ -523,7 +523,7 @@ Content-Type: application/json
 ### 14b. EXPECTED 400: a remark is required
 # @expect 400
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": " ", "row_version": {{big.response.body.$.data.row_version}} }
@@ -532,7 +532,7 @@ Content-Type: application/json
 ### 14c. EXPECTED 409: a stale row_version
 # @expect 409
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "duplicate", "row_version": 0 }
@@ -541,7 +541,7 @@ Content-Type: application/json
 ### 15. The supervisor cancels the big claim: the whole instance and its open task end
 # @assert $.data.status == CANCELLED
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "Raised twice", "row_version": {{big.response.body.$.data.row_version}} }
@@ -552,7 +552,7 @@ Content-Type: application/json
 # @assert $.data[1].remark == Raised twice
 # @assert $.data[1].stage_key == A
 POST {{baseUrl}}/api/v1/workflow-instances/history
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}" }
@@ -561,13 +561,13 @@ Content-Type: application/json
 ### 15c. Alice no longer holds its task
 # @assert $.data.workflows[0].assigned_count == 0
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
 ### 15d. EXPECTED 409: a cancelled instance cannot be cancelled again
 # @expect 409
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": "again", "row_version": 99 }
@@ -576,7 +576,7 @@ Content-Type: application/json
 ### 16. A draft (no Elsa run yet) can be cancelled too
 # @name draftClaim
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{requesterLogin.response.body.$.accessToken}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "save_type": "DRAFT", "workflow_definition_id": "{{definitionId}}", "data": [] }
@@ -585,7 +585,7 @@ Content-Type: application/json
 ### 16b.
 # @assert $.data.status == CANCELLED
 POST {{baseUrl}}/api/v1/instance-management/cancel
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{draftClaim.response.body.$.data.instance_number}}", "remark": "Not needed", "row_version": {{draftClaim.response.body.$.data.row_version}} }

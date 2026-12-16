@@ -35,7 +35,6 @@ var app = builder.Build();
 await app.InitializeDevelopmentDatabaseAsync(connectionString, swaggerPreview);
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. Storage mode: {StorageMode}", swaggerPreview ? "in memory" : "PostgreSQL; Elsa startup migrations completed"));
 // Our il_workflow tables are not migrated at startup: Liquibase creates and changes them (changelog-files/).
-if (app.Environment.IsDevelopment()) app.UseSwaggerSnakeCase();
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
 app.UseRouting();
@@ -45,15 +44,9 @@ app.UseMiddleware<WorkflowRequestGuard>();       // tenant check and Swagger-pre
 app.UseWorkflows();
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwaggerUI();
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "ILWorkFlow API v1"));
     app.MapGet("/", () => Results.Redirect("/swagger"));
 }
 app.MapControllers();
-// Elsa's own REST API (/elsa/api: login, users, engine admin) is off unless ElsaApi:Enabled. It has no ticket rules, so
-// keep it off in production; instances and tasks go through /api/v1/workflow-instances and /api/v1/instance-management.
-if (configuration.GetValue<bool>("ElsaApi:Enabled"))
-{
-    if (!app.Environment.IsDevelopment()) app.Logger.LogWarning("ElsaApi:Enabled is on outside Development: Elsa's whole REST API is exposed.");
-    app.MapWorkflowsApi();
-}
 await app.RunAsync();

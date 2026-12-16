@@ -11,43 +11,43 @@
 
 ### 1. Log in as internal admin
 # @name parallelAdmin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "admin", "password": "password" }
+{ "name": "admin", "password": "password" }
 
 ### 1a. Log in approvers
 # @name bobLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-bob", "password": "{{samplePassword}}" }
+{ "name": "configured-bob@example.com", "password": "{{samplePassword}}" }
 
 ### 1b.
 # @name claraLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-clara", "password": "{{samplePassword}}" }
+{ "name": "configured-clara@example.com", "password": "{{samplePassword}}" }
 
 ### 1c.
 # @name danLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-dan", "password": "{{samplePassword}}" }
+{ "name": "configured-dan@example.com", "password": "{{samplePassword}}" }
 
 ### 1d.
 # @name aliceLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
-{ "username": "configured-alice", "password": "{{samplePassword}}" }
+{ "name": "configured-alice@example.com", "password": "{{samplePassword}}" }
 
 ### 1e. Attribute configuration version 1 (Development only; in the office its API saves it). This workflow routes on
 # no attributes, so it has no sections.
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "work_flow_definition_id": "{{definitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": { "section": [] } }
@@ -57,7 +57,7 @@ Content-Type: application/json
 # Use "join": "All" to open E only after both approve. A REJECT that goes to End finishes the instance at once and cancels the other task.
 # @name parallelDraft
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -104,12 +104,12 @@ Content-Type: application/json
 
 ### 3. Publish
 POST {{baseUrl}}/api/v1/workflow-configurations/{{parallelDraft.response.body.$.data.workflow_definition_id}}/versions/{{parallelDraft.response.body.$.data.workflow_version}}/publish
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 
 ### 4. Start a fresh instance for each scenario (raise and submit at once)
 # @name parallelRun
 POST {{baseUrl}}/api/v1/workflow-instances/save
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [] }
@@ -117,7 +117,7 @@ Content-Type: application/json
 ### 5. Bob finds B
 # @name bParallelTask
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }
@@ -125,7 +125,7 @@ Content-Type: application/json
 
 ### Claim it (the stage's group shares the task; one member claims it)
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{bParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -133,7 +133,7 @@ Content-Type: application/json
 ### 6. Bob approves B
 # @name bAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{bobLogin.response.body.$.accessToken}}
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{parallelRun.response.body.$.data.row_version}} }
@@ -141,7 +141,7 @@ Content-Type: application/json
 ### 7. Clara finds C
 # @name cParallelTask
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }
@@ -149,7 +149,7 @@ Content-Type: application/json
 
 ### Claim it (the stage's group shares the task; one member claims it)
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -157,7 +157,7 @@ Content-Type: application/json
 ### 8. Dan finds D
 # @name dParallelTask
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }
@@ -165,7 +165,7 @@ Content-Type: application/json
 
 ### Claim it (the stage's group shares the task; one member claims it)
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{dParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -174,7 +174,7 @@ Content-Type: application/json
 # D is cancelled: only the first approval counts (join "Any").
 # @name cAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{bAct.response.body.$.data.row_version}} }
@@ -182,14 +182,14 @@ Content-Type: application/json
 ### 9B. OPTIONAL, on a fresh instance instead of 9A: C rejects
 # The instance ends immediately (REJECT goes to End) and D is cancelled. Remove the leading "# " to run it.
 # POST {{baseUrl}}/api/v1/instance-management/actions
-# Authorization: Bearer {{claraLogin.response.body.$.accessToken}}
+# Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 # Content-Type: application/json
 #
 # { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}", "action_key": "REJECT", "remark": "Needs supporting evidence", "row_version": {{bAct.response.body.$.data.row_version}} }
 
 ### 10. Inspect all task statuses as admin
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "all", "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }
@@ -197,7 +197,7 @@ Content-Type: application/json
 ### 11. Alice finds E after either approval
 # @name eParallelTask
 POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "status": "Available", "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }
@@ -205,7 +205,7 @@ Content-Type: application/json
 
 ### Claim it (the stage's group shares the task; one member claims it)
 POST {{baseUrl}}/api/v1/instance-management/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/claim
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"expected_revision": {{eParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
@@ -214,7 +214,7 @@ Content-Type: application/json
 # On a fresh instance D can win instead: run this before 9A.
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{danLogin.response.body.$.accessToken}}
+Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{cAct.response.body.$.data.row_version}} }
@@ -222,7 +222,7 @@ Content-Type: application/json
 ### 12. Alice approves E
 # @name eAct
 POST {{baseUrl}}/api/v1/instance-management/actions
-Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{cAct.response.body.$.data.row_version}} }
@@ -230,7 +230,7 @@ Content-Type: application/json
 ### 13. Read the result
 # @name finishedInstance
 POST {{baseUrl}}/api/v1/workflow-instances/get
-Authorization: Bearer {{parallelAdmin.response.body.$.accessToken}}
+Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "instance_number": "{{parallelRun.response.body.$.data.instance_number}}" }

@@ -11,5 +11,6 @@ Liquibase-formatted SQL for our tables (schema `il_workflow`). Run the files in 
 | `05_attribute_configuration.sql` | `attribute_configurations` | **No**: the office already owns this table. Kept here only for local development. |
 | `06_workflow_instances.sql` | `instance_number_counters`, `workflow_instances`, `stage_submissions`, `instance_search_index` | Yes |
 | `07_dashboard_layouts.sql` | `dashboard_layouts` | Yes |
+| `08_users.sql` | `users` | Yes |
 
 To change a table, append a new changeset to its file. Never edit a changeset that has already run.

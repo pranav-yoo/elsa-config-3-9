@@ -9,7 +9,7 @@ using ILWorkFlow.Infrastructure.Persistence;
 namespace ILWorkFlow.Infrastructure.Identity;
 
 /// <summary>
-/// Gives User Tasks the display names of Elsa Identity users and of our member groups. Elsa's default directory knows
+/// Gives User Tasks the display names of users (our il_workflow.users, else the Elsa user name) and of our member groups. Elsa's default directory knows
 /// no one, so tasks would show only IDs. Search and group expansion keep Elsa's empty default: tasks use Live groups,
 /// and Elsa expands groups only in Snapshot mode.
 /// </summary>
@@ -27,7 +27,8 @@ public sealed class IdentityParticipantDirectory(IUserProvider users, WorkFlowDb
 
     private async Task<string?> NameAsync(ParticipantReference participant, CancellationToken ct) => participant.Type == UserTaskParticipantType.Group
         ? await db.MemberGroups.IgnoreQueryFilters().Where(group => group.Id == participant.Id).Select(group => group.Name).FirstOrDefaultAsync(ct) // deleted groups keep their name on old tasks
-        : (await users.FindAsync(new UserFilter { Id = participant.Id }, ct))?.Name;
+        : await db.Users.Where(user => user.UserId == participant.Id).Select(user => user.Name).FirstOrDefaultAsync(ct) // deleted users keep theirs
+          ?? (await users.FindAsync(new UserFilter { Id = participant.Id }, ct))?.Name; // no employee details: the Elsa name (the email)
 
     public Task<ParticipantSearchResult> SearchAsync(UserTaskParticipantQuery query, CancellationToken cancellationToken) =>
         Empty.SearchAsync(query, cancellationToken);

@@ -15,6 +15,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
     public DbSet<StageSubmission> StageSubmissions => Set<StageSubmission>();
     public DbSet<InstanceSearchRow> InstanceSearchIndex => Set<InstanceSearchRow>();
     public DbSet<DashboardLayoutRecord> DashboardLayouts => Set<DashboardLayoutRecord>();
+    public DbSet<UserRecord> Users => Set<UserRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,23 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.Property(x => x.AttributeKeys).HasColumnName("attribute_keys");
             row.Property(x => x.UpdatedBy).HasColumnName("updated_by");
             row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<UserRecord>(row =>
+        {
+            row.ToTable("users", Schema);
+            row.HasKey(x => x.UserId).HasName("pk_users");
+            row.Property(x => x.UserId).HasColumnName("user_id");
+            row.Property(x => x.TenantId).HasColumnName("tenant_id");
+            row.Property(x => x.EmpId).HasColumnName("emp_id");
+            row.Property(x => x.Name).HasColumnName("name");
+            row.Property(x => x.Email).HasColumnName("email");
+            row.Property(x => x.RoleId).HasColumnName("role_id");
+            row.Property(x => x.IsDeleted).HasColumnName("is_deleted");
+            row.Property(x => x.CreatedAt).HasColumnName("created_at");
+            row.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            row.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+            // No query filter: deleted users are read on purpose, for names in history.
         });
 
         modelBuilder.Entity<MemberGroup>(row =>

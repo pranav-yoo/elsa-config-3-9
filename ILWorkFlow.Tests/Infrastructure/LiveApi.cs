@@ -93,9 +93,10 @@ public sealed class LiveApi : IDisposable
     public Task<JsonNode> PostAsync(string path, object? body, string? actor = "admin", params int[] expected)
         => CallAsync("POST", path, body, actor, expected);
 
-    public async Task LoginAsync(string actor, string username, string password)
+    /// <param name="name">The login: a user's email (the development admin's is "admin").</param>
+    public async Task LoginAsync(string actor, string name, string password)
     {
-        var result = await PostAsync("/elsa/api/identity/login", new { username, password }, null);
+        var result = await PostAsync("/api/v1/auth/token", new { name, password }, null);
         var token = result["accessToken"]?.GetValue<string>();
         Assert.False(string.IsNullOrEmpty(token), $"Login failed: {actor}");
         Tokens[actor] = token!;

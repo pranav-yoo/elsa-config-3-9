@@ -43,16 +43,14 @@ builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCo
 ## 5. The request pipeline (order matters)
 
 ```
-SwaggerSnakeCase          (Development) renames our schemas in swagger.json to snake_case
 ExceptionHandlingMiddleware   turns thrown exceptions into 4xx responses          → stage 8
 UseRouting
 UseAuthentication             Elsa login tokens + optional user tokens             → stage 8
 UseAuthorization
-WorkflowRequestGuard          our rules in front of Elsa's /elsa/api endpoints     → stages 3, 7, 8
+WorkflowRequestGuard          tenant rule and Swagger-preview write block          → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware
-UseSwaggerUI + "/" redirect   (Development)
-MapControllers                /api/v1/workflow-configurations, /api/v1/instance-management/tasks
-MapWorkflowsApi               /elsa/api/* (Elsa's own endpoints)
+UseSwagger + UseSwaggerUI + "/" redirect   (Development; Swashbuckle, snake_case from our JSON options)
+MapControllers                every /api/v1 endpoint (Elsa's own /elsa/api is not mapped)
 ```
 
 Every request passes through `ExceptionHandlingMiddleware` first, so any code further in can simply `throw Errors.NotFound("Workflow instance", number)` (or any `DomainException`).

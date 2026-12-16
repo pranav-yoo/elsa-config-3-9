@@ -13,18 +13,18 @@
 
 ### Login: configured-configurator
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-configurator",
+  "name": "configured-configurator@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### R1. Role Requester: Raise tickets and correct their own.
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -42,7 +42,7 @@ Content-Type: application/json
 
 ### R2. Role Viewer: Read tasks of their stages and of the workflows they monitor; never claim.
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -57,7 +57,7 @@ Content-Type: application/json
 
 ### R3. Role Agent: Requester rights plus claim and complete tasks of their stages.
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -76,7 +76,7 @@ Content-Type: application/json
 
 ### R4. Role Supervisor: In workflows they monitor: read, assign, release and cancel tasks (never complete).
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -94,7 +94,7 @@ Content-Type: application/json
 
 ### R5. Role Configurator: Administrator: everything, in every workflow.
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -109,7 +109,7 @@ Content-Type: application/json
 ### 1. Create a role (no id = new role)
 # @name createRole
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -121,13 +121,13 @@ Content-Type: application/json
 ### 2. Read it back
 # @name readRole
 GET {{baseUrl}}/api/v1/roles?id={{createRole.response.body.$.data.id}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
 ### 3. Edit (with id): the full new permission list
 # @name editRole
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -140,7 +140,7 @@ Content-Type: application/json
 ### 4. EXPECTED 400: every problem at once (name taken, a malformed permission)
 # @expect 400
 POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -152,10 +152,10 @@ Content-Type: application/json
 ### 6. All roles
 # @name allRoles
 GET {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
 ### 7. EXPECTED 404: no such role
 # @expect 404
 GET {{baseUrl}}/api/v1/roles?id=no-such-role
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}

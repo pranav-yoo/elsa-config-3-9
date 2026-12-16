@@ -78,9 +78,10 @@ pending, assigned and completed tasks per workflow. `POST /api/v1/instance-manag
 shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
-Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
-`appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
-from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
+Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. In production callers use tokens from your
+own system (`UserToken`, identifying the user by `uid`, `email` or `name`). In Development, `POST /api/v1/auth/token` with
+`{ "name": "<email>", "password": "..." }` returns a token for the samples and Swagger (404 elsewhere).
+A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email and role.
 Pickers read `GET /api/v1/users?role=Approver` and `GET /api/v1/groups` (configurators; supervisors may also list users).
 
 ## Groups and users
@@ -233,7 +234,7 @@ Every list in a configuration holds group ids (from `POST /api/v1/groups`); the 
 ## Responses
 
 `/api/*` endpoints return `{ "trace_id", "status_code", "messages", "data" }`; errors put a `code` (and `errors[]` for validation) in `data`.
-Elsa's own `/elsa/api/*` endpoints keep Elsa's format. Task commands return 202 (accepted; the next task may take a moment to appear)
+Task commands return 202 (accepted; the next task may take a moment to appear)
 or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 422.
 
 ## Verify
@@ -241,8 +242,8 @@ or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 42
 `dotnet test ILWorkFlow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
 `dotnet test ILWorkFlow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
 the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
-(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
-`ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.
+(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API must run in
+Development, because the samples log in through `POST /api/v1/auth/token`.
 
 ## Not included yet
 

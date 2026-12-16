@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.OpenApi;
 
 namespace ILWorkFlow.API.Middleware;
 
@@ -31,6 +32,18 @@ public static class ApiServiceCollectionExtensions
         {
             options.GroupNameFormat = "'v'VVV";
             options.SubstituteApiVersionInUrl = true; // Swagger shows /api/v1/... instead of a {version} parameter
+        });
+
+        // Swagger (Development): Swashbuckle reads the JSON options above, so it shows snake_case names and enum names.
+        services.AddSwaggerGen(options =>
+        {
+            options.SwaggerDoc("v1", new OpenApiInfo { Title = "ILWorkFlow API", Version = "v1" });
+            options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+                Description = "A token from POST /api/v1/auth/token (Development) or the company gateway."
+            });
+            options.AddSecurityRequirement(document => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] });
         });
 
         services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>

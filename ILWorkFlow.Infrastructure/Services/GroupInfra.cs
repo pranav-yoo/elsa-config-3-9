@@ -38,7 +38,8 @@ public sealed class GroupInfra(WorkFlowDbContext db, IUserStore users, IIdentity
     }
 
     public async Task<string?> UserNameAsync(string userId, CancellationToken ct) =>
-        (await users.FindAsync(new UserFilter { Id = userId }, ct))?.Name;
+        await db.Users.Where(x => x.UserId == userId && !x.IsDeleted).Select(x => x.Name).FirstOrDefaultAsync(ct)
+        ?? (await users.FindAsync(new UserFilter { Id = userId }, ct))?.Name; // a user without employee details: the Elsa name
 
     public Task SaveChangesAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 }
