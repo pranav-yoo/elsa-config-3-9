@@ -46,4 +46,13 @@ public class DashboardLayoutTests
     public void A_saved_order_is_returned_numbered_from_one_with_configuration_names() =>
         Assert.Equal([new DashboardColumn(1, "region", "Region"), new DashboardColumn(2, "claimAmount", "Claim amount")],
             DashboardLayout.Columns(Sample, saved: ["region", "claimAmount"]));
+
+    [Theory]
+    [InlineData("DRAFT")]
+    [InlineData("Active")] // the office stores upper case; anything else is not active
+    public void A_layout_is_saved_only_once_its_attribute_configuration_is_ACTIVE(string status) =>
+        Assert.True(SaveDashboardLayoutRequestValidator.IsLocked(status) is false);
+
+    [Fact]
+    public void An_ACTIVE_attribute_configuration_takes_a_layout() => Assert.True(SaveDashboardLayoutRequestValidator.IsLocked("ACTIVE"));
 }

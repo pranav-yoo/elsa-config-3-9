@@ -24,7 +24,7 @@ public sealed class DashboardLayoutService(IDashboardLayoutInfra layouts)
             throw Errors.Validation("workflow_definition_id and attribute_version_id (> 0) are required.");
         var (definitionId, version) = (request.WorkflowDefinitionId, request.AttributeVersionId.Value);
         var (status, payload) = await ConfigurationAsync(definitionId, version, ct);
-        if (status != "ACTIVE") // case-sensitive, as the office stores it
+        if (!SaveDashboardLayoutRequestValidator.IsLocked(status))
             throw new DomainException(ErrorCode.Conflict,
                 $"Attribute configuration version {version} of '{definitionId}' is {status}; a dashboard layout can be saved only once it is ACTIVE.");
         await new SaveDashboardLayoutRequestValidator(DashboardLayout.Attributes(payload)).ValidateAndThrowAsync(request, ct);

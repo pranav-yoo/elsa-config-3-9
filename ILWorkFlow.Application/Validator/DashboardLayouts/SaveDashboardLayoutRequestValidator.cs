@@ -6,6 +6,10 @@ namespace ILWorkFlow.Application.Validator.DashboardLayouts;
 /// <summary>A save must place exactly the version's dashboard attributes, each once, each at its own sequence.</summary>
 public sealed class SaveDashboardLayoutRequestValidator : AbstractValidator<SaveDashboardLayoutRequest>
 {
+    /// <summary>Only an ACTIVE attribute configuration (case-sensitive, as the office stores it) takes a layout: it can no
+    /// longer change, so the layout never drifts from it.</summary>
+    public static bool IsLocked(string status) => status == "ACTIVE";
+
     public SaveDashboardLayoutRequestValidator(IReadOnlyList<AttributeConfigurationAttribute> dashboardAttributes)
     {
         RuleFor(x => x.WorkflowDefinitionId).NotEmpty().OverridePropertyName("workflow_definition_id");

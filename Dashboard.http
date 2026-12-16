@@ -7,6 +7,7 @@
 @otherDefinitionId = dashboard-unmonitored
 @aliceGroupId = PASTE_ALICE_GROUP_ID
 @supervisorId = PASTE_SUPERVISOR_USER_ID
+@aliceId = PASTE_ALICE_USER_ID
 
 ### Login: configured-configurator
 # @name configuratorLogin
@@ -146,6 +147,23 @@ Content-Type: application/json
 }
 
 
+### 5b2. EXPECTED 400: each attribute once, each sequence once
+# @expect 400
+POST {{baseUrl}}/api/v1/dashboard-layouts/save
+Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "attribute_version_id": 1,
+  "dashboard_config": [
+    { "sequence": 1, "attribute_key": "region" },
+    { "sequence": 1, "attribute_key": "claimAmount" },
+    { "sequence": 2, "attribute_key": "region" }
+  ]
+}
+
+
 ### 5c. EXPECTED 409: version 2 is not ACTIVE yet, so its layout cannot be saved
 # @expect 409
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
@@ -173,13 +191,13 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }
 
 
-### 6. A monitor group with the supervisor
+### 6. A monitor group with the supervisor and alice (an Agent: monitoring lets her read, not use scope all)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
-{ "name": "Dashboard monitors {{$guid}}", "add_users": ["{{supervisorId}}"] }
+{ "name": "Dashboard monitors {{$guid}}", "add_users": ["{{supervisorId}}", "{{aliceId}}"] }
 
 
 ### 7. The workflow, paired with attribute configuration version 1: A (alice) -> End
@@ -250,6 +268,27 @@ Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "scope": "available", "workflow_definition_id": "{{definitionId}}", "include_total_count": true }
+
+
+### 9a. Paging: one task per page, newest first ...
+# @name page1
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "limit": 1, "include_total_count": true }
+
+
+### 9a2. ... and next_cursor gives the next one
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+# @assert $.data.next_cursor == null
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "limit": 1, "cursor": "{{page1.response.body.$.data.next_cursor}}" }
 
 
 ### 9b. Attribute filter (instance-search shape): only claims above 5000
@@ -354,6 +393,15 @@ Authorization: Bearer {{supervisorLogin.response.body.$.accessToken}}
 Content-Type: application/json
 
 { "scope": "all", "workflow_definition_id": "{{otherDefinitionId}}", "include_total_count": true }
+
+
+### 9f0. EXPECTED 403: alice monitors this workflow, but scope all is for supervisors (her Agent role cannot assign)
+# @expect 403
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "scope": "all", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 9f. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator

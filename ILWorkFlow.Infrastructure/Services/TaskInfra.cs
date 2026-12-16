@@ -62,7 +62,8 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
             .Select(d => (d, pending.GetValueOrDefault(d), assigned.GetValueOrDefault(d), completed.GetValueOrDefault(d))).ToList();
     }
 
-    /// <summary>The Elsa scope for <paramref name="kind"/>, and one grant of ours: All for a monitor who is not an Elsa manager
+    /// <summary>The Elsa scope for <paramref name="kind"/>, and one grant of ours: All for a supervisor (a monitor whose role may
+    /// assign) who is not an Elsa manager
     /// means no Elsa restriction but only the workflows they monitor (the grant TaskAccessPolicy gives for single tasks).</summary>
     private async Task<(UserTaskQueryScope? Scope, TaskFilter Filter)> ScopeAsync(UserTaskActor actor, UserTaskQueryScopeKind kind, TaskFilter filter,
         IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
@@ -70,8 +71,9 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         var scope = await access.CreateScopeAsync(actor, kind, ct);
         if (kind == UserTaskQueryScopeKind.All && scope is not { IsManager: true })
         {
-            if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view"))
-                throw new DomainException(ErrorCode.Forbidden, "scope all needs a configurator, or a user who monitors at least one workflow.");
+            // A supervisor: a monitor whose role may assign tasks. Approvers (Agent, Viewer) use assigned/available/history.
+            if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view") || !actor.HasPermission("user-tasks", "assign"))
+                throw new DomainException(ErrorCode.Forbidden, "scope all needs a configurator, or a supervisor who monitors at least one workflow.");
             return (null, filter with { DefinitionIds = filter.DefinitionIds is { } asked ? [.. asked.Intersect(monitoredDefinitions)] : monitoredDefinitions });
         }
         return scope is null ? throw new DomainException(ErrorCode.Forbidden, "This task list is not available to you.") : (scope, filter);
