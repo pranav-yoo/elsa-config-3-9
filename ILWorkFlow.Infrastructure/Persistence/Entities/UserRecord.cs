@@ -12,6 +12,8 @@ public sealed class UserRecord
     public string Name { get; set; } = "";
     /// <summary>Lowercase; also the Elsa user name (the login).</summary>
     public string Email { get; set; } = "";
+    /// <summary>Optional: an optional leading + and 7 to 15 digits; not unique.</summary>
+    public string? MobileNo { get; set; }
     /// <summary>A copy of the Elsa role for lists and reports; Elsa's role decides permissions.</summary>
     public string? RoleId { get; set; }
     /// <summary>The Elsa user is gone; the row stays so history keeps the name.</summary>

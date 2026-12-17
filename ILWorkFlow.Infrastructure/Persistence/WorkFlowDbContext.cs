@@ -59,6 +59,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.Property(x => x.EmpId).HasColumnName("emp_id");
             row.Property(x => x.Name).HasColumnName("name");
             row.Property(x => x.Email).HasColumnName("email");
+            row.Property(x => x.MobileNo).HasColumnName("mobile_no");
             row.Property(x => x.RoleId).HasColumnName("role_id");
             row.Property(x => x.IsDeleted).HasColumnName("is_deleted");
             row.Property(x => x.CreatedAt).HasColumnName("created_at");

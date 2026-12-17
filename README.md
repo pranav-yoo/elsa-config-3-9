@@ -84,7 +84,8 @@ is the action key that ended it (for example `APPROVE` or `REJECT`).
 Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. In production callers use tokens from your
 own system (`UserToken`, identifying the user by `uid`, `email` or `name`). In Development, `POST /api/v1/auth/token` with
 `{ "name": "<email>", "password": "..." }` returns a token for the samples and Swagger (404 elsewhere).
-A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email and role.
+A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email, optional
+mobile_no (digits, optional leading `+`, 7-15) and role. User search matches name, email, emp_id or mobile_no.
 Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (configurators; supervisors may also list users).
 
 ## Groups and users

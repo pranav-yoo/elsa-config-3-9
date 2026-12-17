@@ -32,6 +32,7 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
         var details = (await users.DetailsAsync([user.Id], ct)).GetValueOrDefault(user.Id)
             ?? new UserRecord { UserId = user.Id, TenantId = me.Tenant, EmpId = request.EmpId!.Trim(), CreatedAt = now };
         if (!string.IsNullOrWhiteSpace(request.Email)) details.Email = SaveUserRequestValidator.NormalizeEmail(request.Email);
+        if (request.MobileNo is not null) details.MobileNo = request.MobileNo.Trim() is { Length: > 0 } mobile ? mobile : null; // "" clears it
         if (!string.IsNullOrWhiteSpace(request.Role)) user.Roles = [request.Role]; // Elsa stores a list; ours always has one
         details.Name = request.Name!.Trim();
         details.RoleId = user.Roles.FirstOrDefault();
@@ -64,7 +65,7 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
         var text = search?.Trim();
         var found = all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
             .Select(user => ToSummary(user, details.GetValueOrDefault(user.Id)))
-            .Where(user => string.IsNullOrEmpty(text) || new[] { user.Name, user.Email, user.EmpId }
+            .Where(user => string.IsNullOrEmpty(text) || new[] { user.Name, user.Email, user.EmpId, user.MobileNo }
                 .Any(value => value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true))
             .OrderBy(user => user.Name)
             .ToArray();
@@ -77,5 +78,5 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
 
     /// <summary>A user saved before employee details existed shows the Elsa user name and no employee id or email.</summary>
     private static UserSummary ToSummary(User user, UserRecord? details) =>
-        new(user.Id, details?.EmpId, details?.Name ?? user.Name, details?.Email, user.Roles.FirstOrDefault());
+        new(user.Id, details?.EmpId, details?.Name ?? user.Name, details?.Email, user.Roles.FirstOrDefault(), MobileNo: details?.MobileNo);
 }

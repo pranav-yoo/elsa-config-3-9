@@ -35,6 +35,8 @@ public sealed class SaveUserRequestValidator : AbstractValidator<SaveUserRequest
             RuleFor(x => x.Email).NotEmpty().When(isNew).WithMessage("email is required for a new user.");
             RuleFor(x => x.Email).MaximumLength(200).WithMessage("email can have at most 200 characters.")
                 .EmailAddress().WithMessage("email is not a valid email address.");
+            RuleFor(x => x.MobileNo).Matches(@"^\+?[0-9]{7,15}$").When(x => !string.IsNullOrWhiteSpace(x.MobileNo))
+                .WithMessage("mobile_no must be digits only (7 to 15), optionally starting with +.");
             RuleFor(x => x).CustomAsync(CheckEmployeeDetailsAsync).When(x => !isNew(x));
             RuleFor(x => x).CustomAsync(CheckEmailIsFreeAsync).When(x => !string.IsNullOrWhiteSpace(x.Email));
             RuleFor(x => x).CustomAsync(CheckEmpIdIsFreeAsync).When(x => !string.IsNullOrWhiteSpace(x.EmpId));

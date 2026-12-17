@@ -93,7 +93,7 @@ provider runs them, and Infrastructure cannot reference Application.
 
 | Path | Action |
 |---|---|
-| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table; its status is already uppercase `ACTIVE` there). `06` gains a changeset that renames old `SUBMIT` audit rows to `#SUBMIT`; `07_dashboard_layouts.sql` and `08_users.sql` are new. After `08`, existing users keep their old login until edited once with emp_id and email (their email becomes the login). See `changelog-files/README.md`. |
+| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table; its status is already uppercase `ACTIVE` there). `06` gains a changeset that renames old `SUBMIT` audit rows to `#SUBMIT`; `07_dashboard_layouts.sql` and `08_users.sql` are new (`08` has two changesets: the table, then `mobile_no`). After `08`, existing users keep their old login until edited once with emp_id and email (their email becomes the login). See `changelog-files/README.md`. |
 | `ILWorkFlow.UnitTests/`, `ILWorkFlow.Tests/` | Copy as new projects and add them to the solution |
 | `ILWorkFlow.UI/` | Copy if you want the Angular task UI (it only calls the HTTP API) |
 | `*.http` samples | Copy to the solution root (the live tests run them) |
