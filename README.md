@@ -72,7 +72,7 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
 configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{workflow_definition_id}`, optional) counts
 one row per workflow with `available`, `pending` (tasks), `running` and `completed` (instances). The token picks the view: a
-configurator (every workflow) or supervisor (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
 workflow they can raise or take part in (available: tasks they could claim, null when their role cannot claim; pending: tasks they
 hold; running: instances they raised or completed a task on, open, where they hold no task; completed: those finished). Drafts and
 cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, or `All` for everyone's)
@@ -234,8 +234,10 @@ Published versions never change; running tickets keep the version they started w
     - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`monitor_groups`** (workflow): members read every instance and task of the workflow; their role decides what else (a role
-  with `user-tasks:assign`, such as Supervisor, may also assign, release and cancel; nobody completes through this list).
+- **`monitor_groups`** (workflow): members whose role may view tasks read every instance and task of the workflow, see its
+  everyone numbers on the dashboard and list its tasks with `scope: All`. That is all monitoring gives: `allowed_actions` stays
+  empty (no claim: that needs a stage group) unless the role may also assign, release or cancel (Supervisor). Nobody completes
+  through this list.
 - **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise instances of this
   workflow; omitted, anyone whose role may submit. See `Monitors.http`.
 - **Instance lists:** `POST /api/v1/workflow-instances/search` (filters on searchable attributes; monitors see the workflows

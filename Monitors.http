@@ -11,6 +11,7 @@
 @aliceId = PASTE_ALICE_USER_ID
 @viewerId = PASTE_VIEWER_USER_ID
 @supervisorId = PASTE_SUPERVISOR_USER_ID
+@claraId = PASTE_CLARA_USER_ID
 @requesterId = PASTE_REQUESTER_USER_ID
 
 ### Log in: admin
@@ -41,6 +42,13 @@ Content-Type: application/json
 
 { "name": "configured-viewer@example.com", "password": "{{samplePassword}}" }
 
+### Log in: configured-clara (an Agent in neither stage group: here she only monitors)
+# @name claraLogin
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "configured-clara@example.com", "password": "{{samplePassword}}" }
+
 ### Log in: configured-supervisor
 # @name supervisorLogin
 POST {{baseUrl}}/api/v1/auth/token
@@ -55,13 +63,13 @@ Content-Type: application/json
 
 { "name": "configured-outsider@example.com", "password": "{{samplePassword}}" }
 
-### Create the group "Claim monitors" (a Viewer and a Supervisor: the same list, different rights)
+### Create the group "Claim monitors" (a Viewer, an Agent and a Supervisor: the same list, different rights)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "name": "Claim monitors {{$guid}}", "add_users": ["{{viewerId}}", "{{supervisorId}}"] }
+{ "name": "Claim monitors {{$guid}}", "add_users": ["{{viewerId}}", "{{claraId}}", "{{supervisorId}}"] }
 
 ### Create the group "Claim requesters" (only configured-requester may raise these tickets)
 # @name requesters
@@ -171,12 +179,50 @@ Content-Type: application/json
 
 {"instance_number": "{{startTicket.response.body.$.data.instance_number}}"}
 
-### 8. The Viewer reads task A
+### 8. The Viewer reads task A, and may do nothing with it: monitoring only lets a role read
+# @assert $.data.allowed_actions == []
 POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
+
+### 8b. clara is an Agent (her role may claim and complete), but only a monitor here: she reads task A and may do nothing
+# with it either; claiming needs a stage group
+# @assert $.data.allowed_actions == []
+POST {{baseUrl}}/api/v1/instance-management/tasks/get
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
+
+### 8c. EXPECTED 403: so clara cannot claim it
+# @expect 403
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
+Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### 8d. The Viewer lists the monitored workflow's tasks (scope All: any monitor whose role may view; read-only)
+# @assert $.data.total_count == 1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All", "workflow_definition_id": "{{definitionId}}" }
+
+### 8e. The Viewer's dashboard: everyone's numbers for the monitored workflow (task A waits unclaimed; the ticket runs)
+# @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
+# @assert $.data.workflows[0].available_count == 1
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].running_count == 1
+# @assert $.data.workflows[0].completed_count == 0
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
+Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 ### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
 # @expect 403
@@ -186,8 +232,9 @@ Content-Type: application/json
 
 { "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "try" }
 
-### 9b. Task A as the Supervisor sees it (for the current revision)
+### 9b. Task A as the Supervisor sees it: allowed_actions are exactly what the Supervisor role grants (no claim, no complete)
 # @name taskA
+# @assert $.data.allowed_actions == ["release","assign","update-scheduling","cancel"]
 POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

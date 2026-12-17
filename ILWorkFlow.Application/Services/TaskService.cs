@@ -96,18 +96,18 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             Enum.GetValues<SortOrder>(), attributes);
     }
 
-    /// <summary>One row per workflow; the token picks everyone's numbers (configurator, supervisor) or the caller's own. See
+    /// <summary>One row per workflow; the token picks everyone's numbers (configurator, monitor) or the caller's own. See
     /// <see cref="WorkflowTaskCount"/> for what each number counts.</summary>
     public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, string? workflowDefinitionId, CancellationToken ct)
     {
         var me = Caller.From(user);
-        // Monitored workflows only widen the view of a supervisor (a role that may assign); skip the lookup for anyone else.
-        var monitored = me.Can("user-tasks", "assign") ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
+        // Monitored workflows only widen the view of a role that may view tasks; skip the lookup for anyone else.
+        var monitored = me.Can("user-tasks", "view") ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         if (await tasks.CountAllAsync(user, workflowDefinitionId, monitored, ct) is { } all)
         {
             var allTasks = all.Counts.ToDictionary(c => c.Definition);
             var allInstances = (await instances.AllInstanceCountsAsync(me.Tenant, workflowDefinitionId, all.Definitions, ct)).ToDictionary(c => c.Definition);
-            // A supervisor sees each monitored workflow (zeros included); a configurator every workflow with numbers or that they can raise.
+            // A monitor sees each monitored workflow (zeros included); a configurator every workflow with numbers or that they can raise.
             var rows = all.Definitions?.Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId)
                 ?? (await RaisableAsync(me, workflowDefinitionId, ct)).Union(allTasks.Keys).Union(allInstances.Keys);
             return new(rows.Distinct().Order(StringComparer.Ordinal).Select(d =>

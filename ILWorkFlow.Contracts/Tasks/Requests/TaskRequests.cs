@@ -12,7 +12,8 @@ public sealed record AssignTaskRequest(
     [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | All, the same tasks the
-/// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a supervisor).
+/// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a monitor whose role may view tasks; read-only
+/// unless the role may assign or cancel).
 /// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available). Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
 /// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
@@ -50,7 +51,7 @@ public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayNam
 public sealed record DomainValue(string Name, string Code);
 
 /// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow. The token picks the view: a configurator
-/// (every workflow) or a supervisor (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+/// (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
 /// workflow they can raise or take part in.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
@@ -65,8 +66,8 @@ public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string Workf
 /// <summary>Body of POST /api/v1/instance-management/task-filters.</summary>
 public sealed record TaskFiltersRequest(string? WorkflowDefinitionId);
 
-/// <summary>Body of POST /api/v1/instance-management/dashboard-count. Empty: every workflow. Which blocks come back is decided
-/// from the token: mine always; all only for a configurator or a supervisor.</summary>
+/// <summary>Body of POST /api/v1/instance-management/dashboard-count. Empty: every workflow. Whose numbers come back is decided
+/// from the token (see <see cref="DashboardCount"/>).</summary>
 public sealed record DashboardCountRequest(string? WorkflowDefinitionId = null);
 
 /// <summary>Body of POST /api/v1/instance-management/tasks/get.</summary>

@@ -193,7 +193,7 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }
 
 
-### 6. A monitor group with the supervisor and alice (an Agent: monitoring lets her read, not use scope all)
+### 6. A monitor group with the supervisor and alice (an Agent: monitoring lets her see everything of the workflow, act on nothing)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
@@ -566,8 +566,9 @@ Content-Type: application/json
 { "scope": "All", "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
-### 9f0. EXPECTED 403: alice monitors this workflow, but scope all is for supervisors (her Agent role cannot assign)
-# @expect 403
+### 9f0. alice monitors this workflow, so scope All lists its tasks (both claims' tasks); what she may do with each is in
+# its allowed_actions (here she is also in stage A's group, so she may claim)
+# @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -593,12 +594,12 @@ Content-Type: application/json
 { "scope": "everything" }
 
 
-### 10. Dashboard count: alice's own numbers (an Agent monitors but cannot assign, so no everyone view): she could claim both
+### 10. Dashboard count: alice monitors this workflow, so she sees everyone's numbers: two unclaimed tasks, two running claims
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
 # @assert $.data.workflows[0].workflow_name == {{definitionId}}
 # @assert $.data.workflows[0].available_count == 2
 # @assert $.data.workflows[0].pending_count == 0
-# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].running_count == 2
 # @assert $.data.workflows[0].completed_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -631,12 +632,11 @@ Content-Type: application/json
 { "instance_number": "{{small.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{small.response.body.$.data.row_version}} }
 
 
-### 11. alice's count: nothing to claim, the big claim held (pending, not running), the small claim finished (completed:
-# she completed its task and the whole instance is done)
+### 11. alice's count (everyone's, she monitors): nothing to claim, the big claim held and running, the small claim completed
 # @name aliceCount
 # @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 1
-# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].running_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -687,9 +687,9 @@ Content-Type: application/json
 { "mine": true, "status": "COMPLETED", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 11d. alice's running list is empty, as her count says: she holds the big claim's task (pending) and completed none on it.
-# Without mine, the same search shows it (she monitors this workflow).
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].running_count}}
+### 11d. alice's own running list (mine) is empty: she holds the big claim's task (pending work) and completed none on it.
+# Her dashboard shows everyone's numbers because she monitors this workflow; without mine this search lists the big claim.
+# @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -792,7 +792,7 @@ Content-Type: application/json
 { "instance_number": "{{big.response.body.$.data.instance_number}}" }
 
 
-### 15c. Alice no longer holds the cancelled claim's task; a cancelled instance is neither running nor completed
+### 15c. Everyone's numbers after the cancel (alice monitors): no held task, nothing running, the small claim completed
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].running_count == 0
 # @assert $.data.workflows[0].completed_count == 1

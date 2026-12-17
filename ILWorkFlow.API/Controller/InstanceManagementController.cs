@@ -52,10 +52,9 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Filters([FromBody] TaskFiltersRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.FiltersAsync(request.WorkflowDefinitionId, ct));
 
-    /// <summary>Counts per workflow; the token decides what comes back. mine (everyone): every workflow I can raise or am in;
-    /// available = tasks I could claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed
-    /// = tasks I completed + my completed tickets. all (configurator: every task; supervisor: the workflows they monitor; null
-    /// for anyone else): available, pending (held), completed tasks.</summary>
+    /// <summary>Counts per workflow: available, pending (tasks), running, completed (instances). The token picks whose: everyone's
+    /// for a configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor); the caller's own
+    /// otherwise. See <see cref="WorkflowTaskCount"/>.</summary>
     [HttpPost("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Count([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DashboardCountRequest? request, CancellationToken ct) =>

@@ -25,7 +25,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         var actor = await ActorAsync(user, ct);
         var (elsaScope, statuses, scoped) = await ViewAsync(actor, scope, filter, monitoredDefinitions, ct)
             ?? throw new DomainException(ErrorCode.Forbidden, scope == TaskListScope.All
-                ? "scope All needs a configurator, or a supervisor who monitors at least one workflow."
+                ? "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow."
                 : "This task list is not available to you.");
         query = query with { TenantId = actor.Subject.TenantId, Scope = elsaScope, Statuses = query.Statuses.Count > 0 ? query.Statuses : statuses };
         if (await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct) is not { } page)
@@ -95,7 +95,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
 
     /// <summary>
     /// What a task-list scope (and the dashboard count of the same name) holds: Elsa's scope, the default statuses and our
-    /// filter. Null when the user may not see it (no user-tasks:view, or All without being a configurator or supervisor).
+    /// filter. Null when the user may not see it (no user-tasks:view, or All without being a configurator or a monitor).
     /// </summary>
     private async Task<(UserTaskQueryScope? Scope, UserTaskStatus[] Statuses, TaskFilter Filter)?> ViewAsync(UserTaskActor actor,
         TaskListScope view, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
@@ -111,14 +111,14 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         }
     }
 
-    /// <summary>Scope All: an Elsa manager (configurator) sees every task; one grant of ours, a supervisor (a monitor whose role
-    /// may view and assign) sees every task of the workflows they monitor (the grant TaskAccessPolicy gives for single tasks).
-    /// Null for anyone else (approvers such as Agent or Viewer, requesters).</summary>
+    /// <summary>Scope All: an Elsa manager (configurator) sees every task; one grant of ours, a monitor whose role may view tasks
+    /// sees every task of the workflows they monitor (the grant TaskAccessPolicy gives for single tasks). Seeing is all it
+    /// grants: acting still needs the role's permission (assign, cancel) or, to claim, a stage group. Null for anyone else.</summary>
     private async Task<(UserTaskQueryScope? Scope, TaskFilter Filter)?> AllScopeAsync(UserTaskActor actor, TaskFilter filter,
         IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
     {
         if (await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.All, ct) is { IsManager: true } scope) return (scope, filter);
-        if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view") || !actor.HasPermission("user-tasks", "assign")) return null;
+        if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view")) return null;
         return (null, filter with { DefinitionIds = filter.DefinitionIds is { } asked ? [.. asked.Intersect(monitoredDefinitions)] : monitoredDefinitions });
     }
 
