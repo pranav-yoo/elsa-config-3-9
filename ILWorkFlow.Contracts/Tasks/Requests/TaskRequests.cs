@@ -15,7 +15,9 @@ public sealed record AssignTaskRequest(
 /// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a supervisor).
 /// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available). Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
-/// bound the day the task's instance was raised. sort: see <see cref="TaskSort"/>; without it, newest task first.</summary>
+/// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
+/// (task-filters lists them), sort_order Asc (default) or Desc; tasks without a value come last, ties newest first. Without
+/// sort_by: newest task first.</summary>
 public sealed record TaskListRequest(
     TaskListScope? Scope = TaskListScope.Pending,
     TaskListStatus? Status = null,
@@ -26,22 +28,19 @@ public sealed record TaskListRequest(
     DateOnly? CreatedFrom = null,
     DateOnly? CreatedTo = null,
     IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null,
-    IReadOnlyList<TaskSort>? Sort = null);
-
-/// <summary>One sort key of the task list, applied in list order (each breaks the ties of the one before; the newest task
-/// first breaks the rest). key: created_at or updated_at (the instance's), or a searchable attribute_key (task-filters lists
-/// both); tasks without a value come last. sort_order: Asc (default) or Desc.</summary>
-public sealed record TaskSort(string? Key, SortOrder? SortOrder = null);
+    string? SortBy = null,
+    SortOrder? SortOrder = null);
 
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
 /// <summary>POST /api/v1/instance-management/task-filters: what POST .../tasks can filter and sort on for one workflow.
-/// scopes and statuses are the values scope and status accept; attributes feed filters and sort (the searchable attributes
-/// of the published version's attribute configuration); sort_keys are the other sort keys (the instance's dates). instance_number, created_from and created_to are free
+/// scopes, statuses, sort_by and sort_orders are the values scope, status, sort_by and sort_order accept (sort_by: the instance's
+/// dates, then the searchable attributes); attributes feed filters (the searchable attributes of the published version's
+/// attribute configuration). instance_number, created_from and created_to are free
 /// input and always available.</summary>
 public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IReadOnlyList<TaskListStatus> Statuses,
-    IReadOnlyList<string> SortKeys, IReadOnlyList<TaskFilterAttribute> Attributes);
+    IReadOnlyList<string> SortBy, IReadOnlyList<SortOrder> SortOrders, IReadOnlyList<TaskFilterAttribute> Attributes);
 
 /// <param name="DomainValues">A Dropdown attribute's choices (a filter sends the code); empty until the office fills them from
 /// the attribute's master_code. Null for any other data type.</param>

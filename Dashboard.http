@@ -248,11 +248,12 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}" }
 
 
-### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable); they are also
-# sort keys, beside sort_keys. A Dropdown gets domain_values (name and code pairs; empty until the office fills them)
+### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable). sort_by lists
+# what the task list can sort by (the instance's dates, then those attributes); sort_orders the directions. A Dropdown gets domain_values (name and code pairs; empty until the office fills them)
 # @assert $.data.scopes == ["Available","Pending","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
-# @assert $.data.sort_keys == ["created_at","updated_at"]
+# @assert $.data.sort_by == ["created_at","updated_at","claimAmount","region","category"]
+# @assert $.data.sort_orders == ["Asc","Desc"]
 # @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","domain_values":null},{"attribute_key":"region","display_name":"Region","data_type":"Text","domain_values":null},{"attribute_key":"category","display_name":"Category","data_type":"Dropdown","domain_values":[]}]
 POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -352,24 +353,24 @@ Content-Type: application/json
 { "scope": "Available", "page_size": 101 }
 
 
-### 9a4. sort: a list of {key, sort_order}. created_at is the day the instance was raised: oldest first puts the big claim first
+### 9a4. sort_by created_at (the day the instance was raised), sort_order Asc: oldest first puts the big claim first
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 # @assert $.data.items[1].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "created_at", "sort_order": "Asc" } ] }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "created_at", "sort_order": "Asc" }
 
 
-### 9a4b. Sorted by a searchable attribute, highest claim first (the default order would put the newer, small claim first)
+### 9a4b. sort_by a searchable attribute, highest claim first (the default order would put the newer, small claim first)
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "claimAmount", "sort_order": "Desc" } ], "page_size": 1 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "claimAmount", "sort_order": "Desc", "page_size": 1 }
 
 
 ### 9a4c. ... and page 2 of that order holds the small claim
@@ -378,47 +379,35 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "claimAmount", "sort_order": "Desc" } ], "page_size": 1, "page_no": 2 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "claimAmount", "sort_order": "Desc", "page_size": 1, "page_no": 2 }
 
 
-### 9a4d. Several keys: each breaks the ties of the one before. An unknown key gives every task no value, so it changes nothing;
-# region Desc then puts EU (the big claim) first
+### 9a4d. An unknown sort_by gives every task no value, so the default order stays: newest (the small claim) first
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "noSuchAttribute", "sort_order": "Desc" }
+
+
+### 9a4e. sort_by ignores case and surrounding spaces: " Created_At " oldest first, like created_at
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
-  "sort": [ { "key": "noSuchAttribute", "sort_order": "Asc" }, { "key": "region", "sort_order": "Desc" } ] }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": " Created_At ", "sort_order": "Asc" }
 
 
-### 9a4e. Sort keys ignore case and surrounding spaces: " Created_At " oldest first, like created_at
-# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
-POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": " Created_At ", "sort_order": "Asc" } ] }
-
-
-### 9a5b. EXPECTED 400: a null sort entry is a missing key
+### 9a5. EXPECTED 400: sort_order is Asc or Desc
 # @expect 400
-# @assert $.data.errors[0].field == sort[0].key
+# @assert $.data.errors[0].field == sort_order
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "sort": [ null ] }
-
-
-### 9a5. EXPECTED 400: every sort entry needs a key
-# @expect 400
-# @assert $.data.errors[0].field == sort[0].key
-POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{ "scope": "Available", "sort": [ { "sort_order": "Asc" } ] }
+{ "scope": "Available", "sort_by": "region", "sort_order": "Sideways" }
 
 
 ### 9b. Attribute filter: a number matches exactly (the 6000 claim)
