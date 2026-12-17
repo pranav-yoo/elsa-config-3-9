@@ -29,9 +29,10 @@ builder.Logging.AddSimpleConsole(options =>
 });
 
 var app = builder.Build();
-await app.InitializeDevelopmentDatabaseAsync(connectionString);
+app.LogDatabaseSettings(connectionString);
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Application ready. PostgreSQL; Elsa startup migrations completed"));
-// Our il_workflow tables are not migrated at startup: Liquibase creates and changes them (changelog-files/).
+// Only Elsa migrates its own tables at startup. The database must already exist, and our il_workflow tables come from
+// Liquibase (changelog-files/): nothing else creates or changes the schema.
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
 app.UseRouting();

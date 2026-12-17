@@ -53,6 +53,7 @@ dotnet run --project ILWorkFlow.API --launch-profile http
 ```
 
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
+Create that database yourself and run `changelog-files/*.sql`: the API creates and migrates nothing except Elsa's own tables.
 Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
 
 The API always needs PostgreSQL.
