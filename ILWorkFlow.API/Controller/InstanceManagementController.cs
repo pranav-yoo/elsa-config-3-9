@@ -44,7 +44,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
-    /// <summary>What POST tasks can filter on for one workflow: scopes, statuses, its stages, and its searchable attributes with
+    /// <summary>What POST tasks can filter on for one workflow: scopes, statuses, operators, and its searchable attributes with
     /// the operators each supports. From the newest published version; 404 when nothing is published.</summary>
     [HttpGet("task-filters")]
     [ProducesResponseType(typeof(Result<TaskFilterOptions>), StatusCodes.Status200OK)]

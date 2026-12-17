@@ -239,11 +239,10 @@ GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_i
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 
 
-### 7d. Filters for the task list: the published version's stages and searchable attributes (note is not searchable)
+### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable)
 # @assert $.data.scopes == ["Assigned","Available","History","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
 # @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
-# @assert $.data.stages == [{"stage_key":"A","stage_title":"Review"}]
 # @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["Eq","Gt","Gte","Lt","Lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["Eq","Contains"]}]
 GET {{baseUrl}}/api/v1/instance-management/task-filters?workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -344,13 +343,13 @@ Content-Type: application/json
 { "scope": "available", "instance_number": "{{small.response.body.$.data.instance_number}}", "include_total_count": true }
 
 
-### 9d. Stage and a created_at range (both tasks are at stage A, created before 2100)
+### 9d. A created_at range (both tasks were created before 2100)
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "stage_key": "A", "created_to": "2100-01-01T00:00:00Z", "include_total_count": true }
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "created_to": "2100-01-01T00:00:00Z", "include_total_count": true }
 
 
 ### 9e. A supervisor's scope all: every task of the workflows they monitor

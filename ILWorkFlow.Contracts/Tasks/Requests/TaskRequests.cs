@@ -21,7 +21,6 @@ public sealed record TaskListRequest(
     bool IncludeTotalCount = false,
     string? WorkflowDefinitionId = null,
     string? InstanceNumber = null,
-    string? StageKey = null,
     DateTimeOffset? CreatedFrom = null,
     DateTimeOffset? CreatedTo = null,
     IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null);
@@ -31,13 +30,11 @@ public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? D
 
 /// <summary>GET /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
 /// statuses are the values scope and status accept; operators lists every filter
-/// operator; stages feed stage_key; attributes feed filters (only the searchable
+/// operator; attributes feed filters (only the searchable
 /// attributes of the published version's attribute configuration, each with the operators its data type supports).
 /// instance_number, created_from and created_to are free input and always available.</summary>
 public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IReadOnlyList<TaskListStatus> Statuses,
-    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskFilterStage> Stages, IReadOnlyList<TaskFilterAttribute> Attributes);
-
-public sealed record TaskFilterStage(string StageKey, string StageTitle);
+    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskFilterAttribute> Attributes);
 
 public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
 

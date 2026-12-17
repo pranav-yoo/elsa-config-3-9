@@ -39,27 +39,24 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             Limit = Math.Clamp(request.Limit, 1, 100), Cursor = request.Cursor, IncludeTotalCount = request.IncludeTotalCount,
             Statuses = status is { } s ? [s] : [], Sort = "created", Descending = true,
             WorkflowDefinitionId = request.WorkflowDefinitionId,
-            TaskType = request.StageKey is { Length: > 0 } stage ? TicketReview.StageTaskType(stage) : null,
         };
         var (items, nextCursor, total) = await tasks.ListAsync(user, query, scope, filter, monitored, ct);
         return new(await WithInstanceDataAsync(me, items, ct), nextCursor, total);
     }
 
-    /// <summary>What the task list can filter on for one workflow: from its newest published version (its stages, and the
-    /// searchable attributes of the attribute configuration it is paired with). 404 when nothing is published.</summary>
+    /// <summary>What the task list can filter on for one workflow: from its newest published version (the searchable
+    /// attributes of the attribute configuration it is paired with). 404 when nothing is published.</summary>
     public async Task<TaskFilterOptions> FiltersAsync(string? workflowDefinitionId, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(workflowDefinitionId)) throw Errors.Validation("workflow_definition_id is required.");
         var published = (await configurations.ListAsync(workflowDefinitionId, ct)).LastOrDefault(x => x.Ready && x.Frozen)
             ?? throw new DomainException(ErrorCode.NotFound, "This workflow has no published version.");
-        var setup = ConfigurationJson.Read<WorkflowSetup>(published.ConfigurationJson);
         var attributes = published.AttrConfigVersionId is { } version
             && await attributeConfigurations.FindPayloadAsync(workflowDefinitionId, version, ct) is { } payload
             ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
                 .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType, InstanceData.Operators(a.DataType))).ToList()
             : [];
-        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(),
-            setup.Stages.Select(s => new TaskFilterStage(s.StageKey, s.StageTitle)).ToList(), attributes);
+        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(), attributes);
     }
 
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or have tickets or tasks in; available =

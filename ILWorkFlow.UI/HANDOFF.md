@@ -39,7 +39,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 | `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
 | `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/actions` | Press a stage button: `{instance_number, action_key, remark?, row_version}`. The instance number is the task's `reference`; read `row_version` with `POST /api/v1/workflow-instances/get` first. Returns the instance (200). |
-| `GET /api/v1/instance-management/task-filters?workflow_definition_id=` | `{scopes, statuses, operators (all enum names), stages: [{stage_key, stage_title}], attributes: [{attribute_key, display_name, data_type, operators}]}` |
+| `GET /api/v1/instance-management/task-filters?workflow_definition_id=` | `{scopes, statuses, operators (all enum names), attributes: [{attribute_key, display_name, data_type, operators}]}` |
 | `GET /api/v1/instance-management/dashboard-count?scope=mine\|all` | `{workflows: [{workflow_definition_id, workflow_name, available_count (null: role cannot claim), pending_count, completed_count}]}`; mine also lists every workflow the caller can raise |
 
 - Task commands (claim, release, assign) return 202 (accepted; wait about 1.2 s then reload) or 409 (conflict; reload and retry). An action returns the instance, or 409 when `row_version` is stale (read the instance again).
