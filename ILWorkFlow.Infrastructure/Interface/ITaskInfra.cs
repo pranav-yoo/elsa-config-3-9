@@ -14,7 +14,7 @@ public interface ITaskInfra
         UserTaskQueryScopeKind scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct);
     /// <summary>Per workflow definition: pending (open, unclaimed), assigned (held) and completed tasks. Mine: what I could
     /// claim, hold and completed; all: every task (configurator) or the monitored workflows' tasks (monitor).</summary>
-    Task<IReadOnlyList<(string Definition, int Pending, int Assigned, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
+    Task<IReadOnlyList<(string Definition, int Available, int Pending, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
         string? workflowDefinitionId, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct);
     Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct);
     Task<UserTaskEventsResult?> GetEventsAsync(ClaimsPrincipal user, string taskId, string? cursor, int limit, CancellationToken ct);

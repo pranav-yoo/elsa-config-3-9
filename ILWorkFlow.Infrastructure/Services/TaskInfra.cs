@@ -33,33 +33,33 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return (items, page.NextCursor, page.TotalCount);
     }
 
-    public async Task<IReadOnlyList<(string Definition, int Pending, int Assigned, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
+    public async Task<IReadOnlyList<(string Definition, int Available, int Pending, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
         string? workflowDefinitionId, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
         var tenant = actor.Subject.TenantId;
         UserTaskStatus[] open = [UserTaskStatus.Unassigned, UserTaskStatus.Available], done = [UserTaskStatus.Completed, UserTaskStatus.Completing];
-        IReadOnlyDictionary<string, int> pending, assigned, completed;
+        IReadOnlyDictionary<string, int> available, pending, completed;
         if (all)
         {
             var (scope, filter) = await ScopeAsync(actor, UserTaskQueryScopeKind.All, new TaskFilter(), monitoredDefinitions, ct);
             var query = new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowDefinitionId = workflowDefinitionId };
-            pending = await elsaQuery.CountByDefinitionAsync(query with { Statuses = open }, filter with { Unowned = true }, null, ct);
-            assigned = await elsaQuery.CountByDefinitionAsync(query with { Statuses = [UserTaskStatus.Assigned] }, filter, null, ct);
+            available = await elsaQuery.CountByDefinitionAsync(query with { Statuses = open }, filter with { Unowned = true }, null, ct);
+            pending = await elsaQuery.CountByDefinitionAsync(query with { Statuses = [UserTaskStatus.Assigned] }, filter, null, ct);
             completed = await elsaQuery.CountByDefinitionAsync(query with { Statuses = done }, filter, null, ct);
         }
         else
         {
             // Mine: what I could claim, what I hold, what I completed (not Elsa's history: that is every task I touched).
             var query = new UserTaskQuery { TenantId = tenant, WorkflowDefinitionId = workflowDefinitionId };
-            pending = await elsaQuery.CountByDefinitionAsync(query with
+            available = await elsaQuery.CountByDefinitionAsync(query with
                 { Statuses = open, Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Available, ct) }, new TaskFilter(), null, ct);
-            assigned = await elsaQuery.CountByDefinitionAsync(query with
+            pending = await elsaQuery.CountByDefinitionAsync(query with
                 { Statuses = [UserTaskStatus.Assigned], Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) }, new TaskFilter(), null, ct);
             completed = await elsaQuery.CountByDefinitionAsync(query with { Statuses = done }, new TaskFilter(), actor.Subject, ct);
         }
-        return pending.Keys.Union(assigned.Keys).Union(completed.Keys).Order(StringComparer.Ordinal)
-            .Select(d => (d, pending.GetValueOrDefault(d), assigned.GetValueOrDefault(d), completed.GetValueOrDefault(d))).ToList();
+        return available.Keys.Union(pending.Keys).Union(completed.Keys).Order(StringComparer.Ordinal)
+            .Select(d => (d, available.GetValueOrDefault(d), pending.GetValueOrDefault(d), completed.GetValueOrDefault(d))).ToList();
     }
 
     /// <summary>The Elsa scope for <paramref name="kind"/>, and one grant of ours: All for a supervisor (a monitor whose role may

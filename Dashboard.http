@@ -425,8 +425,8 @@ Content-Type: application/json
 ### 10. Dashboard count, mine (default): alice could claim both claims
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
 # @assert $.data.workflows[0].workflow_name == {{definitionId}}
-# @assert $.data.workflows[0].pending_count == 2
-# @assert $.data.workflows[0].assigned_count == 0
+# @assert $.data.workflows[0].available_count == 2
+# @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].completed_count == 0
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -458,15 +458,15 @@ Content-Type: application/json
 
 ### 11. Count, mine: nothing left to claim, one held, one completed by alice
 # @name aliceCount
-# @assert $.data.workflows[0].pending_count == 0
-# @assert $.data.workflows[0].assigned_count == 1
+# @assert $.data.workflows[0].available_count == 0
+# @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=mine&workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].assigned_count}}
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].pending_count}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -475,8 +475,8 @@ Content-Type: application/json
 
 
 ### 12. The supervisor's count, scope all: the monitored workflow's tasks, whoever holds them
-# @assert $.data.workflows[0].pending_count == 0
-# @assert $.data.workflows[0].assigned_count == 1
+# @assert $.data.workflows[0].available_count == 0
+# @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{definitionId}}
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
@@ -559,7 +559,7 @@ Content-Type: application/json
 
 
 ### 15c. Alice no longer holds its task
-# @assert $.data.workflows[0].assigned_count == 0
+# @assert $.data.workflows[0].pending_count == 0
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 

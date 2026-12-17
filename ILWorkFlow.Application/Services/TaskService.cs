@@ -58,7 +58,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         };
         var monitored = all ? await instances.MonitoredDefinitionsAsync(Caller.From(user), ct) : [];
         var counts = await tasks.CountAsync(user, all, workflowDefinitionId, monitored, ct);
-        return new(counts.Select(c => new WorkflowTaskCount(c.Definition, c.Definition, c.Pending, c.Assigned, c.Completed)).ToList());
+        return new(counts.Select(c => new WorkflowTaskCount(c.Definition, c.Definition, c.Available, c.Pending, c.Completed)).ToList());
     }
 
     /// <summary>Adds each task's instance number and dashboard attributes (submitted values, layout order).</summary>

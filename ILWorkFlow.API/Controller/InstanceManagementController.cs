@@ -44,7 +44,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
-    /// <summary>Task counts per workflow: pending, assigned, completed. scope: mine (default; what I could claim, hold and
+    /// <summary>Task counts per workflow: available, pending (held), completed. scope: mine (default; what I could claim, hold and
     /// completed) or all (configurator: every task; monitor: the workflows they monitor).</summary>
     [HttpGet("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]

@@ -32,6 +32,6 @@ public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? D
 /// <summary>GET /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
-/// <summary>One workflow's tasks: pending (open, nobody holds it), assigned (held), completed. workflow_name is the
+/// <summary>One workflow's tasks: available (open, nobody holds it, I could claim it), pending (held), completed. workflow_name is the
 /// definition id; the office maps it from its workflow master.</summary>
-public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int PendingCount, int AssignedCount, int CompletedCount);
+public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int AvailableCount, int PendingCount, int CompletedCount);
