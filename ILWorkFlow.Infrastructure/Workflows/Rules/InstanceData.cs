@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
-using ILWorkFlow.Contracts.Tasks.Requests;
 using ILWorkFlow.Contracts.WorkflowInstances;
 namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
@@ -75,15 +74,6 @@ public static class InstanceData
         attributes.Where(a => a.IsSearchable == true && values.TryGetValue(a.AttributeKey!, out var value) && IsFilled(value))
             .Select(a => Typed(a.AttributeKey!, a.DataType, values[a.AttributeKey!])).ToList();
 
-    /// <summary>The search operators a searchable attribute supports: numbers and moments get a typed column (see
-    /// <see cref="Typed"/>), so they compare by range; anything else is text, matched exactly or by part.</summary>
-    public static IReadOnlyList<SearchOperator> Operators(string? dataType) => dataType?.ToLowerInvariant() switch
-    {
-        "decimal" or "number" or "numeric" or "integer" or "int" or "currency" or "date" or "datetime" or "time" =>
-            [SearchOperator.Eq, SearchOperator.Gt, SearchOperator.Gte, SearchOperator.Lt, SearchOperator.Lte],
-        _ => [SearchOperator.Eq, SearchOperator.Contains],
-    };
-
     private static SearchValue Typed(string key, string? dataType, JsonElement value)
     {
         var text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
@@ -129,15 +119,6 @@ public static class InstanceData
     {
         var applicable = attributes.Where(a => a.ApplicableInWorkflow == true).Select(a => a.AttributeKey).ToHashSet();
         return (declared ?? []).Select(field => field.Key).Where(key => !applicable.Contains(key)).ToList();
-    }
-
-    /// <summary>A search value as the first moment it parses as: a date (yyyy-MM-dd), else a date-time (UTC), else a time.</summary>
-    public static (DateOnly? Date, DateTimeOffset? DateTime, TimeOnly? Time) ParseMoment(string text)
-    {
-        var invariant = System.Globalization.CultureInfo.InvariantCulture;
-        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", invariant, System.Globalization.DateTimeStyles.None, out var date)) return (date, null, null);
-        if (DateTimeOffset.TryParse(text, invariant, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)) return (null, at.ToUniversalTime(), null);
-        return TimeOnly.TryParse(text, invariant, out var time) ? (null, null, time) : (null, null, null);
     }
 
     public static bool IsFilled(JsonElement value) => value.ValueKind switch

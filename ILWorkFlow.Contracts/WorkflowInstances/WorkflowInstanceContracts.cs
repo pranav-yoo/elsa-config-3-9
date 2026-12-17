@@ -39,9 +39,9 @@ public sealed record WorkflowInstanceResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-/// <summary>One condition on a searchable attribute. operator: eq, gt, gte, lt, lte or contains. A number value compares
-/// numbers; a string value compares text (eq, contains) or, for gt/gte/lt/lte, a date (yyyy-MM-dd), date-time or time.</summary>
-public sealed record InstanceSearchFilter(string AttributeKey, ILWorkFlow.Contracts.Tasks.Requests.SearchOperator? Operator, JsonElement Value);
+/// <summary>One condition on a searchable attribute: a number matches that exact number; text matches any value containing it,
+/// ignoring case.</summary>
+public sealed record InstanceSearchFilter(string AttributeKey, JsonElement Value);
 
 /// <summary>Body of POST .../workflow-instances/search. Every filter must match. Paged: page_no (from 1), page_size (1-100).</summary>
 public sealed record InstanceSearchRequest(

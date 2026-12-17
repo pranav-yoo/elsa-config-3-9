@@ -39,7 +39,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 | `POST /api/v1/instance-management/tasks/release` | Same body |
 | `POST /api/v1/instance-management/tasks/assign` | `{task_id, user_id, reason?, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/actions` | Press a stage button: `{instance_number, action_key, remark?, row_version}`. The instance number is the task's `reference`; read `row_version` with `POST /api/v1/workflow-instances/get` first. Returns the instance (200). |
-| `POST /api/v1/instance-management/task-filters` `{workflow_definition_id}` | `{scopes, statuses, operators, sort_by (all enum names), attributes: [{attribute_key, display_name, data_type, operators}]}` |
+| `POST /api/v1/instance-management/task-filters` `{workflow_definition_id}` | `{scopes, statuses, sort_by (all enum names), attributes: [{attribute_key, display_name, data_type}]}`; a filter is `{attribute_key, value}` (number: exact; text: contains, any case) |
 | `POST /api/v1/instance-management/dashboard-count` `{workflow_definition_id?}` | `{mine: [...], all: [...] or null}`, each `[{workflow_definition_id, workflow_name, available_count (null in mine: role cannot claim), pending_count, completed_count}]`. The token decides: mine for everyone (also every workflow the caller can raise), all only for configurators and supervisors |
 
 - Task commands (claim, release, assign) return 202 (accepted; wait about 1.2 s then reload) or 409 (conflict; reload and retry). An action returns the instance, or 409 when `row_version` is stale (read the instance again).

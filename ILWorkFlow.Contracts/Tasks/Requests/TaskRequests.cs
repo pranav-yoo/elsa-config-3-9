@@ -32,15 +32,14 @@ public sealed record TaskListRequest(
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
-/// <summary>POST /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
-/// statuses are the values scope and status accept; operators lists every filter
-/// operator; sort_by every sort key; attributes feed filters (only the searchable
-/// attributes of the published version's attribute configuration, each with the operators its data type supports).
-/// instance_number, created_from and created_to are free input and always available.</summary>
+/// <summary>POST /api/v1/instance-management/task-filters: what POST .../tasks can filter and sort on for one workflow.
+/// scopes, statuses and sort_by are the values scope, status and sort_by accept; attributes feed filters (the searchable
+/// attributes of the published version's attribute configuration). instance_number, created_from and created_to are free
+/// input and always available.</summary>
 public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IReadOnlyList<TaskListStatus> Statuses,
-    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskSortBy> SortBy, IReadOnlyList<TaskFilterAttribute> Attributes);
+    IReadOnlyList<TaskSortBy> SortBy, IReadOnlyList<TaskFilterAttribute> Attributes);
 
-public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
+public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType);
 
 /// <summary>POST /api/v1/instance-management/dashboard-count: counts per workflow. mine: my own numbers, for everyone. all: everyone's
 /// tasks, only for a configurator (every workflow) or a supervisor (the workflows they monitor); null for anyone else.</summary>

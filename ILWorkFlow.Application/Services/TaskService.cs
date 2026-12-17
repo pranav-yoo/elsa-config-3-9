@@ -56,9 +56,9 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var attributes = published.AttrConfigVersionId is { } version
             && await attributeConfigurations.FindPayloadAsync(workflowDefinitionId, version, ct) is { } payload
             ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
-                .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType, InstanceData.Operators(a.DataType))).ToList()
+                .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType)).ToList()
             : [];
-        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(), Enum.GetValues<TaskSortBy>(), attributes);
+        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<TaskSortBy>(), attributes);
     }
 
     /// <summary>Counts per workflow, both views decided from the token. mine (everyone): every workflow I can raise or have

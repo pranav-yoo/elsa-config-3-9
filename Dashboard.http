@@ -249,9 +249,8 @@ Content-Type: application/json
 ### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable)
 # @assert $.data.scopes == ["Available","Pending","Completed","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
-# @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
 # @assert $.data.sort_by == ["Created","Updated","Due","Priority","Title"]
-# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["Eq","Gt","Gte","Lt","Lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["Eq","Contains"]}]
+# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal"},{"attribute_key":"region","display_name":"Region","data_type":"Text"}]
 POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -370,7 +369,7 @@ Content-Type: application/json
 { "scope": "Available", "sort_by": "amount" }
 
 
-### 9b. Attribute filter (instance-search shape): only claims above 5000
+### 9b. Attribute filter: a number matches exactly (the 6000 claim)
 # @assert $.data.total_count == 1
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
@@ -378,7 +377,18 @@ Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "Available", "workflow_definition_id": "{{definitionId}}",
-  "filters": [ { "attribute_key": "claimAmount", "operator": "gt", "value": 5000 } ] }
+  "filters": [ { "attribute_key": "claimAmount", "value": 6000 } ] }
+
+
+### 9b2. Attribute filter: text matches any value containing it, any case ("eu" finds EU)
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "region", "value": "eu" } ] }
 
 
 ### 9c. One instance by its number

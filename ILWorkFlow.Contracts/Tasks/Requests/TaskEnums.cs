@@ -9,9 +9,6 @@ public enum TaskListScope { Available, Pending, Completed, All }
 public enum TaskListStatus { Unassigned, Available, Assigned, Completing, TimingOut, Cancelling, Completed, TimedOut, Cancelled }
 
 
-/// <summary>How an attribute filter compares: Eq for numbers or any text; Gt, Gte, Lt, Lte for numbers and moments (date,
-/// date-time, time); Contains for text, ignoring case.</summary>
-public enum SearchOperator { Eq, Gt, Gte, Lt, Lte, Contains }
 
 /// <summary>What POST .../tasks sorts by: the task's created_at (default), updated_at, due_at (tasks without one last), priority
 /// or title. Elsa's own sort keys (lowercased); ties are broken by task id, so pages never overlap.</summary>

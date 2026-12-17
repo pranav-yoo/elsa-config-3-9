@@ -237,38 +237,17 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return open;
     }
 
+    /// <summary>The index rows a filter matches: a number matches that exact number, text any value containing it (any case).
+    /// InstanceSearchRequestValidator has checked that the value is a number or text.</summary>
     private IQueryable<InstanceSearchRow> Matching(InstanceSearchFilter filter)
     {
         var rows = db.InstanceSearchIndex.Where(x => x.AttrKey == filter.AttributeKey);
-        // InstanceSearchRequestValidator has checked the operator and that the value fits it.
-        var op = filter.Operator!.Value;
-        if (filter.Value.ValueKind == JsonValueKind.Number) return Compare(rows, x => x.ValNum, op, (decimal?)filter.Value.GetDecimal());
-
-        var text = filter.Value.GetString()!;
-        if (op == SearchOperator.Contains) return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
-        if (op == SearchOperator.Eq) return rows.Where(x => x.ValText == text);
-        return InstanceData.ParseMoment(text) switch
+        if (filter.Value.ValueKind == JsonValueKind.Number)
         {
-            ({ } date, _, _) => Compare(rows, x => x.ValDate, op, (DateOnly?)date),
-            (_, { } at, _) => Compare(rows, x => x.ValDateTime, op, (DateTimeOffset?)at),
-            (_, _, var time) => Compare(rows, x => x.ValTime, op, time)
-        };
-    }
-
-    private static IQueryable<InstanceSearchRow> Compare<T>(IQueryable<InstanceSearchRow> rows, Expression<Func<InstanceSearchRow, T>> column, SearchOperator op, T value)
-    {
-        Expression<Func<T>> parameter = () => value; // a closure, so EF sends the value as a query parameter
-        var left = column.Body;
-        var right = parameter.Body;
-        Expression body = op switch
-        {
-            SearchOperator.Eq => Expression.Equal(left, right),
-            SearchOperator.Gt => Expression.GreaterThan(left, right),
-            SearchOperator.Gte => Expression.GreaterThanOrEqual(left, right),
-            SearchOperator.Lt => Expression.LessThan(left, right),
-            SearchOperator.Lte => Expression.LessThanOrEqual(left, right),
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Checked by InstanceSearchRequestValidator.")
-        };
-        return rows.Where(Expression.Lambda<Func<InstanceSearchRow, bool>>(body, column.Parameters));
+            var number = filter.Value.GetDecimal();
+            return rows.Where(x => x.ValNum == number);
+        }
+        var text = filter.Value.GetString()!.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_"); // LIKE wildcards match literally
+        return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text + "%"));
     }
 }

@@ -2,7 +2,6 @@ using System.Text.Json;
 using FluentValidation;
 using FluentValidation.Results;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
-using ILWorkFlow.Contracts.Tasks.Requests;
 using ILWorkFlow.Contracts.WorkflowInstances;
 namespace ILWorkFlow.Application.Validator.WorkflowInstances;
 
@@ -72,7 +71,7 @@ public sealed class InstanceActionRequestValidator : AbstractValidator<InstanceA
         stage?.Actions?.FirstOrDefault(a => string.Equals(a.ActionKey, actionKey, StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>A search: known operators, a value each operator can compare, and a known status.</summary>
+/// <summary>A search: each filter names an attribute and a number or text value, and the status is a known one.</summary>
 public sealed class InstanceSearchRequestValidator : AbstractValidator<InstanceSearchRequest>
 {
     private static readonly string[] Statuses = [InstanceStatus.Draft, InstanceStatus.Open, InstanceStatus.Completed, InstanceStatus.Cancelled];
@@ -84,22 +83,11 @@ public sealed class InstanceSearchRequestValidator : AbstractValidator<InstanceS
             foreach (var (filter, i) in (request.Filters ?? []).Select((filter, i) => (filter, i)))
             {
                 if (string.IsNullOrWhiteSpace(filter.AttributeKey)) context.AddFailure(new ValidationFailure($"filters[{i}].attribute_key", "attribute_key is required."));
-                if (filter.Operator is not { } op || !Enum.IsDefined(op))
-                    context.AddFailure(new ValidationFailure($"filters[{i}].operator", "operator is required: Eq, Gt, Gte, Lt, Lte or Contains."));
-                else if (op == SearchOperator.Contains ? filter.Value.ValueKind != JsonValueKind.String : !Comparable(op, filter.Value))
-                    context.AddFailure(new ValidationFailure($"filters[{i}].value",
-                        op == SearchOperator.Contains ? "Contains needs a string." : $"{op} needs a number, date (yyyy-MM-dd), date-time or time."));
+                if (filter.Value.ValueKind is not (JsonValueKind.Number or JsonValueKind.String) || filter.Value.ValueKind == JsonValueKind.String && filter.Value.GetString() is "")
+                    context.AddFailure(new ValidationFailure($"filters[{i}].value", "value must be a number or non-empty text."));
             }
             if (request.Status is { Length: > 0 } status && !Statuses.Contains(status.ToUpperInvariant()))
                 context.AddFailure(new ValidationFailure("status", "status must be DRAFT, OPEN, COMPLETED or CANCELLED."));
         });
     }
-
-    // eq compares a number or any text; the range operators a number or a moment (date, date-time or time).
-    private static bool Comparable(SearchOperator op, JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.Number => true,
-        JsonValueKind.String => op == SearchOperator.Eq || InstanceData.ParseMoment(value.GetString()!) is not (null, null, null),
-        _ => false
-    };
 }

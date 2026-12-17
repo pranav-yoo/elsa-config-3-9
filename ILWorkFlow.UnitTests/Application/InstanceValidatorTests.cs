@@ -1,5 +1,4 @@
 using System.Text.Json;
-using ILWorkFlow.Contracts.Tasks.Requests;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using static ILWorkFlow.UnitTests.SetupFactory;
@@ -63,24 +62,23 @@ public class InstanceValidatorTests
 
     // ---- search
 
-    private static InstanceSearchFilter Filter(SearchOperator? op, string valueJson) => new("claimAmount", op, JsonDocument.Parse(valueJson).RootElement.Clone());
+    private static InstanceSearchFilter Filter(string valueJson) => new("claimAmount", JsonDocument.Parse(valueJson).RootElement.Clone());
 
     [Fact]
-    public void Search_accepts_numbers_text_and_dates()
+    public void Search_accepts_numbers_and_text()
     {
-        var request = new InstanceSearchRequest([Filter(SearchOperator.Gt, "5000"), Filter(SearchOperator.Contains, "\"eu\""), Filter(SearchOperator.Lte, "\"2026-12-01\"")], Status: "open");
+        var request = new InstanceSearchRequest([Filter("5000"), Filter("\"eu\""), Filter("\"2026-12-01\"")], Status: "open");
         Assert.Empty(Errors(new InstanceSearchRequestValidator(), request));
     }
 
     [Fact]
-    public void Search_rejects_unknown_operators_values_and_statuses() =>
+    public void Search_rejects_other_values_and_unknown_statuses() =>
         Assert.Equal(
         [
-            ("filters[0].operator", "operator is required: Eq, Gt, Gte, Lt, Lte or Contains."),
-            ("filters[1].operator", "operator is required: Eq, Gt, Gte, Lt, Lte or Contains."),
-            ("filters[2].value", "Gt needs a number, date (yyyy-MM-dd), date-time or time."),
-            ("filters[3].value", "Contains needs a string."),
+            ("filters[0].value", "value must be a number or non-empty text."),
+            ("filters[1].value", "value must be a number or non-empty text."),
+            ("filters[2].value", "value must be a number or non-empty text."),
             ("status", "status must be DRAFT, OPEN, COMPLETED or CANCELLED.")
         ],
-        Errors(new InstanceSearchRequestValidator(), new InstanceSearchRequest([Filter(null, "1"), Filter((SearchOperator)99, "1"), Filter(SearchOperator.Gt, "\"soon\""), Filter(SearchOperator.Contains, "5")], Status: "LOST")));
+        Errors(new InstanceSearchRequestValidator(), new InstanceSearchRequest([Filter("true"), Filter("\"\""), Filter("null")], Status: "LOST")));
 }
