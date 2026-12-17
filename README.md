@@ -40,7 +40,7 @@ ILWorkFlow.API/
 Dependencies: API → Application → Infrastructure → Contracts, as in the office solution (API also references Infrastructure and Contracts). Contracts has no dependencies; the rules Elsa runs live in Infrastructure/Workflows/Rules and are unit-tested without a database;
 Application services call Infrastructure through `Infrastructure/Interface`. Copying into the office solution: see [MIGRATION.md](MIGRATION.md). Package versions live in each `.csproj`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
-New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
+New here? Start with the [guided tour](docs/GUIDED-TOUR.md), then the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
 the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).
 
 ## Start
