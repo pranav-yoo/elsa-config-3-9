@@ -70,8 +70,9 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 ```
 
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
-configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{scope: Mine|All, workflow_definition_id}`) counts
-per workflow: with `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
+configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{workflow_definition_id}`, optional) counts
+per workflow in two blocks, chosen from the token (no scope in the request): `mine` for everyone, `all` (everyone's tasks) only
+for a configurator or a supervisor, else null. In `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
 their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every operator, every sort key and the searchable attributes with their operators
 (scope, status and operator are enums: `Assigned`, `Gt`, ...; case is ignored on input). `POST /api/v1/instance-management/cancel` ends a whole instance

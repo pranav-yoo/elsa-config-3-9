@@ -34,7 +34,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return (items, page.Total);
     }
 
-    public async Task<IReadOnlyList<(string Definition, int Available, int Pending, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
+    public async Task<IReadOnlyList<(string Definition, int Available, int Pending, int Completed)>?> CountAsync(ClaimsPrincipal user, bool all,
         string? workflowDefinitionId, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
@@ -43,7 +43,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         IReadOnlyDictionary<string, int> available, pending, completed;
         if (all)
         {
-            var (scope, filter) = await ScopeAsync(actor, UserTaskQueryScopeKind.All, new TaskFilter(), monitoredDefinitions, ct);
+            if (await AllScopeAsync(actor, new TaskFilter(), monitoredDefinitions, ct) is not var (scope, filter)) return null;
             var query = new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowDefinitionId = workflowDefinitionId };
             available = await elsaQuery.CountByDefinitionAsync(query with { Statuses = open }, filter with { Unowned = true }, null, ct);
             pending = await elsaQuery.CountByDefinitionAsync(query with { Statuses = [UserTaskStatus.Assigned] }, filter, null, ct);
@@ -65,21 +65,26 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
             .Select(d => (d, available.GetValueOrDefault(d), pending.GetValueOrDefault(d), completed.GetValueOrDefault(d))).ToList();
     }
 
-    /// <summary>The Elsa scope for <paramref name="kind"/>, and one grant of ours: All for a supervisor (a monitor whose role may
-    /// assign) who is not an Elsa manager
-    /// means no Elsa restriction but only the workflows they monitor (the grant TaskAccessPolicy gives for single tasks).</summary>
+    /// <summary>The Elsa scope for <paramref name="kind"/>; for All, see <see cref="AllScopeAsync"/> (403 when not granted).</summary>
     private async Task<(UserTaskQueryScope? Scope, TaskFilter Filter)> ScopeAsync(UserTaskActor actor, UserTaskQueryScopeKind kind, TaskFilter filter,
         IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
     {
-        var scope = await access.CreateScopeAsync(actor, kind, ct);
-        if (kind == UserTaskQueryScopeKind.All && scope is not { IsManager: true })
-        {
-            // A supervisor: a monitor whose role may assign tasks. Approvers (Agent, Viewer) use assigned/available/history.
-            if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view") || !actor.HasPermission("user-tasks", "assign"))
-                throw new DomainException(ErrorCode.Forbidden, "scope all needs a configurator, or a supervisor who monitors at least one workflow.");
-            return (null, filter with { DefinitionIds = filter.DefinitionIds is { } asked ? [.. asked.Intersect(monitoredDefinitions)] : monitoredDefinitions });
-        }
-        return scope is null ? throw new DomainException(ErrorCode.Forbidden, "This task list is not available to you.") : (scope, filter);
+        if (kind == UserTaskQueryScopeKind.All)
+            return await AllScopeAsync(actor, filter, monitoredDefinitions, ct)
+                ?? throw new DomainException(ErrorCode.Forbidden, "scope all needs a configurator, or a supervisor who monitors at least one workflow.");
+        return await access.CreateScopeAsync(actor, kind, ct) is { } scope ? (scope, filter)
+            : throw new DomainException(ErrorCode.Forbidden, "This task list is not available to you.");
+    }
+
+    /// <summary>Scope All: an Elsa manager (configurator) sees every task; one grant of ours, a supervisor (a monitor whose role
+    /// may view and assign) sees every task of the workflows they monitor (the grant TaskAccessPolicy gives for single tasks).
+    /// Null for anyone else (approvers such as Agent or Viewer, requesters).</summary>
+    private async Task<(UserTaskQueryScope? Scope, TaskFilter Filter)?> AllScopeAsync(UserTaskActor actor, TaskFilter filter,
+        IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
+    {
+        if (await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.All, ct) is { IsManager: true } scope) return (scope, filter);
+        if (monitoredDefinitions.Count == 0 || !actor.HasPermission("user-tasks", "view") || !actor.HasPermission("user-tasks", "assign")) return null;
+        return (null, filter with { DefinitionIds = filter.DefinitionIds is { } asked ? [.. asked.Intersect(monitoredDefinitions)] : monitoredDefinitions });
     }
 
     public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>

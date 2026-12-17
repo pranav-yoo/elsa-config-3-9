@@ -61,28 +61,33 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(), Enum.GetValues<TaskSortBy>(), attributes);
     }
 
-    /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or have tickets or tasks in; available =
-    /// tasks I could claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I
-    /// completed + my completed tickets. all: every task (configurator) or the tasks of the workflows I monitor.</summary>
-    public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, DashboardScope scope, string? workflowDefinitionId, CancellationToken ct)
+    /// <summary>Counts per workflow, both views decided from the token. mine (everyone): every workflow I can raise or have
+    /// tickets or tasks in; available = tasks I could claim (null when my role cannot claim), pending = tasks I hold + my running
+    /// tickets, completed = tasks I completed + my completed tickets. all: every task (configurator) or the tasks of the
+    /// workflows I monitor (supervisor); null for anyone else.</summary>
+    public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, string? workflowDefinitionId, CancellationToken ct)
     {
-        var all = scope == DashboardScope.All;
         var me = Caller.From(user);
-        var monitored = all ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
-        var counts = await tasks.CountAsync(user, all, workflowDefinitionId, monitored, ct);
-        if (all) return new(counts.Select(c => new WorkflowTaskCount(c.Definition, c.Definition, c.Available, c.Pending, c.Completed)).ToList());
+        // Monitored workflows only widen the view of a supervisor (a role that may assign); skip the lookup for anyone else.
+        var monitored = me.Can("user-tasks", "assign") ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
+        var all = await tasks.CountAsync(user, true, workflowDefinitionId, monitored, ct);
+        return new(await MineAsync(user, me, workflowDefinitionId, ct),
+            all?.Select(c => new WorkflowTaskCount(c.Definition, c.Definition, c.Available, c.Pending, c.Completed)).ToList());
+    }
 
-        var taskCounts = counts.ToDictionary(c => c.Definition);
+    private async Task<IReadOnlyList<WorkflowTaskCount>> MineAsync(ClaimsPrincipal user, Caller me, string? workflowDefinitionId, CancellationToken ct)
+    {
+        var taskCounts = (await tasks.CountAsync(user, false, workflowDefinitionId, [], ct))!.ToDictionary(c => c.Definition);
         var tickets = (await instances.MyTicketCountsAsync(me, workflowDefinitionId, ct)).ToDictionary(c => c.Definition);
         var raisable = (await instances.RaisableDefinitionsAsync(me, ct))
             .Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId);
         var canClaim = me.Can("user-tasks", "claim");
-        return new(raisable.Union(taskCounts.Keys).Union(tickets.Keys).Order(StringComparer.Ordinal).Select(d =>
+        return raisable.Union(taskCounts.Keys).Union(tickets.Keys).Order(StringComparer.Ordinal).Select(d =>
         {
             taskCounts.TryGetValue(d, out var task);
             tickets.TryGetValue(d, out var ticket);
             return new WorkflowTaskCount(d, d, canClaim ? task.Available : null, task.Pending + ticket.Open, task.Completed + ticket.Completed);
-        }).ToList());
+        }).ToList();
     }
 
     /// <summary>Adds each task's instance number and dashboard attributes (submitted values, layout order).</summary>

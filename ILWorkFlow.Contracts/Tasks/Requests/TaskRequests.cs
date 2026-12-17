@@ -41,20 +41,22 @@ public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IRea
 
 public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
 
-/// <summary>POST /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
-public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
+/// <summary>POST /api/v1/instance-management/dashboard-count: counts per workflow. mine: my own numbers, for everyone. all: everyone's
+/// tasks, only for a configurator (every workflow) or a supervisor (the workflows they monitor); null for anyone else.</summary>
+public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Mine, IReadOnlyList<WorkflowTaskCount>? All);
 
-/// <summary>One workflow's counts. scope mine: available = tasks I could claim (null when my role cannot claim tasks, e.g.
+/// <summary>One workflow's counts. In mine: available = tasks I could claim (null when my role cannot claim tasks, e.g.
 /// a plain requester); pending = tasks I hold plus my own running tickets; completed = tasks I completed plus my own
-/// completed tickets. scope all: available (open, nobody holds it), pending (held), completed. workflow_name is the
+/// completed tickets. In all: available (open, nobody holds it), pending (held), completed. workflow_name is the
 /// definition id; the office maps it from its workflow master.</summary>
 public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int? AvailableCount, int PendingCount, int CompletedCount);
 
 /// <summary>Body of POST /api/v1/instance-management/task-filters.</summary>
 public sealed record TaskFiltersRequest(string? WorkflowDefinitionId);
 
-/// <summary>Body of POST /api/v1/instance-management/dashboard-count. Empty: scope Mine, every workflow.</summary>
-public sealed record DashboardCountRequest(DashboardScope Scope = DashboardScope.Mine, string? WorkflowDefinitionId = null);
+/// <summary>Body of POST /api/v1/instance-management/dashboard-count. Empty: every workflow. Which blocks come back is decided
+/// from the token: mine always; all only for a configurator or a supervisor.</summary>
+public sealed record DashboardCountRequest(string? WorkflowDefinitionId = null);
 
 /// <summary>Body of POST /api/v1/instance-management/tasks/get.</summary>
 public sealed record GetTaskRequest(string? TaskId);

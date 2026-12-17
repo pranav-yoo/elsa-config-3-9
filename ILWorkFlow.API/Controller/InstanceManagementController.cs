@@ -52,14 +52,14 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Filters([FromBody] TaskFiltersRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.FiltersAsync(request.WorkflowDefinitionId, ct));
 
-    /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or am in; available = tasks I could
-    /// claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I completed +
-    /// my completed tickets. scope all (configurator: every task; monitor: the workflows they monitor): available, pending
-    /// (held), completed tasks.</summary>
+    /// <summary>Counts per workflow; the token decides what comes back. mine (everyone): every workflow I can raise or am in;
+    /// available = tasks I could claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed
+    /// = tasks I completed + my completed tickets. all (configurator: every task; supervisor: the workflows they monitor; null
+    /// for anyone else): available, pending (held), completed tasks.</summary>
     [HttpPost("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Count([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DashboardCountRequest? request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await service.CountAsync(User, request?.Scope ?? DashboardScope.Mine, request?.WorkflowDefinitionId, ct));
+        ApiResultHelper.Ok(await service.CountAsync(User, request?.WorkflowDefinitionId, ct));
 
     /// <summary>Task detail, including its actions (buttons) and allowedActions for the caller.</summary>
     [HttpPost("tasks/get")]
