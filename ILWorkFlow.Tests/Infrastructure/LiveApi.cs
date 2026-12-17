@@ -87,9 +87,6 @@ public sealed class LiveApi : IDisposable
     public async Task<JsonNode> CallAsync(string method, string path, object? body = null, string? actor = "admin", params int[] expected)
         => (await SendAsync(method, path, body, actor, expected)).Body!;
 
-    public Task<JsonNode> GetAsync(string path, string? actor = "admin", params int[] expected)
-        => CallAsync("GET", path, null, actor, expected);
-
     public Task<JsonNode> PostAsync(string path, object? body, string? actor = "admin", params int[] expected)
         => CallAsync("POST", path, body, actor, expected);
 

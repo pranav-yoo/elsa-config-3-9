@@ -136,21 +136,21 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
     {
         var userId = await EnsureApproverAsync(api);
         const string name = "config-version-approvers";
-        var group = (await api.GetAsync("/api/v1/groups")).AsArray().FirstOrDefault(g => (string)g!["name"]! == name)
+        var group = (await api.PostAsync("/api/v1/groups/get", null)).AsArray().FirstOrDefault(g => (string)g!["name"]! == name)
             ?? await api.PostAsync("/api/v1/groups", new { name, addUsers = new[] { userId } });
         return group["id"]!.ToString();
     }
 
     private static async Task<string> EnsureApproverAsync(LiveApi api)
     {
-        var role = (await api.GetAsync("/api/v1/roles")).AsArray().FirstOrDefault(r => (string)r!["name"]! == "Approver")
+        var role = (await api.PostAsync("/api/v1/roles/get", null)).AsArray().FirstOrDefault(r => (string)r!["name"]! == "Approver")
             ?? await api.PostAsync("/api/v1/roles", new
             {
                 name = "Approver",
                 permissions = new[] { "user-tasks:view", "user-tasks:claim", "user-tasks:complete" },
             });
         const string name = "config-version-approver";
-        var user = (await api.GetAsync($"/api/v1/users?search={name}@example.com")).AsArray().FirstOrDefault()
+        var user = (await api.PostAsync("/api/v1/users/get", new { search = $"{name}@example.com" })).AsArray().FirstOrDefault()
             ?? await api.PostAsync("/api/v1/users", new
             {
                 empId = "TEST-" + name, name, email = $"{name}@example.com", password = "Password123!", role = role!["id"]!.ToString(),

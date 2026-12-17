@@ -235,8 +235,11 @@ Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 # @assert $.data.workflows[0].available_count == null
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].completed_count == 0
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable)
@@ -244,20 +247,29 @@ Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
 # @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
 # @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["Eq","Gt","Gte","Lt","Lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["Eq","Contains"]}]
-GET {{baseUrl}}/api/v1/instance-management/task-filters?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 7e. EXPECTED 404: a workflow with no published version
 # @expect 404
-GET {{baseUrl}}/api/v1/instance-management/task-filters?workflow_definition_id={{$guid}}
+POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{$guid}}" }
 
 
 ### 7f. EXPECTED 400: workflow_definition_id is required
 # @expect 400
-GET {{baseUrl}}/api/v1/instance-management/task-filters
+POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{}
 
 
 ### 8. The requester raises a big EU claim and submits it at once
@@ -459,8 +471,11 @@ Content-Type: application/json
 # @assert $.data.workflows[0].available_count == 2
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].completed_count == 0
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 10b. Alice claims both tasks ...
@@ -492,16 +507,22 @@ Content-Type: application/json
 # @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].completed_count == 1
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=mine&workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Mine", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 11a. The requester's count: the big claim still runs (pending), the small one completed
 # @assert $.data.workflows[0].available_count == null
 # @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].completed_count == 1
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
@@ -517,26 +538,38 @@ Content-Type: application/json
 # @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].completed_count == 1
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 12b. A workflow the supervisor does not monitor is not counted
 # @assert $.data.workflows == []
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all&workflow_definition_id={{otherDefinitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All", "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
 ### 12c. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
 # @expect 403
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=all
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All" }
 
 
 ### 12d. EXPECTED 400: unknown scope
 # @expect 400
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=everything
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "everything" }
 
 
 ### 13. History of the small claim, oldest first: the requester's submit (a system entry, '#'), then alice's approval
@@ -599,15 +632,21 @@ Content-Type: application/json
 
 ### 15c. Alice no longer holds its task
 # @assert $.data.workflows[0].pending_count == 0
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 15c2. The requester's cancelled claim is neither pending nor completed
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].completed_count == 1
-GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 15d. EXPECTED 409: a cancelled instance cannot be cancelled again

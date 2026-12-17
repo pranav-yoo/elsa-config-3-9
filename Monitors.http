@@ -168,8 +168,11 @@ Content-Type: application/json
 {"instance_number": "{{startTicket.response.body.$.data.instance_number}}"}
 
 ### 8. The Viewer reads task A
-GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
 
 ### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
 # @expect 403
@@ -181,8 +184,11 @@ Content-Type: application/json
 
 ### 9b. Task A as the Supervisor sees it (for the current revision)
 # @name taskA
-GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
 
 ### 10. The Supervisor assigns task A to alice
 # @name assignToAlice
@@ -209,8 +215,11 @@ Content-Type: application/json
 
 ### 13. EXPECTED 404: the outsider cannot read the task
 # @expect 404
-GET {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}
+POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{outsiderLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
 
 ### 14. EXPECTED 404: nor the instance
 # @expect 404

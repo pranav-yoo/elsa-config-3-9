@@ -28,7 +28,7 @@ public sealed record TaskListRequest(
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
-/// <summary>GET /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
+/// <summary>POST /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
 /// statuses are the values scope and status accept; operators lists every filter
 /// operator; attributes feed filters (only the searchable
 /// attributes of the published version's attribute configuration, each with the operators its data type supports).
@@ -38,7 +38,7 @@ public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IRea
 
 public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
 
-/// <summary>GET /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
+/// <summary>POST /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
 /// <summary>One workflow's counts. scope mine: available = tasks I could claim (null when my role cannot claim tasks, e.g.
@@ -46,3 +46,15 @@ public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 /// completed tickets. scope all: available (open, nobody holds it), pending (held), completed. workflow_name is the
 /// definition id; the office maps it from its workflow master.</summary>
 public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int? AvailableCount, int PendingCount, int CompletedCount);
+
+/// <summary>Body of POST /api/v1/instance-management/task-filters.</summary>
+public sealed record TaskFiltersRequest(string? WorkflowDefinitionId);
+
+/// <summary>Body of POST /api/v1/instance-management/dashboard-count. Empty: scope Mine, every workflow.</summary>
+public sealed record DashboardCountRequest(DashboardScope Scope = DashboardScope.Mine, string? WorkflowDefinitionId = null);
+
+/// <summary>Body of POST /api/v1/instance-management/tasks/get.</summary>
+public sealed record GetTaskRequest(string? TaskId);
+
+/// <summary>Body of POST /api/v1/instance-management/tasks/events: the task's events, oldest first, a page at a time.</summary>
+public sealed record TaskEventsRequest(string? TaskId, string? Cursor = null, int Limit = 50);

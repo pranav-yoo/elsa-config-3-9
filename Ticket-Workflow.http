@@ -239,8 +239,11 @@ Content-Type: application/json
 
 ### Read stage A task audit
 # @name taskEvents
-GET {{baseUrl}}/api/v1/instance-management/tasks/{{aTasks.response.body.$.data.items[0].id}}/events
+POST {{baseUrl}}/api/v1/instance-management/tasks/events
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{aTasks.response.body.$.data.items[0].id}}" }
 
 # END MAIN SEQUENCE
 # ALTERNATIVES: use INSTEAD of that stage's approval on a fresh instance. Do not run all branches together.

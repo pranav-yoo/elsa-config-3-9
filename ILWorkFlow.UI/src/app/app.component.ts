@@ -71,7 +71,7 @@ export class AppComponent implements OnInit {
     if (err) this.error.set(err);
   }
 
-  /** Assigned task: GET /user-tasks/{id} and show its actions in the detail panel. */
+  /** Assigned task: POST /api/v1/instance-management/tasks/get and show its actions in the detail panel. */
   async openTask(t: any) {
     this.busy.set(true);
     this.error.set('');

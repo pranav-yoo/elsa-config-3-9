@@ -6,7 +6,7 @@ using ILWorkFlow.Contracts.Users;
 namespace ILWorkFlow.Application.Services;
 
 /// <summary>
-/// Create, edit, delete and read users (POST and GET /api/v1/users). Elsa stores the login (its user name is the email);
+/// Create, edit, delete and read users (POST /api/v1/users and /users/get). Elsa stores the login (its user name is the email);
 /// il_workflow.users stores the employee details. Configurators manage users (UsersController's policy on POST);
 /// configurators and anyone who may assign tasks (user-tasks:assign) may list them.
 /// </summary>

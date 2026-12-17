@@ -120,8 +120,11 @@ Content-Type: application/json
 
 ### 2. Read it back
 # @name readRole
-GET {{baseUrl}}/api/v1/roles?id={{createRole.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/roles/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createRole.response.body.$.data.id}}" }
 
 
 ### 3. Edit (with id): the full new permission list
@@ -151,11 +154,14 @@ Content-Type: application/json
 
 ### 6. All roles
 # @name allRoles
-GET {{baseUrl}}/api/v1/roles
+POST {{baseUrl}}/api/v1/roles/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
 ### 7. EXPECTED 404: no such role
 # @expect 404
-GET {{baseUrl}}/api/v1/roles?id=no-such-role
+POST {{baseUrl}}/api/v1/roles/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "no-such-role" }

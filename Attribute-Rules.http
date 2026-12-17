@@ -1,6 +1,6 @@
 # Ticket attributes and the rules that use them. Run requests one at a time, top to bottom.
 # Definition IDs must be new: change @definitionId to run again. Stages name the member groups
-# Authentication.http creates (group ids, from GET /api/v1/groups). The admin submits the tickets, so the admin is the requester (and gets corrections).
+# Authentication.http creates (group ids, from POST /api/v1/groups/get). The admin submits the tickets, so the admin is the requester (and gets corrections).
 #
 # configuration.attributes: the ticket attributes this workflow accepts.
 #   { "key", "type", "required", "choices" }   type: String, Number, Boolean, Date ("yyyy-MM-dd"), Choice (needs "choices")

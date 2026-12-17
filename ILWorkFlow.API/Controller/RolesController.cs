@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ILWorkFlow.Contracts.Roles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,8 +25,9 @@ public sealed class RolesController(RoleService roles) : ControllerBase
     public async Task<IActionResult> Save([FromBody] SaveRoleRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await roles.SaveAsync(User, request, ct));
 
-    /// <param name="id">Optional: one role. Without it, every role.</param>
-    [HttpGet]
+    /// <summary>One role (id), or every role (empty body).</summary>
+    [HttpPost("get")]
     [ProducesResponseType(typeof(Result<RoleResponse[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get([FromQuery] string? id, CancellationToken ct) => ApiResultHelper.Ok(await roles.GetAsync(id, ct));
+    public async Task<IActionResult> Get([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GetRolesRequest? request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await roles.GetAsync(request?.Id, ct));
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ILWorkFlow.Infrastructure.Groups;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,10 +25,9 @@ public sealed class GroupsController(GroupService groups) : ControllerBase
     public async Task<IActionResult> Save([FromBody] SaveGroupRequest request, CancellationToken ct) =>
         await groups.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "Group deleted.");
 
-    /// <param name="id">Optional: one group. Without it, every group.</param>
-    /// <param name="search">Optional: only groups whose name contains this text (any case).</param>
-    [HttpGet]
+    /// <summary>One group (id), groups whose name contains search, or every group (empty body).</summary>
+    [HttpPost("get")]
     [ProducesResponseType(typeof(Result<GroupResponse[]>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get([FromQuery] string? id, [FromQuery] string? search, CancellationToken ct) =>
-        ApiResultHelper.Ok(await groups.GetAsync(User, id, search, ct));
+    public async Task<IActionResult> Get([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GetGroupsRequest? request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await groups.GetAsync(User, request?.Id, request?.Search, ct));
 }

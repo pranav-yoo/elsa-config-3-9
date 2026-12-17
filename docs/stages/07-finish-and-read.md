@@ -10,7 +10,7 @@ A button with `{ "kind": "End" }` (or a fork that ends) leads to the `end` node 
 ```http
 POST /api/v1/workflow-instances/get      → the instance: status, current stage, submitted and draft data
 POST /api/v1/workflow-instances/history  → every submit, action and cancel, oldest first (our audit)
-GET  /api/v1/instance-management/tasks/{taskId}/events       → the audit trail of one task
+POST /api/v1/instance-management/tasks/events {task_id}     → the audit trail of one task
 ```
 
 Workflow output (written through `TicketState`):

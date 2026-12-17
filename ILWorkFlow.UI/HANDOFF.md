@@ -25,7 +25,7 @@ This repo folder (`ILWorkFlow.UI/`) already contains a working implementation. R
 ## Authentication (dev only)
 The UI uses only `/api/*`; it never calls Elsa's own API.
 1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), any key (the API does not check the signature; in production the company gateway validates the token). Send it as `Authorization: Bearer <token>`.
-2. Users: `GET /api/v1/users` with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only; `?role=Approver` filters).
+2. Users: `POST /api/v1/users/get` (body `{}` or `{role}`) with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only).
 3. Selecting a user: sign a token with that user's `uid`.
 4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
 
@@ -33,14 +33,14 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 | Call | Notes |
 |---|---|
 | `POST /api/v1/instance-management/tasks` | Body `{scope, status?, include_total_count?, cursor?, limit?, workflow_definition_id?, instance_number?, stage_key?, created_from?, created_to?, filters?}`. Returns `{items:[...], next_cursor, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
-| `GET /api/v1/instance-management/tasks/{id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
-| `GET /api/v1/instance-management/tasks/{id}/events?limit=50` | History: `{items:[...]}` |
+| `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
+| `POST /api/v1/instance-management/tasks/events` `{task_id, limit: 50}` | History: `{items:[...]}` |
 | `POST /api/v1/instance-management/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
 | `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/actions` | Press a stage button: `{instance_number, action_key, remark?, row_version}`. The instance number is the task's `reference`; read `row_version` with `POST /api/v1/workflow-instances/get` first. Returns the instance (200). |
-| `GET /api/v1/instance-management/task-filters?workflow_definition_id=` | `{scopes, statuses, operators (all enum names), attributes: [{attribute_key, display_name, data_type, operators}]}` |
-| `GET /api/v1/instance-management/dashboard-count?scope=mine\|all` | `{workflows: [{workflow_definition_id, workflow_name, available_count (null: role cannot claim), pending_count, completed_count}]}`; mine also lists every workflow the caller can raise |
+| `POST /api/v1/instance-management/task-filters` `{workflow_definition_id}` | `{scopes, statuses, operators (all enum names), attributes: [{attribute_key, display_name, data_type, operators}]}` |
+| `POST /api/v1/instance-management/dashboard-count` `{scope: Mine\|All, workflow_definition_id}` | `{workflows: [{workflow_definition_id, workflow_name, available_count (null: role cannot claim), pending_count, completed_count}]}`; mine also lists every workflow the caller can raise |
 
 - Task commands (claim, release, assign) return 202 (accepted; wait about 1.2 s then reload) or 409 (conflict; reload and retry). An action returns the instance, or 409 when `row_version` is stale (read the instance again).
 - `operation_id` is a fresh GUID per call (`crypto.randomUUID()`). `expected_revision` is the task's `revision`; read the task right before sending.
@@ -52,7 +52,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 - **Status chips** (all tabs): Assigned, Available, Completing, Completed. A chip is sent as `&status=`. It overrides the tab default (assigned tab sends `Assigned`, available tab sends `Available`). Clicking the active chip clears it.
 - **Table columns**: name, status, data (JSON), assignee (show `assignee.displayName`, not the object), workflow instance, created, actions.
 - **Claim**: only on `Available` rows. After claiming, switch to the assigned tab.
-- **Open** (assigned rows, or click the row): `GET /api/v1/instance-management/tasks/{id}` then open the drawer. Also load events (ignore failures).
+- **Open** (assigned rows, or click the row): `POST /api/v1/instance-management/tasks/get` then open the drawer. Also load events (ignore failures).
 - **Drawer**:
   - Shows summary, workflow name, reference, assignee, revision and the submitted `data` as key/value rows.
   - **Decision**: one button per `actions` entry (`key`, `label`), keys sent exactly as given (for example `Approve`, `Reject`, `REFER_UW`). `allowed_actions` holds permissions (`release`, `complete`, `assign`...). A decision button is enabled when `allowed_actions` contains `complete`. Observers get disabled buttons.

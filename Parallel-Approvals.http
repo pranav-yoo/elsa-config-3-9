@@ -1,5 +1,5 @@
 # Run requests one at a time. Change definitionId before creating another demo definition.
-# Each stage names member groups (Authentication.http creates one per sample person; copy the ids from GET /api/v1/groups).
+# Each stage names member groups (Authentication.http creates one per sample person; copy the ids from POST /api/v1/groups/get).
 # A group's members see the stage's task as available and one of them claims it before completing it.
 @baseUrl = http://localhost:5000
 @definitionId = parallel-claim-v1

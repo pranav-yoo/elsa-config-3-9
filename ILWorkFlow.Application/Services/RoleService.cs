@@ -5,7 +5,7 @@ using ILWorkFlow.Contracts.Roles;
 
 namespace ILWorkFlow.Application.Services;
 
-/// <summary>Create, edit and read Elsa roles (POST and GET /api/v1/roles). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
+/// <summary>Create, edit and read Elsa roles (POST /api/v1/roles and /roles/get). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
 public sealed class RoleService(IRoleInfra roles)
 {
     /// <summary>Creates (no id) or updates (with id) a role.</summary>

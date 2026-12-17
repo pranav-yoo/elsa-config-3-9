@@ -70,9 +70,9 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 ```
 
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
-configuration version, saved only once it is ACTIVE); `GET /api/v1/instance-management/dashboard-count?scope=mine|all` counts
+configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{scope: Mine|All, workflow_definition_id}`) counts
 per workflow: with `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
-their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `GET /api/v1/instance-management/task-filters?workflow_definition_id=` lists what
+their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter on: scopes, statuses, every operator and the searchable attributes with their operators
 (scope, status and operator are enums: `Assigned`, `Gt`, ...; case is ignored on input). `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
@@ -85,20 +85,23 @@ Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/
 own system (`UserToken`, identifying the user by `uid`, `email` or `name`). In Development, `POST /api/v1/auth/token` with
 `{ "name": "<email>", "password": "..." }` returns a token for the samples and Swagger (404 elsewhere).
 A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email and role.
-Pickers read `GET /api/v1/users?role=Approver` and `GET /api/v1/groups` (configurators; supervisors may also list users).
+Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (configurators; supervisors may also list users).
 
 ## Groups and users
+
+Every read is a POST with a JSON body (company convention): `.../get` with the filters in the body; list reads
+accept an empty body for "everything". No endpoint uses GET or ids in the URL for reads.
 
 Configurations name **member groups**, never single users. A group is a named set of Elsa users with a server-generated id.
 
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
-| `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
+| `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; empty body: every group, each with its users. |
 | `POST /api/v1/users` | No `id`: create (`name`, `password`, `role`: exactly one role id, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
-| `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+| `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; empty body: every user. Never returns passwords. |
 | `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
-| `GET /api/v1/roles?id=` | One role, or every role without `id`. |
+| `POST /api/v1/roles/get` | `{id}`: one role; empty body: every role. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
 unknown users, users removed who are not in the group, a name already taken, an unknown id or role. A configurator is an

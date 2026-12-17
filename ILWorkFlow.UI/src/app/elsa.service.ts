@@ -15,10 +15,10 @@ export type Scope = 'assigned' | 'available' | 'history' | 'all';
 @Injectable({ providedIn: 'root' })
 export class ElsaService {
   private http = inject(HttpClient);
-  /** GET /api/v1/users, as the admin (identified by name: the admin's ID is not known before the list). */
+  /** POST /api/v1/users/get, as the admin (identified by name: the admin's ID is not known before the list). */
   async getUsers(): Promise<ElsaUser[]> {
     const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser });
-    return camel(unwrap(await firstValueFrom(this.http.get<any>('/api/v1/users', { headers: this.auth(token) })))) ?? [];
+    return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/users/get', {}, { headers: this.auth(token) })))) ?? [];
   }
 
   /** Builds the HS256 token that UserTokenAuthentication accepts: "uid" when known, else "name". */
@@ -43,14 +43,14 @@ export class ElsaService {
     return camel(unwrap(res)).items ?? [];
   }
 
-  /** GET /api/v1/instance-management/tasks/{id} — detail with actions, allowed_actions, revision and data. */
+  /** POST /api/v1/instance-management/tasks/get — detail with actions, allowed_actions, revision and data. */
   async getTask(token: string, id: string): Promise<any> {
-    return camel(unwrap(await firstValueFrom(this.http.get<any>(`/api/v1/instance-management/tasks/${id}`, { headers: this.auth(token) }))));
+    return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/get', { task_id: id }, { headers: this.auth(token) }))));
   }
 
-  /** GET /api/v1/instance-management/tasks/{id}/events — task history. */
+  /** POST /api/v1/instance-management/tasks/events — task history. */
   async getEvents(token: string, id: string): Promise<any[]> {
-    const res = await firstValueFrom(this.http.get<any>(`/api/v1/instance-management/tasks/${id}/events?limit=50`, { headers: this.auth(token) }));
+    const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/events', { task_id: id, limit: 50 }, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 

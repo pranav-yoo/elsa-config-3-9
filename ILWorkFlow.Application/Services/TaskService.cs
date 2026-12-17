@@ -121,11 +121,13 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         _ => value.GetRawText(),
     };
 
-    public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>
-        await tasks.GetAsync(user, taskId, ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+    public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string? taskId, CancellationToken ct) =>
+        await tasks.GetAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
 
-    public async Task<UserTaskEventsResult> GetEventsAsync(ClaimsPrincipal user, string taskId, string? cursor, int limit, CancellationToken ct) =>
-        await tasks.GetEventsAsync(user, taskId, cursor, Math.Clamp(limit, 1, 100), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+    public async Task<UserTaskEventsResult> GetEventsAsync(ClaimsPrincipal user, string? taskId, string? cursor, int limit, CancellationToken ct) =>
+        await tasks.GetEventsAsync(user, Required(taskId), cursor, Math.Clamp(limit, 1, 100), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+
+    private static string Required(string? taskId) => string.IsNullOrWhiteSpace(taskId) ? throw Errors.Validation("task_id is required.") : taskId;
 
     public Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, TaskCommandRequest request, CancellationToken ct) =>
         tasks.ClaimAsync(user, taskId, request.ExpectedRevision!.Value, request.OperationId, ct);

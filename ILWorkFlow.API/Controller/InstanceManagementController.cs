@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Infrastructure.Persistence.UserTasks;
@@ -46,30 +47,31 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
 
     /// <summary>What POST tasks can filter on for one workflow: scopes, statuses, operators, and its searchable attributes with
     /// the operators each supports. From the newest published version; 404 when nothing is published.</summary>
-    [HttpGet("task-filters")]
+    [HttpPost("task-filters")]
     [ProducesResponseType(typeof(Result<TaskFilterOptions>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Filters([FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId, CancellationToken ct) =>
-        ApiResultHelper.Ok(await service.FiltersAsync(workflowDefinitionId, ct));
+    public async Task<IActionResult> Filters([FromBody] TaskFiltersRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.FiltersAsync(request.WorkflowDefinitionId, ct));
 
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or am in; available = tasks I could
     /// claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I completed +
     /// my completed tickets. scope all (configurator: every task; monitor: the workflows they monitor): available, pending
     /// (held), completed tasks.</summary>
-    [HttpGet("dashboard-count")]
+    [HttpPost("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Count([FromQuery] DashboardScope scope = DashboardScope.Mine, [FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId = null,
-        CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await service.CountAsync(User, scope, workflowDefinitionId, ct));
+    public async Task<IActionResult> Count([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DashboardCountRequest? request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.CountAsync(User, request?.Scope ?? DashboardScope.Mine, request?.WorkflowDefinitionId, ct));
 
     /// <summary>Task detail, including its actions (buttons) and allowedActions for the caller.</summary>
-    [HttpGet("tasks/{taskId}")]
+    [HttpPost("tasks/get")]
     [ProducesResponseType(typeof(Result<UserTaskDetail>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Get(string taskId, CancellationToken ct) => ApiResultHelper.Ok(await service.GetAsync(User, taskId, ct));
+    public async Task<IActionResult> Get([FromBody] GetTaskRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.GetAsync(User, request.TaskId, ct));
 
-    [HttpGet("tasks/{taskId}/events")]
+    /// <summary>The task's events (its audit), a page at a time: send next_cursor back as cursor.</summary>
+    [HttpPost("tasks/events")]
     [ProducesResponseType(typeof(Result<UserTaskEventsResult>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Events(string taskId, [FromQuery] string? cursor = null, [FromQuery] int limit = 50, CancellationToken ct = default) =>
-        ApiResultHelper.Ok(await service.GetEventsAsync(User, taskId, cursor, limit, ct));
+    public async Task<IActionResult> Events([FromBody] TaskEventsRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.GetEventsAsync(User, request.TaskId, request.Cursor, request.Limit, ct));
 
     [HttpPost("tasks/{taskId}/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]

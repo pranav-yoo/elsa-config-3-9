@@ -3,8 +3,8 @@
 # One POST does everything: no id = create (with optional groups); with id = edit name, email, password or role;
 # "deleted": true = delete (the login and group memberships go; the details stay so history keeps the name).
 # emp_id is set on create and never changes; emp_id and email are unique; email is stored lowercase.
-# A user has exactly ONE role (a role id from GET /api/v1/roles). GET returns one user (?id=) or all (?role= and ?search=
-# filter; search matches part of the name, email or emp_id, any case; include_groups=true adds each user's groups),
+# A user has exactly ONE role (a role id from POST /api/v1/roles/get). POST /api/v1/users/get returns one user ({id}) or all
+# (role and search filter; search matches part of the name, email or emp_id, any case; include_groups adds each user's groups),
 # never passwords. Configurators only; run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
@@ -46,8 +46,11 @@ Content-Type: application/json
 # @name readUser
 # @assert $.data[0].name == Sample User
 # @assert $.data[0].emp_id == {{createUser.response.body.$.data.emp_id}}
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}" }
 
 
 ### 2a. The new user logs in with their email, in any case
@@ -73,8 +76,11 @@ Content-Type: application/json
 
 
 ### 2b. The new user is in alice's group (and bob's)
-GET {{baseUrl}}/api/v1/groups?id={{aliceGroupId}}
+POST {{baseUrl}}/api/v1/groups/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{aliceGroupId}}" }
 
 
 ### 2c. EXPECTED 400: groups only when creating (change membership with POST /api/v1/groups)
@@ -107,20 +113,29 @@ Content-Type: application/json
 
 
 ### 2d2. With include_groups=true each user also lists their groups (one extra query for the whole list)
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}&include_groups=true
+POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}", "include_groups": true }
 
 
 ### 2e. Search by emp_id (any case), together with the role filter
 # @assert $.data[0].id == {{createUser.response.body.$.data.id}}
-GET {{baseUrl}}/api/v1/users?search={{createUser.response.body.$.data.emp_id}}&role={{agentRoleId}}
+POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "search": "{{createUser.response.body.$.data.emp_id}}", "role": "{{agentRoleId}}" }
 
 
 ### 2f. Search by email
 # @assert $.data[0].id == {{createUser.response.body.$.data.id}}
-GET {{baseUrl}}/api/v1/users?search={{createUser.response.body.$.data.email}}
+POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "search": "{{createUser.response.body.$.data.email}}" }
 
 
 ### 3. Edit (with id): new display name, role Requester. Omit emp_id, email and password to keep them.
@@ -181,8 +196,11 @@ Content-Type: application/json
 
 ### 8. EXPECTED 404: the deleted user is gone
 # @expect 404
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}" }
 
 
 ### 9. EXPECTED 401: the deleted user can no longer log in

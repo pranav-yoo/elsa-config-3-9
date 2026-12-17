@@ -3,7 +3,7 @@ using FluentValidation;
 
 namespace ILWorkFlow.Application.Services;
 
-/// <summary>Create, edit, soft-delete and read member groups (POST and GET /api/v1/groups). Configurators only (GroupsController's policy).</summary>
+/// <summary>Create, edit, soft-delete and read member groups (POST /api/v1/groups and /groups/get). Configurators only (GroupsController's policy).</summary>
 public sealed class GroupService(IGroupInfra groups)
 {
     /// <summary>Creates (no id) or updates (with id) a group. Returns the saved group, or null when it was deleted.</summary>

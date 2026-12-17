@@ -36,13 +36,13 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     {
         LiveSettings.Require();
         await api.LoginAsync("admin", "admin", "password");
-        foreach (var user in (await api.GetAsync("/api/v1/users")).AsArray())
+        foreach (var user in (await api.PostAsync("/api/v1/users/get", null)).AsArray())
             if (((string)user!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)user["name"]!)["configured-".Length..] + "Id"] = (string)user["id"]!;
         // Role ids are generated: "Agent" -> agentRoleId.
-        foreach (var role in (await api.GetAsync("/api/v1/roles")).AsArray())
+        foreach (var role in (await api.PostAsync("/api/v1/roles/get", null)).AsArray())
             variables[char.ToLowerInvariant(((string)role!["name"]!)[0]) + ((string)role["name"]!)[1..] + "RoleId"] = (string)role["id"]!;
-        foreach (var group in (await api.GetAsync("/api/v1/groups")).AsArray())
+        foreach (var group in (await api.PostAsync("/api/v1/groups/get", null)).AsArray())
             if (((string)group!["name"]!).StartsWith("configured-", StringComparison.Ordinal))
                 variables[((string)group["name"]!)["configured-".Length..] + "GroupId"] = (string)group["id"]!;
         var count = await RunAsync(files.Split('+'));
