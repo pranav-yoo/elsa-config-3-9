@@ -32,7 +32,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 ## Task API (`/api/v1/instance-management/tasks`, all properties and query names are snake_case)
 | Call | Notes |
 |---|---|
-| `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, sort_by? (Created\|Updated\|Due\|Priority\|Title), sort_order? (Asc\|Desc), workflow_definition_id?, instance_number?, created_from?, created_to?, filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
+| `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, sort_by? (Created\|Updated\|Due\|Priority\|Title), sort_order? (Asc\|Desc), workflow_definition_id?, instance_number?, created_from?, created_to?, filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: Available, Pending (default), Completed, All, each the same tasks as the dashboard count of that name; status replaces the scope's own statuses |
 | `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
 | `POST /api/v1/instance-management/tasks/events` `{task_id, page_no?, page_size?}` | History: a page `{items:[...], page_no, page_size, total_count}` |
 | `POST /api/v1/instance-management/tasks/claim` | Body `{task_id, expected_revision, operation_id}` |
@@ -48,7 +48,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 - Example task keys after conversion: `id, title, summary, status, assignee{displayName}, workflowInstanceId, createdAt, revision, actions[{key,label}], allowedActions[], data, workflow{definitionName}`.
 
 ## Behaviour
-- **Tabs** (scope): assigned, available, history, all.
+- **Tabs** (scope): Pending, Available, Completed, All.
 - **Status chips** (all tabs): Assigned, Available, Completing, Completed. A chip is sent as `&status=`. It overrides the tab default (assigned tab sends `Assigned`, available tab sends `Available`). Clicking the active chip clears it.
 - **Table columns**: name, status, data (JSON), assignee (show `assignee.displayName`, not the object), workflow instance, created, actions.
 - **Claim**: only on `Available` rows. After claiming, switch to the assigned tab.

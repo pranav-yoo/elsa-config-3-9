@@ -11,12 +11,13 @@ public sealed record TaskCommandRequest([Required] string TaskId, [Required] int
 public sealed record AssignTaskRequest(
     [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
-/// <summary>Body of POST /api/v1/instance-management/tasks. scope: assigned | available | history | all (all: every task
-/// for a configurator, the monitored workflows' tasks for a supervisor). status: an Elsa task status. Filters combine with
-/// AND; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.
-/// sort_by and sort_order order the list (default Created, Desc: newest first).</summary>
+/// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Completed | All, the same
+/// tasks the dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a
+/// supervisor). status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available;
+/// Completed: Completing, Completed). Filters combine with AND; filters (attribute conditions) use the instance-search shape.
+/// created_from/to bound the task's created_at. sort_by and sort_order order the list (default Created, Desc: newest first).</summary>
 public sealed record TaskListRequest(
-    TaskListScope? Scope = TaskListScope.Assigned,
+    TaskListScope? Scope = TaskListScope.Pending,
     TaskListStatus? Status = null,
     int PageNo = 1,
     int PageSize = Paging.DefaultSize,

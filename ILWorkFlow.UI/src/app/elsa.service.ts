@@ -10,7 +10,7 @@ export const DEV_CONFIG = {
 };
 
 export interface ElsaUser { id: string; name: string; role?: string; }
-export type Scope = 'assigned' | 'available' | 'history' | 'all';
+export type Scope = 'Available' | 'Pending' | 'Completed' | 'All';
 
 @Injectable({ providedIn: 'root' })
 export class ElsaService {
@@ -34,11 +34,10 @@ export class ElsaService {
     return `${unsigned}.${b64url(new Uint8Array(sig))}`;
   }
 
-  /** POST /api/v1/instance-management/tasks — scope: assigned | available | history | all. */
+  /** POST /api/v1/instance-management/tasks — scope: Available | Pending | Completed | All (the dashboard counts' names).
+   *  Each scope already holds only its own statuses; a chosen status chip replaces them. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
-    // "assigned" also returns completed history (paged); show only open work for the inbox tabs.
-    // A chosen status chip overrides that default.
-    const status = statusFilter || (scope === 'assigned' ? 'Assigned' : scope === 'available' ? 'Available' : null);
+    const status = statusFilter || null;
     const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks',
       { scope, status }, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];

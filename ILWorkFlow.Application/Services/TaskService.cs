@@ -21,8 +21,8 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     public async Task<Page<TaskListItem>> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
     {
         Paging.Check(request.PageNo, request.PageSize);
-        // Our enums carry Elsa's names (a unit test keeps them in step), so they map by name.
-        var scope = Enum.Parse<UserTaskQueryScopeKind>((request.Scope ?? TaskListScope.Assigned).ToString());
+        var scope = request.Scope ?? TaskListScope.Pending;
+        // TaskListStatus carries Elsa's names (a unit test keeps them in step), so it maps by name.
         UserTaskStatus? status = request.Status is { } asked ? Enum.Parse<UserTaskStatus>(asked.ToString()) : null;
         if (request.CreatedFrom > request.CreatedTo) throw Errors.Validation("created_from must not be after created_to.");
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
@@ -34,7 +34,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             {
                 ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters, ct)
             };
-        var monitored = scope == UserTaskQueryScopeKind.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
+        var monitored = scope == TaskListScope.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery
         {
             Statuses = status is { } s ? [s] : [],

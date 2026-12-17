@@ -13,11 +13,11 @@ import { Decision, TaskDetailComponent } from './task-detail/task-detail.compone
 })
 export class AppComponent implements OnInit {
   private elsa = inject(ElsaService);
-  scopes: Scope[] = ['assigned', 'available', 'history', 'all'];
+  scopes: Scope[] = ['Pending', 'Available', 'Completed', 'All'];
   users = signal<ElsaUser[]>([]);
   selectedId = signal('');
   token = signal('');
-  scope = signal<Scope>('assigned');
+  scope = signal<Scope>('Pending');
   statuses = ['Assigned', 'Available', 'Completing', 'Completed'];
   status = signal('');
 
@@ -57,13 +57,13 @@ export class AppComponent implements OnInit {
     finally { this.loading.set(false); }
   }
 
-  /** Claim a bucket task; it then moves to the assigned scope. */
+  /** Claim a bucket task; it then moves to the Pending scope. */
   async claim(t: any) {
     this.busy.set(true);
     this.error.set('');
     try {
       await this.elsa.claimTask(this.token(), t);
-      this.scope.set('assigned');
+      this.scope.set('Pending');
     } catch (e) { this.fail('Claim failed', e); }
     finally { this.busy.set(false); }
     const err = this.error();

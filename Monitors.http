@@ -161,7 +161,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "all", "instance_number": "{{startTicket.response.body.$.data.instance_number}}" }
+{ "scope": "All", "instance_number": "{{startTicket.response.body.$.data.instance_number}}" }
 
 ### 7. The Viewer reads the instance
 POST {{baseUrl}}/api/v1/workflow-instances/get

@@ -247,7 +247,7 @@ Content-Type: application/json
 
 
 ### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable)
-# @assert $.data.scopes == ["Assigned","Available","History","All"]
+# @assert $.data.scopes == ["Available","Pending","Completed","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
 # @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
 # @assert $.data.sort_by == ["Created","Updated","Due","Priority","Title"]
@@ -315,7 +315,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 9a. Paging: one task per page, newest first ...
@@ -326,7 +326,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "page_size": 1 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "page_size": 1 }
 
 
 ### 9a2. ... and page_no 2 gives the next one
@@ -338,7 +338,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "page_no": 2, "page_size": 1 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "page_no": 2, "page_size": 1 }
 
 
 ### 9a3. EXPECTED 400: page_size is 1 to 100 (every paged API)
@@ -347,7 +347,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "page_size": 101 }
+{ "scope": "Available", "page_size": 101 }
 
 
 ### 9a4. Sorted oldest first (sort_by Created, sort_order Asc): the big claim, raised first, leads
@@ -357,7 +357,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "sort_by": "Created", "sort_order": "Asc" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "Created", "sort_order": "Asc" }
 
 
 ### 9a5. EXPECTED 400: an unknown sort_by
@@ -367,7 +367,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "sort_by": "amount" }
+{ "scope": "Available", "sort_by": "amount" }
 
 
 ### 9b. Attribute filter (instance-search shape): only claims above 5000
@@ -377,7 +377,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}",
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
   "filters": [ { "attribute_key": "claimAmount", "operator": "gt", "value": 5000 } ] }
 
 
@@ -388,7 +388,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "instance_number": "{{small.response.body.$.data.instance_number}}" }
+{ "scope": "Available", "instance_number": "{{small.response.body.$.data.instance_number}}" }
 
 
 ### 9d. A created_at range (both tasks were created before 2100)
@@ -397,7 +397,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "created_to": "2100-01-01T00:00:00Z" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "created_to": "2100-01-01T00:00:00Z" }
 
 
 ### 9e. A supervisor's scope all: every task of the workflows they monitor
@@ -406,7 +406,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_definition_id": "{{definitionId}}" }
+{ "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 9e2. A second workflow the supervisor does NOT monitor: its attribute configuration, workflow and one claim
@@ -465,7 +465,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "workflow_definition_id": "{{otherDefinitionId}}" }
+{ "scope": "Available", "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
 ### 9e7. ... but the supervisor's scope all does not include a workflow they do not monitor
@@ -474,7 +474,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_definition_id": "{{otherDefinitionId}}" }
+{ "scope": "All", "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
 ### 9f0. EXPECTED 403: alice monitors this workflow, but scope all is for supervisors (her Agent role cannot assign)
@@ -483,7 +483,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "all", "workflow_definition_id": "{{definitionId}}" }
+{ "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 9f. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
@@ -492,7 +492,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "all" }
+{ "scope": "All" }
 
 
 ### 9g. EXPECTED 400: unknown scope
@@ -571,7 +571,17 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "assigned", "status": "Assigned", "workflow_definition_id": "{{definitionId}}" }
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 11c. ... and Completed lists exactly the tasks the count's completed_count counts (alice approved the small claim)
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.mine[0].completed_count}}
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 12. The supervisor's count: all (decided from the token) holds the monitored workflow's tasks, whoever holds them

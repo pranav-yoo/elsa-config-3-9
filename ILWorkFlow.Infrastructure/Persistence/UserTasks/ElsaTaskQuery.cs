@@ -15,9 +15,10 @@ public sealed record TaskFilter(
     DateTimeOffset? CreatedFrom = null,
     DateTimeOffset? CreatedTo = null,
     bool Unowned = false,
-    string? ExceptTaskType = null)
+    string? ExceptTaskType = null,
+    ParticipantReference? CompletedBy = null)
 {
-    public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks)
+    public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
     {
         if (ElsaInstanceIds is { } ids) tasks = tasks.Where(x => ids.Contains(x.WorkflowInstanceId));
         if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
@@ -25,6 +26,13 @@ public sealed record TaskFilter(
         if (CreatedTo is { } to) tasks = tasks.Where(x => x.CreatedAt <= to);
         if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
         if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
+        if (CompletedBy is { } actor)
+        {
+            // Tasks this participant asked to complete (Elsa records CompletionRequested before the task finishes).
+            var actorType = actor.Type.ToString();
+            tasks = tasks.Where(task => db.UserTaskEvents.Any(e => e.TenantId == task.TenantId && e.TaskId == task.Id
+                && e.EventType == "CompletionRequested" && e.ActorProvider == actor.Provider && e.ActorType == actorType && e.ActorId == actor.Id));
+        }
         return tasks;
     }
 }
@@ -51,26 +59,18 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
     {
         if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return null;
         await using var db = await store.CreateDbContextAsync(ct);
-        var records = filter.Apply(BuildQuery(db, query));
+        var records = filter.Apply(BuildQuery(db, query), db);
         var total = await records.CountAsync(ct);
         var page = await ApplyOrdering(records, query).Skip(Paging.Skip(pageNo, pageSize)).Take(pageSize).ToListAsync(ct);
         return (await LoadAggregates(db, page, ct), total);
     }
 
-    /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. With
-    /// <paramref name="completedBy"/>, only tasks that participant asked to complete. Empty in Swagger preview.</summary>
-    public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter,
-        ParticipantReference? completedBy, CancellationToken ct)
+    /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. Empty in Swagger preview.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
     {
         if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return new Dictionary<string, int>();
         await using var db = await store.CreateDbContextAsync(ct);
-        var records = filter.Apply(BuildQuery(db, query));
-        if (completedBy is { } actor)
-        {
-            var type = actor.Type.ToString();
-            records = records.Where(task => db.UserTaskEvents.Any(e => e.TenantId == task.TenantId && e.TaskId == task.Id
-                && e.EventType == "CompletionRequested" && e.ActorProvider == actor.Provider && e.ActorType == type && e.ActorId == actor.Id));
-        }
+        var records = filter.Apply(BuildQuery(db, query), db);
         return await records.GroupBy(x => x.WorkflowDefinitionId ?? "").Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }

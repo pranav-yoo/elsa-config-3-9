@@ -1,8 +1,9 @@
 namespace ILWorkFlow.Contracts.Tasks.Requests;
 
-/// <summary>Which tasks POST .../tasks lists: assigned (I hold), available (I could claim), history (I touched), all
-/// (configurator: every task; supervisor: the monitored workflows' tasks). Same names as Elsa's UserTaskQueryScopeKind.</summary>
-public enum TaskListScope { Assigned, Available, History, All }
+/// <summary>Which tasks POST .../tasks lists; each matches the dashboard count of the same name. Available: open tasks nobody
+/// holds that I could claim. Pending: tasks I hold that are still open. Completed: tasks I completed. All: every task
+/// (configurator) or the monitored workflows' tasks (supervisor).</summary>
+public enum TaskListScope { Available, Pending, Completed, All }
 
 /// <summary>An Elsa task status, by the same names as Elsa's UserTaskStatus (a unit test keeps them in step).</summary>
 public enum TaskListStatus { Unassigned, Available, Assigned, Completing, TimingOut, Cancelling, Completed, TimedOut, Cancelled }

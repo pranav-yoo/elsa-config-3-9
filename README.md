@@ -63,7 +63,7 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
 2. Configurator  POST /api/v1/workflow-configurations/publish           { "workflow_definition_id": "...", "workflow_version": 1 }
 3. Requester     POST /api/v1/workflow-instances/save                    { "save_type": "SUBMIT", "workflow_definition_id": "...", "data": [...] }
-4. Approver      POST /api/v1/instance-management/tasks                  { "scope": "available" }: tasks with instance_number and dashboard attributes
+4. Approver      POST /api/v1/instance-management/tasks                  { "scope": "Available" }: tasks with instance_number and dashboard attributes
 5. Approver      POST /api/v1/instance-management/tasks/claim            { "task_id", ... }, then POST /api/v1/instance-management/actions
                                                                          { "instance_number": "...", "action_key": "APPROVE", "row_version": n }
 6. Participant   POST /api/v1/workflow-instances/get | /history          status COMPLETED; the history lists every submit and action
@@ -75,7 +75,8 @@ per workflow in two blocks, chosen from the token (no scope in the request): `mi
 for a configurator or a supervisor, else null. In `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
 their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every operator, every sort key and the searchable attributes with their operators
-(scope, status and operator are enums: `Assigned`, `Gt`, ...; case is ignored on input). `POST /api/v1/instance-management/cancel` ends a whole instance
+(scope, status and operator are enums: `Pending`, `Gt`, ...; case is ignored on input). The task list's `scope` is `Available`,
+`Pending` (default), `Completed` or `All`: each lists exactly the tasks the dashboard count of that name counts. `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
