@@ -44,7 +44,6 @@ Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Re
 |---|---|
 | `POST /api/v1/instance-management/tasks` | Lists (`scope` Available = tasks I could claim, Pending = tasks I hold, All), matching the dashboard counts (running and completed work is per instance: the instance search with `mine`), with filters, `instance_number` and dashboard attributes |
 | `POST /api/v1/instance-management/tasks/get` (`{task_id}`) | Detail: `actions`, `allowed_actions`, `revision`, data |
-| `POST /api/v1/instance-management/tasks/events` (`{task_id, page_no, page_size}`) | Audit trail |
 | `POST /api/v1/instance-management/tasks/claim` / `release` (`{task_id, expected_revision, operation_id}`) | Take or give back a bucket task |
 | `POST /api/v1/instance-management/tasks/assign` (adds `user_id`, `reason`) | Reassign (owner or supervisor) |
 | `POST /api/v1/instance-management/actions` | Press a button on the instance: `{ instance_number, action_key, remark?, row_version }` (the holder of the stage's task) |

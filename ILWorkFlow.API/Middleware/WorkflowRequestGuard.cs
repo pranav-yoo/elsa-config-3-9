@@ -1,28 +1,16 @@
-
 namespace ILWorkFlow.API.Middleware;
 
 /// <summary>
-/// Two rules for every request, before the endpoint runs:
-/// <list type="bullet">
-/// <item>/api/*: a token with a "tenant" claim is refused (this version supports the default organization only).</item>
-/// <item>Swagger preview (in-memory Elsa, no PostgreSQL): every write except login is refused, so nothing mixes with real data.</item>
-/// </list>
-/// Errors are thrown as exceptions and turned into responses by <see cref="ExceptionHandlingMiddleware"/>.
+/// Runs for every request, before the endpoint: on /api/*, a token with a "tenant" claim is refused (this version supports the
+/// default organization only). Errors are thrown and turned into responses by <see cref="ExceptionHandlingMiddleware"/>.
 /// </summary>
-public sealed class WorkflowRequestGuard(RequestDelegate next, IConfiguration configuration, IHostEnvironment environment)
+public sealed class WorkflowRequestGuard(RequestDelegate next)
 {
-    private readonly bool _preview = environment.IsDevelopment() && configuration.GetValue<bool>("SwaggerPreview");
-
     public Task InvokeAsync(HttpContext http)
     {
         var path = http.Request.Path.Value ?? "";
         if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) && Caller.From(http.User).Tenant != "")
             throw new DomainException(ErrorCode.Forbidden, "This version supports the default organization only.");
-
-        var isRead = HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method);
-        var isLogin = path.TrimEnd('/').Equals("/api/v1/auth/token", StringComparison.OrdinalIgnoreCase);
-        if (_preview && !isRead && !isLogin)
-            throw new DomainException(ErrorCode.ServiceUnavailable, "Swagger preview is documentation-only. Set SwaggerPreview=false and configure PostgreSQL.");
 
         return next(http);
     }

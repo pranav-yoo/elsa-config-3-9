@@ -77,7 +77,6 @@ export class AppComponent implements OnInit {
     this.error.set('');
     try {
       this.detail.set(await this.elsa.getTask(this.token(), t.id));
-      this.events.set(await this.elsa.getEvents(this.token(), t.id).catch(() => []));
     }
     catch (e) { this.fail('Could not load task', e); }
     finally { this.busy.set(false); }

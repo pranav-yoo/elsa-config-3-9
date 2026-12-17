@@ -51,12 +51,11 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
 
     /// <summary>Page <paramref name="pageNo"/> of Elsa's query with <paramref name="filter"/> applied first, and the total, in
     /// Elsa's order, or in the order <paramref name="reorder"/> gives the matching tasks (id, workflow instance id; Elsa's order
-    /// in, task ids out). Null when tasks are not stored with EF Core (Swagger preview): the caller then uses Elsa's plain query.</summary>
-    public async Task<(List<UserTask> Items, int Total)?> PageAsync(UserTaskQuery query, TaskFilter filter, int pageNo, int pageSize,
+    /// in, task ids out).</summary>
+    public async Task<(List<UserTask> Items, int Total)> PageAsync(UserTaskQuery query, TaskFilter filter, int pageNo, int pageSize,
         Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct)
     {
-        if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return null;
-        await using var db = await store.CreateDbContextAsync(ct);
+        await using var db = await CreateDbContextAsync(ct);
         var records = ApplyOrdering(filter.Apply(BuildQuery(db, query), db), query);
         if (reorder is null)
         {
@@ -72,24 +71,26 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         return (await LoadAggregates(db, ids.Select(id => rows[id]).ToList(), ct), keys.Count); // LoadAggregates keeps this order
     }
 
-    /// <summary>The workflow instance ids of the tasks Elsa's query (with <paramref name="filter"/>) finds. Empty in Swagger preview.</summary>
+    /// <summary>The workflow instance ids of the tasks Elsa's query (with <paramref name="filter"/>) finds.</summary>
     public async Task<IReadOnlyList<string>> InstanceIdsAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
     {
-        if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return [];
-        await using var db = await store.CreateDbContextAsync(ct);
+        await using var db = await CreateDbContextAsync(ct);
         return await filter.Apply(BuildQuery(db, query), db).Where(x => x.WorkflowInstanceId != null)
             .Select(x => x.WorkflowInstanceId!).Distinct().ToListAsync(ct);
     }
 
-    /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. Empty in Swagger preview.</summary>
+    /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition.</summary>
     public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
     {
-        if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return new Dictionary<string, int>();
-        await using var db = await store.CreateDbContextAsync(ct);
+        await using var db = await CreateDbContextAsync(ct);
         var records = filter.Apply(BuildQuery(db, query), db);
         return await records.GroupBy(x => x.WorkflowDefinitionId ?? "").Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }
+
+    // Elsa's own task database (the same one its repository uses).
+    private Task<UserTasksElsaDbContext> CreateDbContextAsync(CancellationToken ct) =>
+        services.GetRequiredService<Store<UserTasksElsaDbContext, UserTaskRecord>>().CreateDbContextAsync(ct);
 
     private static T Bind<T>(string name) where T : Delegate
     {

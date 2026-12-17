@@ -28,20 +28,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 ? "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow."
                 : "This task list is not available to you.");
         query = query with { TenantId = actor.Subject.TenantId, Scope = elsaScope, Statuses = query.Statuses.Count > 0 ? query.Statuses : statuses };
-        if (await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct) is not { } page)
-        {
-            // Swagger preview (tasks in memory): Elsa's plain query with the nearest Elsa scope, without our extra filters or an
-            // attribute sort.
-            // shortcut: preview always returns the first page; it has no offset paging, and preview data is tiny.
-            var kind = scope switch
-            {
-                TaskListScope.Available => UserTaskQueryScopeKind.Available,
-                TaskListScope.Pending => UserTaskQueryScopeKind.Assigned,
-                _ => UserTaskQueryScopeKind.All,
-            };
-            var plain = await manager.QueryAsync(query with { Limit = pageSize, IncludeTotalCount = true }, kind, actor, ct);
-            return (plain?.Items.ToList() ?? [], plain?.TotalCount ?? 0);
-        }
+        var page = await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct);
         var items = new List<UserTaskSummary>();
         foreach (var task in page.Items) items.Add(await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct));
         return (items, page.Total);
@@ -124,22 +111,6 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
 
     public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>
         await manager.GetAsync("", taskId, await ActorAsync(user, ct), ct);
-
-    /// <summary>Elsa pages events only by cursor, so every page is read (a task has a handful of events) and the caller
-    /// slices the page it was asked for.</summary>
-    public async Task<IReadOnlyList<UserTaskEventSummary>?> GetEventsAsync(ClaimsPrincipal user, string taskId, CancellationToken ct)
-    {
-        var actor = await ActorAsync(user, ct);
-        var all = new List<UserTaskEventSummary>();
-        string? cursor = null;
-        do
-        {
-            if (await manager.GetEventsAsync("", taskId, cursor!, 100, actor, ct) is not { } page) return null;
-            all.AddRange(page.Items);
-            cursor = page.NextCursor;
-        } while (cursor is not null);
-        return all;
-    }
 
     public async Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct) =>
         await manager.ClaimAsync("", taskId, new(expectedRevision, operationId), await ActorAsync(user, ct), ct);

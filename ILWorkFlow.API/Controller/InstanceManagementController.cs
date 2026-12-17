@@ -66,12 +66,6 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Get([FromBody] GetTaskRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.GetAsync(User, request.TaskId, ct));
 
-    /// <summary>The task's events (its audit), paged by page_no and page_size.</summary>
-    [HttpPost("tasks/events")]
-    [ProducesResponseType(typeof(Result<Page<UserTaskEventSummary>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Events([FromBody] TaskEventsRequest request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await service.GetEventsAsync(User, request.TaskId, request.PageNo, request.PageSize, ct));
-
     [HttpPost("tasks/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]

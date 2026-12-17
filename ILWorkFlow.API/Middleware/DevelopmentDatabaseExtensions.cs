@@ -5,19 +5,13 @@ namespace ILWorkFlow.API.Middleware;
 
 public static class DevelopmentDatabaseExtensions
 {
-    /// <summary>Logs the storage mode and, in Development with PostgreSQL, creates the ilworkflow database when it is missing.</summary>
-    public static async Task InitializeDevelopmentDatabaseAsync(this WebApplication app, string connectionString, bool swaggerPreview)
+    /// <summary>Logs the database settings and, in Development, creates the ilworkflow database when it is missing.</summary>
+    public static async Task InitializeDevelopmentDatabaseAsync(this WebApplication app, string connectionString)
     {
-        app.Logger.LogInformation("Storage mode: {StorageMode}", swaggerPreview ? "Swagger preview (in memory)" : "PostgreSQL");
         var databaseSettings = new NpgsqlConnectionStringBuilder(connectionString);
         app.Logger.LogInformation("Database configured: Host={Host}; Port={Port}; Database={Database}; Username={Username}; SSL={SslMode}. Credentials omitted.",
             databaseSettings.Host, databaseSettings.Port, databaseSettings.Database, databaseSettings.Username, databaseSettings.SslMode);
 
-        if (swaggerPreview)
-        {
-            app.Logger.LogInformation("SwaggerPreview=true: PostgreSQL connections and migrations are skipped. Set SwaggerPreview=false to enable database persistence.");
-            return;
-        }
         if (!app.Environment.IsDevelopment()) return; // outside Development the database must already exist
         if (databaseSettings.Database != "ilworkflow")
             throw new InvalidOperationException("Development database creation is restricted to ilworkflow.");

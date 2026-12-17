@@ -34,7 +34,6 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 |---|---|
 | `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, sort_by? (created_at\|updated_at\|searchable attribute_key), sort_order? (Asc\|Desc), workflow_definition_id?, instance_number?, created_from?, created_to? (dates yyyy-MM-dd, inclusive, the instance's day raised), filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: Available, Pending (default), Completed, All, each the same tasks as the dashboard count of that name; status replaces the scope's own statuses |
 | `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
-| `POST /api/v1/instance-management/tasks/events` `{task_id, page_no?, page_size?}` | History: a page `{items:[...], page_no, page_size, total_count}` |
 | `POST /api/v1/instance-management/tasks/claim` | Body `{task_id, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/tasks/release` | Same body |
 | `POST /api/v1/instance-management/tasks/assign` | `{task_id, user_id, reason?, expected_revision, operation_id}` |

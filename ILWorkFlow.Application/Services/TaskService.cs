@@ -174,13 +174,6 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string? taskId, CancellationToken ct) =>
         await tasks.GetAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
 
-    public async Task<Page<UserTaskEventSummary>> GetEventsAsync(ClaimsPrincipal user, string? taskId, int pageNo, int pageSize, CancellationToken ct)
-    {
-        Paging.Check(pageNo, pageSize);
-        var events = await tasks.GetEventsAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
-        return Paging.Of(events, pageNo, pageSize);
-    }
-
     private static string Required(string? taskId) => string.IsNullOrWhiteSpace(taskId) ? throw Errors.Validation("task_id is required.") : taskId;
 
     public Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, TaskCommandRequest request, CancellationToken ct) =>

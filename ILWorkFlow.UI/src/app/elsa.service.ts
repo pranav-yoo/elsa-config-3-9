@@ -48,12 +48,6 @@ export class ElsaService {
     return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/get', { task_id: id }, { headers: this.auth(token) }))));
   }
 
-  /** POST /api/v1/instance-management/tasks/events — task history. */
-  async getEvents(token: string, id: string): Promise<any[]> {
-    const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/events', { task_id: id, page_size: 50 }, { headers: this.auth(token) }));
-    return camel(unwrap(res)).items ?? [];
-  }
-
   claimTask(token: string, task: any): Promise<any> { return this.command(token, task, 'claim'); }
   releaseTask(token: string, task: any): Promise<any> { return this.command(token, task, 'release'); }
 

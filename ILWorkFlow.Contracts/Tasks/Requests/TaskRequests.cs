@@ -73,5 +73,3 @@ public sealed record DashboardCountRequest(string? WorkflowDefinitionId = null);
 /// <summary>Body of POST /api/v1/instance-management/tasks/get.</summary>
 public sealed record GetTaskRequest(string? TaskId);
 
-/// <summary>Body of POST /api/v1/instance-management/tasks/events: the task's events, a page at a time.</summary>
-public sealed record TaskEventsRequest(string? TaskId, int PageNo = 1, int PageSize = Paging.DefaultSize);

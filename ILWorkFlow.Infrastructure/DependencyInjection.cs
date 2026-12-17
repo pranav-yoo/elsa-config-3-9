@@ -27,14 +27,12 @@ public static class DependencyInjection
     /// Registers everything that talks to Elsa or PostgreSQL. Read it top to bottom:
     /// the Elsa engine, our own database, the task API, then identity.
     /// </summary>
-    /// <param name="swaggerPreview">Documentation-only mode: Elsa keeps everything in memory and PostgreSQL is not used.</param>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services,
-        IConfiguration configuration, IHostEnvironment environment, bool swaggerPreview)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         var connectionString = configuration.GetConnectionString("Elsa")!;
-        services.AddElsaEngine(configuration, environment, connectionString, swaggerPreview);
+        services.AddElsaEngine(configuration, environment, connectionString);
         services.AddApplicationDatabase(connectionString);
-        services.AddTaskServices(swaggerPreview);
+        services.AddTaskServices();
         services.AddIdentityAdapters(configuration);
 
         services.AddSingleton<WorkflowDefinitionBuilder>();
@@ -51,9 +49,9 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL unless in preview.</summary>
+    /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL.</summary>
     private static void AddElsaEngine(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
-        string connectionString, bool swaggerPreview)
+        string connectionString)
     {
         services.AddElsa(elsa =>
         {
@@ -61,7 +59,7 @@ public static class DependencyInjection
                 {
                     identity.TokenOptions += options => configuration.GetSection("Identity:Tokens").Bind(options);
                     // Identity storage holds user accounts, password hashes and roles. User Tasks has its own storage below.
-                    if (!swaggerPreview) identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
+                    identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
                     // A local admin account exists in Development only; production callers use uid tokens.
                     if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
                         .WithAdminUserName(configuration["Identity:Admin:UserName"] ?? "admin")
@@ -69,10 +67,10 @@ public static class DependencyInjection
                         .WithAdminPassword(configuration["Identity:Admin:Password"]!));
                 })
                 .UseDefaultAuthentication()
-                .UseWorkflowManagement(management => { if (!swaggerPreview) management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
-                .UseWorkflowRuntime(runtime => { if (!swaggerPreview) runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
+                .UseWorkflowManagement(management => management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
+                .UseWorkflowRuntime(runtime => runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 // Tasks, candidate lists, revisions and audit events survive a restart.
-                .UseUserTasks(tasks => { if (!swaggerPreview) tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)); })
+                .UseUserTasks(tasks => tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
                 .AddActivitiesFrom<TicketReview>()
                 .UseHttp(http => http.ConfigureHttpOptions = options => configuration.GetSection("Http").Bind(options));
@@ -85,20 +83,17 @@ public static class DependencyInjection
         services.AddDbContext<WorkFlowDbContext>(options => options.UseNpgsql(connectionString));
 
     /// <summary>User-task services: our form validation, scoped runtime services, and closing cancelled sibling tasks.</summary>
-    private static void AddTaskServices(this IServiceCollection services, bool swaggerPreview)
+    private static void AddTaskServices(this IServiceCollection services)
     {
         // Elsa 3.10's defaults are singletons that capture the root provider, but these services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
         services.AddScoped<SiblingTaskFinalizer>();
-        services.AddScoped<IUserTaskWorkflowResumer>(sp => swaggerPreview
-            ? sp.GetRequiredService<DefaultUserTaskWorkflowResumer>()
-            : sp.GetRequiredService<SiblingTaskFinalizer>());
+        services.AddScoped<IUserTaskWorkflowResumer>(sp => sp.GetRequiredService<SiblingTaskFinalizer>());
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
         // Elsa's task access rules plus our observer and supervisor groups (Elsa's class is sealed, so we wrap it).
         services.AddSingleton<DefaultUserTaskAccessPolicy>();
         services.AddScoped<IUserTaskAccessPolicy, TaskAccessPolicy>();
-        if (swaggerPreview) return;
 
         // Elsa 3.10 still reads TagsJson (a text column) as a PostgreSQL array, which fails on every task insert and query.
         services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();

@@ -13,12 +13,12 @@
 
 ### Issue tracker
 
-GitHub Issues on `pranav-yoo/elsa-config-3-9`. See `docs/agents/issue-tracker.md`.
+GitHub Issues on `pranav-yoo/elsa-config-3-9` (REST through `gh api`).
 
 ### Triage labels
 
-The five default role labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+The five default role labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`).
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: root `GLOSSARY.md` and `docs/adr/`.
