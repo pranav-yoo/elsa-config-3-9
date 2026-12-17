@@ -35,15 +35,18 @@ public sealed class GroupService(IGroupInfra groups)
 
     /// <summary>One group (with <paramref name="id"/>) or every group of the caller's tenant whose name contains
     /// <paramref name="search"/> (any case), each with its users.</summary>
-    public async Task<GroupResponse[]> GetAsync(ClaimsPrincipal caller, string? id, string? search, CancellationToken ct)
+    public async Task<Page<GroupResponse>> GetAsync(ClaimsPrincipal caller, string? id, string? search, int pageNo, int pageSize, CancellationToken ct)
     {
+        Paging.Check(pageNo, pageSize);
         var tenant = Caller.From(caller).Tenant;
         var found = await groups.ListAsync(tenant, id, search, ct);
         if (id is not null && found.Count == 0) throw new DomainException(ErrorCode.NotFound, $"Group '{id}' does not exist.");
 
+        // shortcut: the groups are loaded whole and paged in memory; only this page's member names are looked up.
+        var page = Paging.Of(found.ToList(), pageNo, pageSize);
         var result = new List<GroupResponse>();
-        foreach (var group in found) result.Add(await ToResponseAsync(group, ct));
-        return [.. result];
+        foreach (var group in page.Items) result.Add(await ToResponseAsync(group, ct));
+        return new(result, page.PageNo, page.PageSize, page.TotalCount);
     }
 
     private async Task<GroupResponse> ToResponseAsync(MemberGroup group, CancellationToken ct)

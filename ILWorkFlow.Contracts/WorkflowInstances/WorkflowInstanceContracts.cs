@@ -1,3 +1,4 @@
+using ILWorkFlow.Contracts.SharedContracts;
 using System.Text.Json;
 
 namespace ILWorkFlow.Contracts.WorkflowInstances;
@@ -42,15 +43,12 @@ public sealed record WorkflowInstanceResponse(
 /// numbers; a string value compares text (eq, contains) or, for gt/gte/lt/lte, a date (yyyy-MM-dd), date-time or time.</summary>
 public sealed record InstanceSearchFilter(string AttributeKey, ILWorkFlow.Contracts.Tasks.Requests.SearchOperator? Operator, JsonElement Value);
 
-/// <summary>Body of POST .../workflow-instances/search. Every filter must match.</summary>
+/// <summary>Body of POST .../workflow-instances/search. Every filter must match. Paged: page_no (from 1), page_size (1-100).</summary>
 public sealed record InstanceSearchRequest(
-    IReadOnlyList<InstanceSearchFilter>? Filters = null, string? WorkflowDefinitionId = null, string? Status = null, int Skip = 0, int Take = 50);
+    IReadOnlyList<InstanceSearchFilter>? Filters = null, string? WorkflowDefinitionId = null, string? Status = null, int PageNo = 1, int PageSize = Paging.DefaultSize);
 
 public sealed record InstanceSummary(string InstanceNumber, string WorkflowDefinitionId, string Status, string? CurrentStageKey,
     string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
-
-/// <summary>One page of instances, newest first, with the total for the whole search.</summary>
-public sealed record InstanceSearchPage(IReadOnlyList<InstanceSummary> Items, long TotalCount);
 
 /// <summary>Body of POST /api/v1/workflow-instances/history.</summary>
 public sealed record InstanceHistoryRequest(string? InstanceNumber);

@@ -49,8 +49,10 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
     /// and whose name, email or employee id contains <paramref name="search"/> (any case). <paramref name="includeGroups"/>
     /// adds each user's groups (one extra query for the whole page; none when false). Never returns passwords.</summary>
-    public async Task<UserSummary[]> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, bool includeGroups, CancellationToken ct)
+    public async Task<Page<UserSummary>> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, bool includeGroups, int pageNo, int pageSize,
+        CancellationToken ct)
     {
+        Paging.Check(pageNo, pageSize);
         var me = Caller.From(caller);
         if (!me.IsConfigurator && !me.Can("user-tasks", "assign"))
             throw new DomainException(ErrorCode.Forbidden, "Only configurators and users who may assign tasks can list users.");
@@ -66,10 +68,11 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
                 .Any(value => value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true))
             .OrderBy(user => user.Name)
             .ToArray();
-        if (!includeGroups || found.Length == 0) return found;
+        var page = Paging.Of(found, pageNo, pageSize);
+        if (!includeGroups || page.Items.Count == 0) return page;
 
-        var groupsOfUsers = await users.GroupsOfAsync(found.Select(user => user.Id).ToArray(), ct);
-        return found.Select(user => user with { Groups = groupsOfUsers.GetValueOrDefault(user.Id, []) }).ToArray();
+        var groupsOfUsers = await users.GroupsOfAsync(page.Items.Select(user => user.Id).ToArray(), ct); // only this page's users
+        return page with { Items = page.Items.Select(user => user with { Groups = groupsOfUsers.GetValueOrDefault(user.Id, []) }).ToList() };
     }
 
     /// <summary>A user saved before employee details existed shows the Elsa user name and no employee id or email.</summary>

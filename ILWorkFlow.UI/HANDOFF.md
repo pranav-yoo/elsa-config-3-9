@@ -32,9 +32,9 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 ## Task API (`/api/v1/instance-management/tasks`, all properties and query names are snake_case)
 | Call | Notes |
 |---|---|
-| `POST /api/v1/instance-management/tasks` | Body `{scope, status?, include_total_count?, cursor?, limit?, workflow_definition_id?, instance_number?, stage_key?, created_from?, created_to?, filters?}`. Returns `{items:[...], next_cursor, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
+| `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, workflow_definition_id?, instance_number?, created_from?, created_to?, filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
 | `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
-| `POST /api/v1/instance-management/tasks/events` `{task_id, limit: 50}` | History: `{items:[...]}` |
+| `POST /api/v1/instance-management/tasks/events` `{task_id, page_no?, page_size?}` | History: a page `{items:[...], page_no, page_size, total_count}` |
 | `POST /api/v1/instance-management/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
 | `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |

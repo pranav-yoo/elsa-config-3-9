@@ -19,5 +19,6 @@ public sealed record GroupResponse(string Id, string Name, string? Description, 
 /// <summary>An Elsa user in a group.</summary>
 public sealed record GroupUser(string Id, string Name);
 
-/// <summary>Body of POST /api/v1/groups/get. id: one group; search: names containing this text (any case). Empty: every group.</summary>
-public sealed record GetGroupsRequest(string? Id = null, string? Search = null);
+/// <summary>Body of POST /api/v1/groups/get. id: one group; search: names containing this text (any case). Empty: the first page of every group.</summary>
+public sealed record GetGroupsRequest(string? Id = null, string? Search = null, int PageNo = 1,
+    int PageSize = ILWorkFlow.Contracts.SharedContracts.Paging.DefaultSize);

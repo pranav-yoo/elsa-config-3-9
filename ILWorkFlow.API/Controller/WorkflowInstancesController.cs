@@ -30,7 +30,7 @@ public sealed class WorkflowInstancesController(WorkflowInstanceService instance
 
     /// <summary>Instances whose searchable attributes match every filter, newest first.</summary>
     [HttpPost("search")]
-    [ProducesResponseType(typeof(Result<InstanceSearchPage>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<Page<InstanceSummary>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Search([FromBody] InstanceSearchRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.SearchAsync(User, request, ct));
 

@@ -18,8 +18,9 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
 {
 
     /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes.</summary>
-    public async Task<TaskListPage> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
+    public async Task<Page<TaskListItem>> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
     {
+        Paging.Check(request.PageNo, request.PageSize);
         // Our enums carry Elsa's names (a unit test keeps them in step), so they map by name.
         var scope = Enum.Parse<UserTaskQueryScopeKind>((request.Scope ?? TaskListScope.Assigned).ToString());
         UserTaskStatus? status = request.Status is { } asked ? Enum.Parse<UserTaskStatus>(asked.ToString()) : null;
@@ -36,12 +37,11 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var monitored = scope == UserTaskQueryScopeKind.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery
         {
-            Limit = Math.Clamp(request.Limit, 1, 100), Cursor = request.Cursor, IncludeTotalCount = request.IncludeTotalCount,
             Statuses = status is { } s ? [s] : [], Sort = "created", Descending = true,
             WorkflowDefinitionId = request.WorkflowDefinitionId,
         };
-        var (items, nextCursor, total) = await tasks.ListAsync(user, query, scope, filter, monitored, ct);
-        return new(await WithInstanceDataAsync(me, items, ct), nextCursor, total);
+        var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, ct);
+        return new(await WithInstanceDataAsync(me, items, ct), request.PageNo, request.PageSize, total);
     }
 
     /// <summary>What the task list can filter on for one workflow: from its newest published version (the searchable
@@ -124,8 +124,12 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string? taskId, CancellationToken ct) =>
         await tasks.GetAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
 
-    public async Task<UserTaskEventsResult> GetEventsAsync(ClaimsPrincipal user, string? taskId, string? cursor, int limit, CancellationToken ct) =>
-        await tasks.GetEventsAsync(user, Required(taskId), cursor, Math.Clamp(limit, 1, 100), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+    public async Task<Page<UserTaskEventSummary>> GetEventsAsync(ClaimsPrincipal user, string? taskId, int pageNo, int pageSize, CancellationToken ct)
+    {
+        Paging.Check(pageNo, pageSize);
+        var events = await tasks.GetEventsAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+        return Paging.Of(events, pageNo, pageSize);
+    }
 
     private static string Required(string? taskId) => string.IsNullOrWhiteSpace(taskId) ? throw Errors.Validation("task_id is required.") : taskId;
 

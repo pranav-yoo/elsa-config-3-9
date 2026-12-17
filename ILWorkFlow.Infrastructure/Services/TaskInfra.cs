@@ -16,21 +16,22 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
     /// <summary>What Elsa's manager does for a list (scope from the access policy, then each task mapped for the caller), with
     /// our filter added inside Elsa's query, and one grant of ours: scope All for a monitor who is not an Elsa manager means
     /// every task of the workflows they monitor (the same grant TaskAccessPolicy gives for single tasks).</summary>
-    public async Task<(IReadOnlyList<UserTaskSummary> Items, string? NextCursor, int? TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
-        UserTaskQueryScopeKind scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
+    public async Task<(IReadOnlyList<UserTaskSummary> Items, int TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
+        UserTaskQueryScopeKind scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
         (var elsaScope, filter) = await ScopeAsync(actor, scope, filter, monitoredDefinitions, ct);
         query = query with { TenantId = actor.Subject.TenantId, Scope = elsaScope };
-        if (await elsaQuery.PageAsync(query, filter, ct) is not { } page)
+        if (await elsaQuery.PageAsync(query, filter, pageNo, pageSize, ct) is not { } page)
         {
             // Swagger preview (tasks in memory): Elsa's plain query, without our extra filters.
-            var plain = await manager.QueryAsync(query, scope, actor, ct);
-            return (plain?.Items.ToList() ?? [], plain?.NextCursor, plain?.TotalCount);
+            // shortcut: preview always returns the first page; it has no offset paging, and preview data is tiny.
+            var plain = await manager.QueryAsync(query with { Limit = pageSize, IncludeTotalCount = true }, scope, actor, ct);
+            return (plain?.Items.ToList() ?? [], plain?.TotalCount ?? 0);
         }
         var items = new List<UserTaskSummary>();
         foreach (var task in page.Items) items.Add(await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct));
-        return (items, page.NextCursor, page.TotalCount);
+        return (items, page.Total);
     }
 
     public async Task<IReadOnlyList<(string Definition, int Available, int Pending, int Completed)>> CountAsync(ClaimsPrincipal user, bool all,
@@ -84,8 +85,21 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
     public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>
         await manager.GetAsync("", taskId, await ActorAsync(user, ct), ct);
 
-    public async Task<UserTaskEventsResult?> GetEventsAsync(ClaimsPrincipal user, string taskId, string? cursor, int limit, CancellationToken ct) =>
-        await manager.GetEventsAsync("", taskId, cursor!, limit, await ActorAsync(user, ct), ct);
+    /// <summary>Elsa pages events only by cursor, so every page is read (a task has a handful of events) and the caller
+    /// slices the page it was asked for.</summary>
+    public async Task<IReadOnlyList<UserTaskEventSummary>?> GetEventsAsync(ClaimsPrincipal user, string taskId, CancellationToken ct)
+    {
+        var actor = await ActorAsync(user, ct);
+        var all = new List<UserTaskEventSummary>();
+        string? cursor = null;
+        do
+        {
+            if (await manager.GetEventsAsync("", taskId, cursor!, 100, actor, ct) is not { } page) return null;
+            all.AddRange(page.Items);
+            cursor = page.NextCursor;
+        } while (cursor is not null);
+        return all;
+    }
 
     public async Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct) =>
         await manager.ClaimAsync("", taskId, new(expectedRevision, operationId), await ActorAsync(user, ct), ct);

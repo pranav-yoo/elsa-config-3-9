@@ -134,7 +134,7 @@ POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "take": 10 }
+{ "workflow_definition_id": "{{definitionId}}", "page_size": 10 }
 
 ### 5b. Only the monitored instances with region EU
 # @assert $.data.total_count == 1
@@ -142,7 +142,7 @@ POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "workflow_definition_id": "{{definitionId}}", "filters": [ { "attribute_key": "region", "operator": "eq", "value": "EU" } ], "take": 10 }
+{ "workflow_definition_id": "{{definitionId}}", "filters": [ { "attribute_key": "region", "operator": "eq", "value": "EU" } ], "page_size": 10 }
 
 ### 5c. EXPECTED 400: an unknown search operator
 # @expect 400
@@ -234,4 +234,4 @@ POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "take": 10 }
+{ "page_size": 10 }

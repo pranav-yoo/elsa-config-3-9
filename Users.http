@@ -44,8 +44,9 @@ Content-Type: application/json
 
 ### 2. Read it back
 # @name readUser
-# @assert $.data[0].name == Sample User
-# @assert $.data[0].emp_id == {{createUser.response.body.$.data.emp_id}}
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].name == Sample User
+# @assert $.data.items[0].emp_id == {{createUser.response.body.$.data.emp_id}}
 POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -121,7 +122,7 @@ Content-Type: application/json
 
 
 ### 2e. Search by emp_id (any case), together with the role filter
-# @assert $.data[0].id == {{createUser.response.body.$.data.id}}
+# @assert $.data.items[0].id == {{createUser.response.body.$.data.id}}
 POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -130,7 +131,7 @@ Content-Type: application/json
 
 
 ### 2f. Search by email
-# @assert $.data[0].id == {{createUser.response.body.$.data.id}}
+# @assert $.data.items[0].id == {{createUser.response.body.$.data.id}}
 POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

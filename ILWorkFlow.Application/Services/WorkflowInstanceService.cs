@@ -193,8 +193,9 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     /// Instances whose searchable attributes match every filter, newest first. Configurators see every instance; others
     /// their own and those of workflows they monitor.
     /// </summary>
-    public async Task<InstanceSearchPage> SearchAsync(ClaimsPrincipal user, InstanceSearchRequest request, CancellationToken ct)
+    public async Task<Page<InstanceSummary>> SearchAsync(ClaimsPrincipal user, InstanceSearchRequest request, CancellationToken ct)
     {
+        Paging.Check(request.PageNo, request.PageSize);
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(request, ct);
         return await instances.SearchAsync(Me(user), request, ct);
     }

@@ -105,7 +105,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### A: claim it (the stage's group shares the task; one member claims it)
@@ -134,7 +134,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### B: claim it (the stage's group shares the task; one member claims it)
@@ -163,7 +163,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### C: claim it (the stage's group shares the task; one member claims it)
@@ -192,7 +192,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}", "include_total_count": true }
+{ "scope": "available", "status": "Available", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 
 ### D: claim it (the stage's group shares the task; one member claims it)

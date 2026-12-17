@@ -12,6 +12,3 @@ public sealed record TaskListItem : UserTaskSummary
 
     public IReadOnlyList<TaskAttribute> Attributes { get; init; } = [];
 }
-
-/// <summary>A page of the task list: Elsa's shape (items, next_cursor, total_count).</summary>
-public sealed record TaskListPage(IReadOnlyList<TaskListItem> Items, string? NextCursor, int? TotalCount);

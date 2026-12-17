@@ -90,6 +90,18 @@ public sealed class LiveApi : IDisposable
     public Task<JsonNode> PostAsync(string path, object? body, string? actor = "admin", params int[] expected)
         => CallAsync("POST", path, body, actor, expected);
 
+    /// <summary>Every item of a paged read (page_no/page_size), reading page after page until total_count is reached.</summary>
+    public async Task<List<JsonNode>> PostAllAsync(string path, Dictionary<string, object?>? body = null, string? actor = "admin")
+    {
+        var items = new List<JsonNode>();
+        for (var pageNo = 1; ; pageNo++)
+        {
+            var page = await PostAsync(path, new Dictionary<string, object?>(body ?? []) { ["pageNo"] = pageNo, ["pageSize"] = 100 }, actor);
+            items.AddRange(page["items"]!.AsArray().Select(item => item!));
+            if (items.Count >= (long)page["totalCount"]! || page["items"]!.AsArray().Count == 0) return items;
+        }
+    }
+
     /// <param name="name">The login: a user's email (the development admin's is "admin").</param>
     public async Task LoginAsync(string actor, string name, string password)
     {

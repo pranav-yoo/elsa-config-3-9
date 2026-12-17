@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using ILWorkFlow.Contracts.SharedContracts;
 
 namespace ILWorkFlow.Contracts.Tasks.Requests;
 
@@ -16,9 +17,8 @@ public sealed record AssignTaskRequest(
 public sealed record TaskListRequest(
     TaskListScope? Scope = TaskListScope.Assigned,
     TaskListStatus? Status = null,
-    string? Cursor = null,
-    int Limit = 50,
-    bool IncludeTotalCount = false,
+    int PageNo = 1,
+    int PageSize = Paging.DefaultSize,
     string? WorkflowDefinitionId = null,
     string? InstanceNumber = null,
     DateTimeOffset? CreatedFrom = null,
@@ -56,5 +56,5 @@ public sealed record DashboardCountRequest(DashboardScope Scope = DashboardScope
 /// <summary>Body of POST /api/v1/instance-management/tasks/get.</summary>
 public sealed record GetTaskRequest(string? TaskId);
 
-/// <summary>Body of POST /api/v1/instance-management/tasks/events: the task's events, oldest first, a page at a time.</summary>
-public sealed record TaskEventsRequest(string? TaskId, string? Cursor = null, int Limit = 50);
+/// <summary>Body of POST /api/v1/instance-management/tasks/events: the task's events, a page at a time.</summary>
+public sealed record TaskEventsRequest(string? TaskId, int PageNo = 1, int PageSize = Paging.DefaultSize);

@@ -29,7 +29,8 @@ public sealed class UsersController(UserService users) : ControllerBase
     /// <summary>Users, filtered by id, role and search (name, email or emp_id); every user for an empty body.
     /// include_groups also returns each user's groups (one extra query for the whole list).</summary>
     [HttpPost("get")]
-    [ProducesResponseType(typeof(Result<UserSummary[]>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<Page<UserSummary>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GetUsersRequest? request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await users.GetAsync(User, request?.Id, request?.Role, request?.Search, request?.IncludeGroups ?? false, ct));
+        ApiResultHelper.Ok(await users.GetAsync(User, request?.Id, request?.Role, request?.Search, request?.IncludeGroups ?? false,
+            request?.PageNo ?? 1, request?.PageSize ?? Paging.DefaultSize, ct));
 }

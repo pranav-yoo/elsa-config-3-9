@@ -27,7 +27,7 @@ public sealed class GroupsController(GroupService groups) : ControllerBase
 
     /// <summary>One group (id), groups whose name contains search, or every group (empty body).</summary>
     [HttpPost("get")]
-    [ProducesResponseType(typeof(Result<GroupResponse[]>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<Page<GroupResponse>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GetGroupsRequest? request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await groups.GetAsync(User, request?.Id, request?.Search, ct));
+        ApiResultHelper.Ok(await groups.GetAsync(User, request?.Id, request?.Search, request?.PageNo ?? 1, request?.PageSize ?? Paging.DefaultSize, ct));
 }

@@ -136,7 +136,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
     {
         var userId = await EnsureApproverAsync(api);
         const string name = "config-version-approvers";
-        var group = (await api.PostAsync("/api/v1/groups/get", null)).AsArray().FirstOrDefault(g => (string)g!["name"]! == name)
+        var group = (await api.PostAllAsync("/api/v1/groups/get")).FirstOrDefault(g => (string)g!["name"]! == name)
             ?? await api.PostAsync("/api/v1/groups", new { name, addUsers = new[] { userId } });
         return group["id"]!.ToString();
     }
@@ -150,7 +150,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
                 permissions = new[] { "user-tasks:view", "user-tasks:claim", "user-tasks:complete" },
             });
         const string name = "config-version-approver";
-        var user = (await api.PostAsync("/api/v1/users/get", new { search = $"{name}@example.com" })).AsArray().FirstOrDefault()
+        var user = (await api.PostAllAsync("/api/v1/users/get", new() { ["search"] = $"{name}@example.com" })).FirstOrDefault()
             ?? await api.PostAsync("/api/v1/users", new
             {
                 empId = "TEST-" + name, name, email = $"{name}@example.com", password = "Password123!", role = role!["id"]!.ToString(),

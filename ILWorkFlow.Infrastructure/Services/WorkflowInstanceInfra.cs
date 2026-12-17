@@ -59,7 +59,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     }
 
     /// <summary>Instances matching the (already validated) request that <paramref name="me"/> may list, newest first.</summary>
-    public async Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct)
+    public async Task<Page<InstanceSummary>> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct)
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant);
         if (!WorkflowAccess.CanListAll(me))
@@ -76,10 +76,10 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         }
 
         var total = await query.LongCountAsync(ct);
-        var items = await query.OrderByDescending(x => x.InstanceNumber).Skip(Math.Max(request.Skip, 0)).Take(Math.Clamp(request.Take, 1, 100))
+        var items = await query.OrderByDescending(x => x.InstanceNumber).Skip(Paging.Skip(request.PageNo, request.PageSize)).Take(request.PageSize)
             .Select(x => new InstanceSummary(x.InstanceNumber, x.WorkflowDefinitionId, x.Status, x.CurrentStageKey, x.CreatedBy, x.CreatedAt, x.UpdatedAt))
             .ToListAsync(ct);
-        return new(items, total);
+        return new(items, request.PageNo, request.PageSize, total);
     }
 
     // shortcut: reads every configuration row of the tenant; index monitor groups if that grows.

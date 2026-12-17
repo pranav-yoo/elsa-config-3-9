@@ -41,7 +41,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes (layout
     /// order, submitted values). scope: Assigned | Available | History | All; filters combine with AND.</summary>
     [HttpPost("tasks")]
-    [ProducesResponseType(typeof(Result<TaskListPage>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<Page<TaskListItem>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
@@ -67,11 +67,11 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Get([FromBody] GetTaskRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.GetAsync(User, request.TaskId, ct));
 
-    /// <summary>The task's events (its audit), a page at a time: send next_cursor back as cursor.</summary>
+    /// <summary>The task's events (its audit), paged by page_no and page_size.</summary>
     [HttpPost("tasks/events")]
-    [ProducesResponseType(typeof(Result<UserTaskEventsResult>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<Page<UserTaskEventSummary>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Events([FromBody] TaskEventsRequest request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await service.GetEventsAsync(User, request.TaskId, request.Cursor, request.Limit, ct));
+        ApiResultHelper.Ok(await service.GetEventsAsync(User, request.TaskId, request.PageNo, request.PageSize, ct));
 
     [HttpPost("tasks/{taskId}/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]

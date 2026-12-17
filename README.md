@@ -90,16 +90,20 @@ Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (
 ## Groups and users
 
 Every read is a POST with a JSON body (company convention): `.../get` with the filters in the body; list reads
-accept an empty body for "everything". No endpoint uses GET or ids in the URL for reads.
+accept an empty body. No endpoint uses GET or ids in the URL for reads.
+
+**Paging** is the same on every paged list (tasks, task events, instance search, users, groups): the request takes
+`page_no` (from 1, default 1) and `page_size` (1-100, default 50); the response is `{items, page_no, page_size, total_count}`.
+Out of range is a 400. Roles, history and dashboard counts are short and return everything.
 
 Configurations name **member groups**, never single users. A group is a named set of Elsa users with a server-generated id.
 
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
-| `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; empty body: every group, each with its users. |
+| `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; paged; each with its users. |
 | `POST /api/v1/users` | No `id`: create (`name`, `password`, `role`: exactly one role id, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
-| `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; empty body: every user. Never returns passwords. |
+| `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; paged, by name. Never returns passwords. |
 | `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
 | `POST /api/v1/roles/get` | `{id}`: one role; empty body: every role. |
 

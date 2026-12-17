@@ -18,7 +18,8 @@ export class ElsaService {
   /** POST /api/v1/users/get, as the admin (identified by name: the admin's ID is not known before the list). */
   async getUsers(): Promise<ElsaUser[]> {
     const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser });
-    return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/users/get', {}, { headers: this.auth(token) })))) ?? [];
+    // Dev user picker: the first 100 users by name (the API pages every list; 100 is its largest page).
+    return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/users/get', { page_size: 100 }, { headers: this.auth(token) }))))?.items ?? [];
   }
 
   /** Builds the HS256 token that UserTokenAuthentication accepts: "uid" when known, else "name". */
@@ -39,7 +40,7 @@ export class ElsaService {
     // A chosen status chip overrides that default.
     const status = statusFilter || (scope === 'assigned' ? 'Assigned' : scope === 'available' ? 'Available' : null);
     const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks',
-      { scope, status, include_total_count: true }, { headers: this.auth(token) }));
+      { scope, status }, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
@@ -50,7 +51,7 @@ export class ElsaService {
 
   /** POST /api/v1/instance-management/tasks/events — task history. */
   async getEvents(token: string, id: string): Promise<any[]> {
-    const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/events', { task_id: id, limit: 50 }, { headers: this.auth(token) }));
+    const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks/events', { task_id: id, page_size: 50 }, { headers: this.auth(token) }));
     return camel(unwrap(res)).items ?? [];
   }
 
