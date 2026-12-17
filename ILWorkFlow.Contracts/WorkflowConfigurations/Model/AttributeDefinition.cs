@@ -3,17 +3,16 @@ using System.Text.Json.Serialization;
 namespace ILWorkFlow.Contracts.WorkflowConfigurations.Model;
 
 /// <summary>
-/// One ticket attribute the workflow accepts. A ticket (and a resubmitted correction) may only carry declared attributes,
-/// each of its type; rule conditions may only test declared attributes.
+/// One ticket attribute the workflow routes on, taken from the attribute configuration (its applicable_in_workflow
+/// attributes) when the workflow configuration is saved. A ticket may only send these to Elsa, each of its type; rule
+/// conditions may only test them.
 /// </summary>
-/// <param name="Key">The name used in the ticket's "attributes" object and in rule conditions, for example "claimAmount".</param>
-/// <param name="Type">String, Number, Boolean, Date (text "yyyy-MM-dd") or Choice (one of <paramref name="Choices"/>).</param>
-/// <param name="Required">The ticket must carry a non-null value.</param>
-/// <param name="Choices">The allowed values of a Choice attribute.</param>
+/// <param name="Key">The attribute_key, for example "claimAmount".</param>
+/// <param name="Type">String, Number, Boolean or Date (text "yyyy-MM-dd"), from the attribute's data_type.</param>
+/// <param name="Required">The attribute's is_mandatory: a submitted ticket must carry a value.</param>
 public sealed record AttributeDefinition(
     string Key,
     AttributeType Type,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Required = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Choices = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Required = false);
 
-public enum AttributeType { String, Number, Boolean, Date, Choice }
+public enum AttributeType { String, Number, Boolean, Date }

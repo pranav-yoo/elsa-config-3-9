@@ -40,10 +40,12 @@ public sealed class WorkflowConfigurationService(
     {
         await new SaveConfigurationRequestValidator().ValidateAndThrowAsync(request, ct);
         var definitionId = string.IsNullOrWhiteSpace(request.WorkflowDefinitionId) ? null : request.WorkflowDefinitionId;
-        var setup = request.Configuration.ToSetup();
+        var version = request.AttrConfigVersionId!.Value;
+        var payload = (definitionId is null ? null : await attributeConfigurations.FindPayloadAsync(definitionId, version, ct))
+            ?? throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
+        var setup = request.Configuration.ToSetup(InstanceData.WorkflowAttributes(payload));
         // Validate before touching Elsa, so a bad request never leaves an orphan draft behind.
         await validator.ValidateAndThrowAsync(setup, ct);
-        await CheckAttributeConfigurationAsync(definitionId, request.AttrConfigVersionId, setup, ct);
         return await versions.SaveDraftAsync(definitionId, request.WorkflowVersion, setup, request.AttrConfigVersionId, ct);
     }
 
@@ -63,19 +65,4 @@ public sealed class WorkflowConfigurationService(
 
     public Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct) =>
         versions.GetPublishedAsync(workflowDefinitionId, ct);
-
-    /// <summary>
-    /// The attributes a workflow declares are the ones its Elsa instances route on, so each must be marked
-    /// applicable_in_workflow in the paired attribute configuration version (attr_config_version_id). Nothing is saved otherwise.
-    /// </summary>
-    private async Task CheckAttributeConfigurationAsync(string? definitionId, int? attrConfigVersionId, WorkflowSetup setup, CancellationToken ct)
-    {
-        if (attrConfigVersionId is not { } version) return;
-        var payload = (definitionId is null ? null : await attributeConfigurations.FindPayloadAsync(definitionId, version, ct))
-            ?? throw new ValidationException([new("attr_config_version_id", $"Attribute configuration version {version} does not exist for this workflow definition.")]);
-        var missing = InstanceData.NotApplicableInWorkflow(setup.Attributes, InstanceData.Attributes(payload));
-        if (missing.Count > 0)
-            throw new ValidationException(missing.Select(key => new FluentValidation.Results.ValidationFailure("attributes",
-                $"Attribute '{key}' is not applicable_in_workflow in attribute configuration version {version}.")));
-    }
 }

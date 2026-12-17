@@ -99,7 +99,6 @@ Content-Type: application/json
     "start_stage": "A",
     "monitor_groups": ["{{monitors.response.body.$.data.id}}"],
     "requester_groups": ["{{requesters.response.body.$.data.id}}"],
-    "attributes": [ { "key": "region", "type": "Choice", "choices": ["EU", "US"] } ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Triage",

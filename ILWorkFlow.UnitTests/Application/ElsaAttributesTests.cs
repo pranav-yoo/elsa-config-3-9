@@ -27,16 +27,24 @@ public class ElsaAttributesTests
         Assert.Equal(JsonValueKind.String, InstanceData.ForElsa(TestAttributes, Values("""{ "amount": "lots" }"""))["amount"].ValueKind);
 
     [Fact]
-    public void Declared_attributes_must_be_applicable_in_workflow()
+    public void Workflow_attributes_are_the_applicable_ones_typed_by_data_type()
     {
-        var configuration = new[]
-        {
-            Attribute("amount", applicable: true), Attribute("urgent", applicable: false), Attribute("region", applicable: null)
-        };
-        // urgent is switched off, region does not say, due is not in the attribute configuration at all.
-        Assert.Equal(["urgent", "region", "due"], InstanceData.NotApplicableInWorkflow(TestAttributes, configuration));
+        var configuration = new ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationPayload([new(1, "CLAIM", "Claim", null,
+        [
+            Attribute(1, "amount", "Decimal", applicable: true, mandatory: true), Attribute(2, "urgent", "Boolean", applicable: true),
+            Attribute(3, "region", "Dropdown", applicable: true), Attribute(4, "due", "Date", applicable: true),
+            Attribute(5, "note", "Text", applicable: false), Attribute(6, "memo", "Text", applicable: null),
+        ], null)]);
+        // note is switched off and memo does not say: neither routes the workflow. A Dropdown is a String.
+        Assert.Equal(TestAttributes, InstanceData.WorkflowAttributes(configuration));
     }
 
-    private static ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationAttribute Attribute(string key, bool? applicable) =>
-        new(1, key, key, "STRING", null, null, null, null, null, null, null, null, null, null, ApplicableInWorkflow: applicable, OnlyForSystem: null);
+    [Fact]
+    public void A_stored_Choice_attribute_reads_as_String() =>
+        Assert.Equal(new AttributeDefinition("region", AttributeType.String, Required: true),
+            ILWorkFlow.Infrastructure.Common.ConfigurationJson.Read<AttributeDefinition>("""{ "key": "region", "type": "Choice", "required": true, "choices": ["EU", "US"] }"""));
+
+    private static ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationAttribute Attribute(int sequence, string key, string dataType,
+        bool? applicable, bool mandatory = false) =>
+        new(sequence, key, key, dataType, mandatory, null, null, null, null, null, null, null, null, null, ApplicableInWorkflow: applicable, OnlyForSystem: null);
 }

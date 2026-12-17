@@ -11,8 +11,9 @@ namespace ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
 /// version (409 while a draft version exists: update that one).</item>
 /// <item>Both IDs: update that draft version.</item>
 /// </list>
-/// <c>attr_config_version_id</c>: the attribute configuration version (of the same definition) this version uses. Saving fails
-/// unless every declared attribute is applicable_in_workflow in it; workflow instances store their data against it.
+/// <c>attr_config_version_id</c> (required): the attribute configuration version (of the same definition) this version uses.
+/// Its applicable_in_workflow attributes become the workflow's attributes (what tickets route on and rules test); workflow
+/// instances store their data against it.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SaveConfigurationRequest(
@@ -30,11 +31,11 @@ public sealed record ConfigurationVersionRequest(
     [System.ComponentModel.DataAnnotations.Required] string? WorkflowDefinitionId,
     [System.ComponentModel.DataAnnotations.Required] int? WorkflowVersion);
 
-/// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups and ticket
-/// attributes. attr_config_version_id is not part of it: it sits next to workflow_definition_id.</summary>
+/// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups. The workflow's
+/// attributes are not sent: they come from the attribute configuration (attr_config_version_id).</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorkflowSetupRequest(string StartStage, StageDefinition[] Stages, string[]? MonitorGroups = null,
-    string[]? RequesterGroups = null, AttributeDefinition[]? Attributes = null)
+    string[]? RequesterGroups = null)
 {
-    public WorkflowSetup ToSetup() => new(StartStage, Stages, MonitorGroups, RequesterGroups, Attributes);
+    public WorkflowSetup ToSetup(AttributeDefinition[] attributes) => new(StartStage, Stages, MonitorGroups, RequesterGroups, attributes);
 }

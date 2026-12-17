@@ -113,13 +113,19 @@ public static class InstanceData
         return sent;
     }
 
-    /// <summary>The declared workflow attributes that the attribute configuration does not mark applicable_in_workflow
-    /// (switched off, unset, or missing). Saving a workflow configuration fails while any are left.</summary>
-    public static IReadOnlyList<string> NotApplicableInWorkflow(AttributeDefinition[]? declared, IEnumerable<AttributeConfigurationAttribute> attributes)
+    /// <summary>The workflow's attributes: the attribute configuration's applicable_in_workflow attributes, typed by data_type
+    /// (numbers, Date, Boolean; anything else is a String) and required when mandatory.</summary>
+    public static AttributeDefinition[] WorkflowAttributes(AttributeConfigurationPayload configuration) =>
+        [.. Attributes(configuration).Where(a => a.ApplicableInWorkflow == true)
+            .Select(a => new AttributeDefinition(a.AttributeKey!, WorkflowType(a.DataType), a.IsMandatory == true))];
+
+    private static AttributeType WorkflowType(string? dataType) => dataType?.ToLowerInvariant() switch
     {
-        var applicable = attributes.Where(a => a.ApplicableInWorkflow == true).Select(a => a.AttributeKey).ToHashSet();
-        return (declared ?? []).Select(field => field.Key).Where(key => !applicable.Contains(key)).ToList();
-    }
+        "decimal" or "number" or "numeric" or "integer" or "int" or "currency" => AttributeType.Number,
+        "date" => AttributeType.Date,
+        "boolean" or "bool" => AttributeType.Boolean,
+        _ => AttributeType.String,
+    };
 
     public static bool IsFilled(JsonElement value) => value.ValueKind switch
     {

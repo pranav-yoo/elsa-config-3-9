@@ -27,7 +27,7 @@ Content-Type: application/json
 
 
 ### Attribute configuration version 1 (Development only: in the office, its attribute configuration API saves this)
-# The workflow configuration below pairs with it; every attribute it declares must be applicable_in_workflow here.
+# The workflow configuration below pairs with it: its applicable_in_workflow attributes become the workflow's attributes.
 POST {{baseUrl}}/api/v1/dev/attribute-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -51,7 +51,8 @@ Content-Type: application/json
 
 
 ### Create configuration + Elsa draft
-# attr_config_version_id pairs the attribute configuration version saved above (in the office: its attribute configuration API): saving fails unless every declared attribute is applicable_in_workflow in it.
+# attr_config_version_id (required) pairs the attribute configuration version saved above (in the office: its attribute configuration
+# API): its applicable_in_workflow attributes become the workflow's attributes.
 # No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
@@ -63,9 +64,6 @@ Content-Type: application/json
   "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attributes": [
-      { "key": "claimAmount", "type": "Number", "required": true }
-    ],
     "stages": [
       {
         "stage_key": "A",
@@ -160,7 +158,6 @@ Content-Type: application/json
   "attr_config_version_id": {{readConfiguration.response.body.$.data.attr_config_version_id}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
-    "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }
 }

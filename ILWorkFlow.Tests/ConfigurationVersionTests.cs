@@ -42,7 +42,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         });
         Task<JsonNode> Save(object? definitionId, int? versionId, string name, string? actor = "admin", params int[] expected)
         {
-            var body = new JsonObject { ["configuration"] = Setup(name) };
+            var body = new JsonObject { ["configuration"] = Setup(name), ["attrConfigVersionId"] = 1 };
             if (definitionId is not null) body["workflowDefinitionId"] = definitionId.ToString();
             if (versionId is not null) body["workflowVersion"] = versionId.Value;
             return api.PostAsync("/api/v1/workflow-configurations", body, actor, expected);
@@ -57,18 +57,27 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         Task<JsonNode> Act(string verb, JsonNode config, params int[] expected) => api.PostAsync($"/api/v1/workflow-configurations/{verb}",
             new { workflowDefinitionId = (string)config["workflowDefinitionId"]!, workflowVersion = (int)config["workflowVersion"]! }, "admin", expected);
 
-        // 1. No IDs: generated definition, first version, revision starts at 1. Retired fields are not exposed.
-        var generated = await Save(null, null, "Generated");
-        Assert.False(string.IsNullOrEmpty((string?)generated["workflowDefinitionId"]));
-        Assert.Equal(1, (int)generated["workflowVersion"]!);
-        Assert.Equal(1L, (long)generated["revision"]!);
-        Assert.False((bool)generated["isPublished"]!);
-        foreach (var retired in new[] { "id", "definitionId", "definitionVersionId", "definitionVersion", "workflowVersionId", "versionNumber" })
-            Assert.False(generated.AsObject().ContainsKey(retired), $"retired field '{retired}' leaked into the response");
+        // 1. No IDs: refused. The workflow's attributes come from an attribute configuration, which belongs to a named definition.
+        await Save(null, null, "Generated", "admin", 400);
 
-        // 2. Definition ID only, new definition: the caller's ID is honoured.
+        // 2. Definition ID only, new definition: the caller's ID is honoured. Its attribute configuration (the office saves it;
+        //    here the Development seed) must exist first, and attr_config_version_id is required.
         var definitionId = "versions-" + Hex()[..12];
+        await api.PostAsync("/api/v1/dev/attribute-configurations", Node(new
+        {
+            workFlowDefinitionId = definitionId, attrConfigVersionId = 1, status = "ACTIVE",
+            configuration = new { section = new[] { new { sectionSequence = 1, sectionCode = "MAIN", sectionTitle = "Main", attributes = new[]
+            {
+                new { sequence = 1, attributeKey = "amount", displayName = "Amount", dataType = "Decimal", isMandatory = true, applicableInWorkflow = true },
+            } } } },
+        }));
+        await api.PostAsync("/api/v1/workflow-configurations", new JsonObject { ["workflowDefinitionId"] = definitionId, ["configuration"] = Setup("x") },
+            "admin", 400); // attr_config_version_id required
         var v1 = await Save(definitionId, null, "First");
+        foreach (var retired in new[] { "id", "definitionId", "definitionVersionId", "definitionVersion", "workflowVersionId", "versionNumber" })
+            Assert.False(v1.AsObject().ContainsKey(retired), $"retired field '{retired}' leaked into the response");
+        // The workflow's attributes are the attribute configuration's applicable ones, typed by data_type.
+        Assert.Equal("[{\"key\":\"amount\",\"type\":\"Number\",\"required\":true}]", v1["configuration"]!["attributes"]!.ToJsonString());
         Assert.Equal(definitionId, (string)v1["workflowDefinitionId"]!);
         Assert.Equal(1, (int)v1["workflowVersion"]!);
         Assert.Equal(1L, (long)v1["revision"]!);
@@ -93,7 +102,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // 5. Bad requests.
         await Save(null, (int)v1["workflowVersion"]!, "x", "admin", 400);                // version without a definition ID
         await Save(definitionId, 999, "x", "admin", 404);                          // unknown version number
-        await Save(generated["workflowDefinitionId"], 2, "x", "admin", 404);                   // that definition has no version 2
+        await Save(definitionId, 2, "x", "admin", 404);                            // that definition has no version 2 yet
         foreach (var retired in new[] { "definitionId", "id", "expectedRevision", "workflowVersionId" })     // retired names must not silently create a stray definition
         {
             var body = new JsonObject { ["workflowDefinitionId"] = definitionId, ["workflowVersion"] = 1, ["configuration"] = Setup("x") };
@@ -125,7 +134,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await Save(null, null, "x", "approver", 403);
         await Get(definitionId, 1, "approver", 403);
         await Get(definitionId, 999, "admin", 404);
-        await api.SendAsync("POST", $"/api/v1/workflow-configurations/{definitionId}/versions/999/publish", null, "admin", 404);
+        await api.PostAsync("/api/v1/workflow-configurations/publish", new { workflowDefinitionId = definitionId, workflowVersion = 999 }, "admin", 404);
         await api.SendAsync("POST", "/api/v1/workflow-configurations", new JsonObject { ["configuration"] = Setup("x") }, null, 401);
 
         output.WriteLine("PASS configuration versions: generated and named definitions, update by version, new version by omission, revision appends, publish rules");

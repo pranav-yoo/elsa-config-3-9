@@ -214,7 +214,6 @@ Content-Type: application/json
   "configuration": {
     "start_stage": "A",
     "monitor_groups": ["{{monitors.response.body.$.data.id}}"],
-    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true }, { "key": "region", "type": "String" } ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Review",
@@ -522,7 +521,6 @@ Content-Type: application/json
   "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attributes": [ { "key": "claimAmount", "type": "Number", "required": true } ],
     "stages": [
       { "stage_key": "A", "stage_title": "Review", "assignment": { "policy": "Bucket", "groups": ["{{aliceGroupId}}"] },
         "actions": [ { "action_key": "APPROVE", "kind": "End" } ] }

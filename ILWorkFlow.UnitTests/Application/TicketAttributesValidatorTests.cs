@@ -18,7 +18,7 @@ public class TicketAttributesValidatorTests
     [Theory]
     [InlineData("""{"amount":"9000"}""", "a number")]
     [InlineData("""{"amount":1,"urgent":"yes"}""", "true or false")]
-    [InlineData("""{"amount":1,"region":"ASIA"}""", "one of: EU, US")]
+    [InlineData("""{"amount":1,"region":5}""", "a string")]
     [InlineData("""{"amount":1,"due":"31/12/2026"}""", "a date (yyyy-MM-dd)")]
     public void Wrong_types_are_rejected(string json, string expected) => Assert.Contains(Errors(json), e => e.Contains(expected));
 }

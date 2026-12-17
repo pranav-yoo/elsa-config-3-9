@@ -184,9 +184,9 @@ public class WorkflowConfigurationValidatorTests
         var orderedBoolean = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("urgent", ConditionOperator.GreaterThan, true))])]), setup.Stages[1]] };
         Assert.Contains(await ErrorsAsync(orderedBoolean), e => e.Contains("needs a Number or Date attribute"));
         var undeclared = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("colour", ConditionOperator.Equals, "red"))])]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(undeclared), e => e.Contains("'colour' is not declared"));
-        var wrongType = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("region", ConditionOperator.Equals, "ASIA"))])]), setup.Stages[1]] };
-        Assert.Contains(await ErrorsAsync(wrongType), e => e.Contains("must be one of: EU, US"));
+        Assert.Contains(await ErrorsAsync(undeclared), e => e.Contains("'colour' is not applicable_in_workflow"));
+        var wrongType = setup with { Stages = [Stage("A", ["alice"], [Action("APPROVE", DestinationKind.End, rules: [Rule(When("region", ConditionOperator.Equals, 5))])]), setup.Stages[1]] };
+        Assert.Contains(await ErrorsAsync(wrongType), e => e.Contains("must be a string"));
     }
 
     [Fact]
@@ -199,12 +199,10 @@ public class WorkflowConfigurationValidatorTests
     }
 
     [Fact]
-    public async Task Attributes_need_unique_keys_and_choices_only_for_choice()
+    public async Task Attributes_need_unique_keys_rules_can_name()
     {
         var setup = TwoStages();
         Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("amount", AttributeType.Number), new("amount", AttributeType.String)] }), e => e.Contains("declared more than once"));
-        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("kind", AttributeType.Choice)] }), e => e.Contains("needs distinct, non-empty choices"));
-        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("note", AttributeType.String, Choices: ["a"])] }), e => e.Contains("only for type Choice"));
         Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("bad key", AttributeType.String)] }), e => e.Contains("Attribute key 'bad key'"));
     }
 }

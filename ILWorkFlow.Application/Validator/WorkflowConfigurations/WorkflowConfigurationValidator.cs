@@ -123,7 +123,8 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     }
 
 
-    /// <summary>Unique keys (same format as stage keys), a known type, and choices only (and always) for Choice.</summary>
+    /// <summary>Unique keys (same format as stage keys) and a known type. The attributes come from the attribute configuration,
+    /// so this only catches a key there that rules could not name.</summary>
     private static void CheckAttributes(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
         var attributes = setup.Attributes ?? [];
@@ -140,11 +141,6 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
                 context.AddFailure(ValidationPatterns.StageKey.Error($"Attribute key '{attribute.Key}'"));
             if (!Enum.IsDefined(attribute.Type))
                 context.AddFailure($"Attribute '{attribute.Key}': {MustBeOneOf<AttributeType>("type")}");
-            var choices = attribute.Choices ?? [];
-            if (attribute.Type == AttributeType.Choice && (choices.Length == 0 || choices.Any(string.IsNullOrWhiteSpace) || choices.Distinct().Count() != choices.Length))
-                context.AddFailure($"Choice attribute '{attribute.Key}' needs distinct, non-empty choices.");
-            else if (attribute.Type != AttributeType.Choice && attribute.Choices is not null)
-                context.AddFailure($"Attribute '{attribute.Key}': choices are only for type Choice.");
         }
     }
 
@@ -168,7 +164,7 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             if (!Enum.IsDefined(condition.Operator))
                 context.AddFailure($"{where}: {MustBeOneOf<ConditionOperator>("operator")}");
             if (condition.Attribute is null || !declared.TryGetValue(condition.Attribute, out var field))
-                context.AddFailure($"{where}: attribute '{condition.Attribute}' is not declared in \"attributes\".");
+                context.AddFailure($"{where}: attribute '{condition.Attribute}' is not applicable_in_workflow in the attribute configuration.");
             else if (!TicketAttributesValidator.HasType(field, condition.Value))
                 context.AddFailure($"{where}: the value for '{field.Key}' must be {TicketAttributesValidator.Describe(field)}.");
             else if (condition.Operator is not (ConditionOperator.Equals or ConditionOperator.NotEquals) && field.Type is not (AttributeType.Number or AttributeType.Date))

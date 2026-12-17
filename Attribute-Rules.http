@@ -2,11 +2,11 @@
 # Definition IDs must be new: change @definitionId to run again. Stages name the member groups
 # Authentication.http creates (group ids, from POST /api/v1/groups/get). The admin submits the tickets, so the admin is the requester (and gets corrections).
 #
-# configuration.attributes: the ticket attributes this workflow accepts.
-#   { "key", "type", "required", "choices" }   type: String, Number, Boolean, Date ("yyyy-MM-dd"), Choice (needs "choices")
-#   A ticket, and a resubmitted correction, may carry only declared keys, each of its type, with every required one present.
+# The workflow's attributes are not typed in the configuration: they are the applicable_in_workflow attributes of its
+#   attribute configuration version (attr_config_version_id), typed by data_type (Decimal -> Number, Date, Boolean, anything else
+#   -> String) and required when is_mandatory. A ticket, and a resubmitted correction, sends these to Elsa, each of its type.
 # Rule conditions: { "attribute", "operator", "value", "or_group" }
-#   The attribute must be declared and the value of its type. GreaterThan/GreaterThanOrEqual/LessThan/LessThanOrEqual need
+#   The attribute must be one of those and the value of its type. GreaterThan/GreaterThanOrEqual/LessThan/LessThanOrEqual need
 #   a Number or Date attribute. Conditions without or_group must all match; those sharing an or_group match when any one does.
 #
 # The workflow below:
@@ -60,13 +60,6 @@ Content-Type: application/json
   "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attributes": [
-      { "key": "claimAmount", "type": "Number", "required": true },
-      { "key": "region", "type": "Choice", "required": true, "choices": ["EU", "US", "APAC"] },
-      { "key": "urgent", "type": "Boolean" },
-      { "key": "incidentDate", "type": "Date" },
-      { "key": "note", "type": "String" }
-    ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Triage", "stage_description": "Check the claim and its receipts.",
@@ -264,13 +257,13 @@ Content-Type: application/json
 
 {"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": "lots"}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
-### D3. EXPECTED 400: "'region' must be one of: EU, US, APAC."
+### D3. EXPECTED 400: "'region' must be a string." (a Dropdown's allowed values come from the office masters, not the engine)
 # @expect 400
 POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": "UK"}]}]}
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": 5}]}]}
 
 ### D4. EXPECTED 400: "'incidentDate' must be a date (yyyy-MM-dd)." and "'urgent' must be true or false."
 # @expect 400
@@ -358,21 +351,19 @@ Content-Type: application/json
 # F. EXPECTED 400: configurations whose rules break the declaration (nothing is saved)
 #####################################################################
 
-### F1. EXPECTED 400: a condition on an undeclared attribute, an ordered operator on a String, a value of the wrong type
-#     and a Choice without choices, all in one save
+### F1. EXPECTED 400: a condition on an attribute that is not applicable_in_workflow, an ordered operator on a String and a
+#     value of the wrong type (region is Text, so a String), all in one save
 # @expect 400
+# @assert $.data.code == validation_failed
 POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{admin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
+  "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attributes": [
-      { "key": "note", "type": "String" },
-      { "key": "region", "type": "Choice", "choices": ["EU", "US"] },
-      { "key": "tier", "type": "Choice" }
-    ],
     "stages": [
       {
         "stage_key": "A", "stage_title": "Bad rules",
@@ -383,7 +374,7 @@ Content-Type: application/json
             "rules": [
               { "conditions": [ { "attribute": "colour", "operator": "Equals", "value": "red" } ], "kind": "End" },
               { "conditions": [ { "attribute": "note", "operator": "GreaterThan", "value": "m" } ], "kind": "End" },
-              { "conditions": [ { "attribute": "region", "operator": "Equals", "value": "APAC" } ], "kind": "End" }
+              { "conditions": [ { "attribute": "region", "operator": "Equals", "value": 5 } ], "kind": "End" }
             ]
           }
         ]

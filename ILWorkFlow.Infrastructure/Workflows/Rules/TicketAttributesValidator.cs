@@ -38,7 +38,6 @@ public sealed class TicketAttributesValidator : AbstractValidator<JsonElement>
         AttributeType.Boolean => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
         AttributeType.Date => value.ValueKind == JsonValueKind.String
             && DateOnly.TryParseExact(value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
-        AttributeType.Choice => value.ValueKind == JsonValueKind.String && (field.Choices ?? []).Contains(value.GetString()),
         _ => false
     };
 
@@ -47,7 +46,6 @@ public sealed class TicketAttributesValidator : AbstractValidator<JsonElement>
         AttributeType.String => "a string",
         AttributeType.Number => "a number",
         AttributeType.Boolean => "true or false",
-        AttributeType.Date => "a date (yyyy-MM-dd)",
-        _ => "one of: " + string.Join(", ", field.Choices ?? [])
+        _ => "a date (yyyy-MM-dd)"
     };
 }

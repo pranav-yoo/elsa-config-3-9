@@ -11,6 +11,8 @@ public sealed class SaveConfigurationRequestValidator : AbstractValidator<SaveCo
         RuleFor(x => x.WorkflowDefinitionId).Must(id => !string.IsNullOrWhiteSpace(id))
             .When(x => x.WorkflowVersion is not null)
             .WithMessage("workflow_definition_id is required when workflow_version is supplied.");
+        RuleFor(x => x.AttrConfigVersionId).NotNull().OverridePropertyName("attr_config_version_id")
+            .WithMessage("attr_config_version_id is required: the workflow's attributes come from that attribute configuration version.");
     }
 }
 
