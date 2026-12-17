@@ -240,9 +240,11 @@ Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 
 
 ### 7d. Filters for the task list: the published version's stages and searchable attributes (note is not searchable)
-# @assert $.data.scopes == ["assigned","available","history","all"]
+# @assert $.data.scopes == ["Assigned","Available","History","All"]
+# @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
+# @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
 # @assert $.data.stages == [{"stage_key":"A","stage_title":"Review"}]
-# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["eq","gt","gte","lt","lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["eq","contains"]}]
+# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["Eq","Gt","Gte","Lt","Lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["Eq","Contains"]}]
 GET {{baseUrl}}/api/v1/instance-management/task-filters?workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 

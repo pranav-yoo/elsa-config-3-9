@@ -17,14 +17,12 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     IWorkflowConfigurationVersionInfra configurations)
 {
 
-    private static readonly UserTaskQueryScopeKind[] Scopes =
-        [UserTaskQueryScopeKind.Assigned, UserTaskQueryScopeKind.Available, UserTaskQueryScopeKind.History, UserTaskQueryScopeKind.All];
-
     /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes.</summary>
     public async Task<TaskListPage> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
     {
-        var scope = Parse(request.Scope ?? "assigned", Scopes, "scope", "assigned, available, history or all");
-        UserTaskStatus? status = request.Status is { Length: > 0 } text ? Parse(text, Enum.GetValues<UserTaskStatus>(), "status", "an Elsa task status") : null;
+        // Our enums carry Elsa's names (a unit test keeps them in step), so they map by name.
+        var scope = Enum.Parse<UserTaskQueryScopeKind>((request.Scope ?? TaskListScope.Assigned).ToString());
+        UserTaskStatus? status = request.Status is { } asked ? Enum.Parse<UserTaskStatus>(asked.ToString()) : null;
         if (request.CreatedFrom > request.CreatedTo) throw Errors.Validation("created_from must not be after created_to.");
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
 
@@ -60,21 +58,16 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
                 .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType, InstanceData.Operators(a.DataType))).ToList()
             : [];
-        return new(Scopes.Select(s => s.ToString().ToLowerInvariant()).ToList(), Enum.GetNames<UserTaskStatus>(),
+        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(),
             setup.Stages.Select(s => new TaskFilterStage(s.StageKey, s.StageTitle)).ToList(), attributes);
     }
 
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or have tickets or tasks in; available =
     /// tasks I could claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I
     /// completed + my completed tickets. all: every task (configurator) or the tasks of the workflows I monitor.</summary>
-    public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, string? scope, string? workflowDefinitionId, CancellationToken ct)
+    public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, DashboardScope scope, string? workflowDefinitionId, CancellationToken ct)
     {
-        var all = (scope ?? "mine").ToLowerInvariant() switch
-        {
-            "mine" => false,
-            "all" => true,
-            _ => throw Errors.Validation("scope must be mine or all."),
-        };
+        var all = scope == DashboardScope.All;
         var me = Caller.From(user);
         var monitored = all ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var counts = await tasks.CountAsync(user, all, workflowDefinitionId, monitored, ct);
@@ -130,11 +123,6 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         JsonValueKind.Null or JsonValueKind.Undefined => null,
         _ => value.GetRawText(),
     };
-
-    private static T Parse<T>(string text, IEnumerable<T> allowed, string field, string expected) where T : struct, Enum =>
-        !int.TryParse(text, out _) && Enum.TryParse<T>(text, ignoreCase: true, out var value) && allowed.Contains(value)
-            ? value
-            : throw Errors.Validation($"{field} must be {expected}.");
 
     public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>
         await tasks.GetAsync(user, taskId, ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");

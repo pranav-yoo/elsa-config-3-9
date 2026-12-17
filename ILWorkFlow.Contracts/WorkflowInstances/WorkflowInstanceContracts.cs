@@ -40,7 +40,7 @@ public sealed record WorkflowInstanceResponse(
 
 /// <summary>One condition on a searchable attribute. operator: eq, gt, gte, lt, lte or contains. A number value compares
 /// numbers; a string value compares text (eq, contains) or, for gt/gte/lt/lte, a date (yyyy-MM-dd), date-time or time.</summary>
-public sealed record InstanceSearchFilter(string AttributeKey, string Operator, JsonElement Value);
+public sealed record InstanceSearchFilter(string AttributeKey, ILWorkFlow.Contracts.Tasks.Requests.SearchOperator? Operator, JsonElement Value);
 
 /// <summary>Body of POST .../workflow-instances/search. Every filter must match.</summary>
 public sealed record InstanceSearchRequest(

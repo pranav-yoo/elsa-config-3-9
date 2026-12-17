@@ -241,12 +241,12 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     {
         var rows = db.InstanceSearchIndex.Where(x => x.AttrKey == filter.AttributeKey);
         // InstanceSearchRequestValidator has checked the operator and that the value fits it.
-        var op = filter.Operator!.ToLowerInvariant();
+        var op = filter.Operator!.Value;
         if (filter.Value.ValueKind == JsonValueKind.Number) return Compare(rows, x => x.ValNum, op, (decimal?)filter.Value.GetDecimal());
 
         var text = filter.Value.GetString()!;
-        if (op == "contains") return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
-        if (op == "eq") return rows.Where(x => x.ValText == text);
+        if (op == SearchOperator.Contains) return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
+        if (op == SearchOperator.Eq) return rows.Where(x => x.ValText == text);
         return InstanceData.ParseMoment(text) switch
         {
             ({ } date, _, _) => Compare(rows, x => x.ValDate, op, (DateOnly?)date),
@@ -255,18 +255,18 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         };
     }
 
-    private static IQueryable<InstanceSearchRow> Compare<T>(IQueryable<InstanceSearchRow> rows, Expression<Func<InstanceSearchRow, T>> column, string op, T value)
+    private static IQueryable<InstanceSearchRow> Compare<T>(IQueryable<InstanceSearchRow> rows, Expression<Func<InstanceSearchRow, T>> column, SearchOperator op, T value)
     {
         Expression<Func<T>> parameter = () => value; // a closure, so EF sends the value as a query parameter
         var left = column.Body;
         var right = parameter.Body;
         Expression body = op switch
         {
-            "eq" => Expression.Equal(left, right),
-            "gt" => Expression.GreaterThan(left, right),
-            "gte" => Expression.GreaterThanOrEqual(left, right),
-            "lt" => Expression.LessThan(left, right),
-            "lte" => Expression.LessThanOrEqual(left, right),
+            SearchOperator.Eq => Expression.Equal(left, right),
+            SearchOperator.Gt => Expression.GreaterThan(left, right),
+            SearchOperator.Gte => Expression.GreaterThanOrEqual(left, right),
+            SearchOperator.Lt => Expression.LessThan(left, right),
+            SearchOperator.Lte => Expression.LessThanOrEqual(left, right),
             _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Checked by InstanceSearchRequestValidator.")
         };
         return rows.Where(Expression.Lambda<Func<InstanceSearchRow, bool>>(body, column.Parameters));

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
+using ILWorkFlow.Contracts.Tasks.Requests;
 using ILWorkFlow.Contracts.WorkflowInstances;
 namespace ILWorkFlow.Infrastructure.Workflows.Rules;
 
@@ -76,10 +77,11 @@ public static class InstanceData
 
     /// <summary>The search operators a searchable attribute supports: numbers and moments get a typed column (see
     /// <see cref="Typed"/>), so they compare by range; anything else is text, matched exactly or by part.</summary>
-    public static IReadOnlyList<string> Operators(string? dataType) => dataType?.ToLowerInvariant() switch
+    public static IReadOnlyList<SearchOperator> Operators(string? dataType) => dataType?.ToLowerInvariant() switch
     {
-        "decimal" or "number" or "numeric" or "integer" or "int" or "currency" or "date" or "datetime" or "time" => ["eq", "gt", "gte", "lt", "lte"],
-        _ => ["eq", "contains"],
+        "decimal" or "number" or "numeric" or "integer" or "int" or "currency" or "date" or "datetime" or "time" =>
+            [SearchOperator.Eq, SearchOperator.Gt, SearchOperator.Gte, SearchOperator.Lt, SearchOperator.Lte],
+        _ => [SearchOperator.Eq, SearchOperator.Contains],
     };
 
     private static SearchValue Typed(string key, string? dataType, JsonElement value)

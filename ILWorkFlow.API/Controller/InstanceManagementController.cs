@@ -38,7 +38,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
         ApiResultHelper.Ok(await instances.CancelAsync(User, request, ct));
 
     /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes (layout
-    /// order, submitted values). scope: assigned | available | history | all; filters combine with AND.</summary>
+    /// order, submitted values). scope: Assigned | Available | History | All; filters combine with AND.</summary>
     [HttpPost("tasks")]
     [ProducesResponseType(typeof(Result<TaskListPage>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
@@ -57,7 +57,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     /// (held), completed tasks.</summary>
     [HttpGet("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Count([FromQuery] string? scope = "mine", [FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId = null,
+    public async Task<IActionResult> Count([FromQuery] DashboardScope scope = DashboardScope.Mine, [FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId = null,
         CancellationToken ct = default) =>
         ApiResultHelper.Ok(await service.CountAsync(User, scope, workflowDefinitionId, ct));
 

@@ -14,8 +14,8 @@ public sealed record AssignTaskRequest(
 /// for a configurator, the monitored workflows' tasks for a supervisor). status: an Elsa task status. Filters combine with
 /// AND; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.</summary>
 public sealed record TaskListRequest(
-    string? Scope = "assigned",
-    string? Status = null,
+    TaskListScope? Scope = TaskListScope.Assigned,
+    TaskListStatus? Status = null,
     string? Cursor = null,
     int Limit = 50,
     bool IncludeTotalCount = false,
@@ -30,15 +30,16 @@ public sealed record TaskListRequest(
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
 /// <summary>GET /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
-/// statuses are the values scope and status accept; stages feed stage_key; attributes feed filters (only the searchable
+/// statuses are the values scope and status accept; operators lists every filter
+/// operator; stages feed stage_key; attributes feed filters (only the searchable
 /// attributes of the published version's attribute configuration, each with the operators its data type supports).
 /// instance_number, created_from and created_to are free input and always available.</summary>
-public sealed record TaskFilterOptions(IReadOnlyList<string> Scopes, IReadOnlyList<string> Statuses, IReadOnlyList<TaskFilterStage> Stages,
-    IReadOnlyList<TaskFilterAttribute> Attributes);
+public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IReadOnlyList<TaskListStatus> Statuses,
+    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskFilterStage> Stages, IReadOnlyList<TaskFilterAttribute> Attributes);
 
 public sealed record TaskFilterStage(string StageKey, string StageTitle);
 
-public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<string> Operators);
+public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
 
 /// <summary>GET /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
