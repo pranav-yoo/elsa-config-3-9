@@ -78,4 +78,3 @@ select, input[type='text'] {
   padding: 7px 18px; border: 1px solid $icici-orange; border-radius: 6px; background: $icici-orange; color: #fff; cursor: pointer;
   &:disabled { opacity: .5; cursor: not-allowed; }
 }
-.event { padding: 6px 0; border-bottom: 1px dashed $border; font-size: 13px; .muted { margin-left: 8px; font-size: 12px; } }

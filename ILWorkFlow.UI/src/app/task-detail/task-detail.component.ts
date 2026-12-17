@@ -16,7 +16,6 @@ export class TaskDetailComponent {
   task = input.required<any>();
   busy = input(false);
   error = input('');
-  events = input<any[]>([]);
   users = input<{ id: string; name: string }[]>([]);
   release = output<void>();
   assign = output<{ userId: string; reason: string }>();
@@ -54,10 +53,6 @@ export class TaskDetailComponent {
 
   doAssign() {
     if (this.assignTo) this.assign.emit({ userId: this.assignTo, reason: this.assignReason.trim() });
-  }
-
-  eventText(e: any): string {
-    return e.type ?? e.eventType ?? e.action ?? e.name ?? '';
   }
 
   kind(): 'approve' | 'reject' | 'resubmit' | 'other' | null {

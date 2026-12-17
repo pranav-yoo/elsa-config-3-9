@@ -23,9 +23,6 @@ public class DomainException(DomainError error, Exception? inner = null)
 
     public DomainException(ErrorCode code, string message, string? field = null)
         : this(new DomainError(code, message, field)) { }
-
-    public static DomainException Multiple(IReadOnlyList<DomainError> errors) =>
-        new(errors[0]) { Errors = errors };
 }
 
 /// <summary>Convenience factories so call sites read as intent rather than plumbing.</summary>

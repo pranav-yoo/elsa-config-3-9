@@ -124,8 +124,6 @@ public sealed class LiveApi : IDisposable
         throw new Xunit.Sdk.XunitException("Condition not reached: " + Truncate(Describe(result), 1500));
     }
 
-    public static string NewId() => Guid.NewGuid().ToString();
-
     public static string Hex() => Guid.NewGuid().ToString("N");
 
     public static JsonNode Node(object value) => JsonSerializer.SerializeToNode(value, Json)!;

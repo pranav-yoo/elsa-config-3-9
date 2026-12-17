@@ -26,7 +26,6 @@ export class AppComponent implements OnInit {
   busy = signal(false);
   error = signal('');
   detail = signal<any | null>(null);
-  events = signal<any[]>([]);
 
   async ngOnInit() {
     try { this.users.set(await this.elsa.getUsers()); }

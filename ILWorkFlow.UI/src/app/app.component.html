@@ -35,5 +35,5 @@
 </main>
 
 @if (detail(); as d) {
-  <app-task-detail [task]="d" [busy]="busy()" [error]="error()" [events]="events()" [users]="users()" (release)="release()" (assign)="assign($event)" (close)="detail.set(null)" (submitted)="submit($event)" />
+  <app-task-detail [task]="d" [busy]="busy()" [error]="error()" [users]="users()" (release)="release()" (assign)="assign($event)" (close)="detail.set(null)" (submitted)="submit($event)" />
 }

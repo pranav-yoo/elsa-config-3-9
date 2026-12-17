@@ -65,17 +65,6 @@
     </section>
   }
 
-  <section>
-    <h3>History</h3>
-    @for (e of events(); track $index) {
-      <div class="event">
-        <b>{{ eventText(e) }}</b>
-        <span class="muted">{{ (e.createdAt ?? e.occurredAt) | date:'short' }}</span>
-        @if (e.reason) { <div>{{ e.reason }}</div> }
-      </div>
-    } @empty { <p class="muted">No events.</p> }
-  </section>
-
   <footer>
     @if (has('release')) {
       <button class="cancel" [disabled]="busy()" (click)="release.emit()">Release</button>
