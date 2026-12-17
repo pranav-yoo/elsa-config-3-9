@@ -13,7 +13,8 @@ namespace ILWorkFlow.Application.Services;
 
 /// <summary>Task commands and reads for the caller. Elsa applies its own access rules through <see cref="ITaskInfra"/>;
 /// this adds ours: review attributes only travel through the workflow-instances API, so every change leaves an audit row.</summary>
-public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instances, IDashboardLayoutInfra layouts, IAttributeConfigurationLookup attributeConfigurations)
+public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instances, IDashboardLayoutInfra layouts, IAttributeConfigurationLookup attributeConfigurations,
+    IWorkflowConfigurationVersionInfra configurations)
 {
 
     private static readonly UserTaskQueryScopeKind[] Scopes =
@@ -44,6 +45,23 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         };
         var (items, nextCursor, total) = await tasks.ListAsync(user, query, scope, filter, monitored, ct);
         return new(await WithInstanceDataAsync(me, items, ct), nextCursor, total);
+    }
+
+    /// <summary>What the task list can filter on for one workflow: from its newest published version (its stages, and the
+    /// searchable attributes of the attribute configuration it is paired with). 404 when nothing is published.</summary>
+    public async Task<TaskFilterOptions> FiltersAsync(string? workflowDefinitionId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(workflowDefinitionId)) throw Errors.Validation("workflow_definition_id is required.");
+        var published = (await configurations.ListAsync(workflowDefinitionId, ct)).LastOrDefault(x => x.Ready && x.Frozen)
+            ?? throw new DomainException(ErrorCode.NotFound, "This workflow has no published version.");
+        var setup = ConfigurationJson.Read<WorkflowSetup>(published.ConfigurationJson);
+        var attributes = published.AttrConfigVersionId is { } version
+            && await attributeConfigurations.FindPayloadAsync(workflowDefinitionId, version, ct) is { } payload
+            ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
+                .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType, InstanceData.Operators(a.DataType))).ToList()
+            : [];
+        return new(Scopes.Select(s => s.ToString().ToLowerInvariant()).ToList(), Enum.GetNames<UserTaskStatus>(),
+            setup.Stages.Select(s => new TaskFilterStage(s.StageKey, s.StageTitle)).ToList(), attributes);
     }
 
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or have tickets or tasks in; available =

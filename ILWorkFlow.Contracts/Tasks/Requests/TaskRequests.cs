@@ -29,6 +29,17 @@ public sealed record TaskListRequest(
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
+/// <summary>GET /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
+/// statuses are the values scope and status accept; stages feed stage_key; attributes feed filters (only the searchable
+/// attributes of the published version's attribute configuration, each with the operators its data type supports).
+/// instance_number, created_from and created_to are free input and always available.</summary>
+public sealed record TaskFilterOptions(IReadOnlyList<string> Scopes, IReadOnlyList<string> Statuses, IReadOnlyList<TaskFilterStage> Stages,
+    IReadOnlyList<TaskFilterAttribute> Attributes);
+
+public sealed record TaskFilterStage(string StageKey, string StageTitle);
+
+public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<string> Operators);
+
 /// <summary>GET /api/v1/instance-management/dashboard-count: task counts per workflow.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 

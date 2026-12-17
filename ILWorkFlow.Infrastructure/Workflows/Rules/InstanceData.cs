@@ -74,6 +74,14 @@ public static class InstanceData
         attributes.Where(a => a.IsSearchable == true && values.TryGetValue(a.AttributeKey!, out var value) && IsFilled(value))
             .Select(a => Typed(a.AttributeKey!, a.DataType, values[a.AttributeKey!])).ToList();
 
+    /// <summary>The search operators a searchable attribute supports: numbers and moments get a typed column (see
+    /// <see cref="Typed"/>), so they compare by range; anything else is text, matched exactly or by part.</summary>
+    public static IReadOnlyList<string> Operators(string? dataType) => dataType?.ToLowerInvariant() switch
+    {
+        "decimal" or "number" or "numeric" or "integer" or "int" or "currency" or "date" or "datetime" or "time" => ["eq", "gt", "gte", "lt", "lte"],
+        _ => ["eq", "contains"],
+    };
+
     private static SearchValue Typed(string key, string? dataType, JsonElement value)
     {
         var text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();

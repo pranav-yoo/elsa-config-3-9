@@ -44,6 +44,13 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
+    /// <summary>What POST tasks can filter on for one workflow: scopes, statuses, its stages, and its searchable attributes with
+    /// the operators each supports. From the newest published version; 404 when nothing is published.</summary>
+    [HttpGet("task-filters")]
+    [ProducesResponseType(typeof(Result<TaskFilterOptions>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Filters([FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId, CancellationToken ct) =>
+        ApiResultHelper.Ok(await service.FiltersAsync(workflowDefinitionId, ct));
+
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or am in; available = tasks I could
     /// claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I completed +
     /// my completed tickets. scope all (configurator: every task; monitor: the workflows they monitor): available, pending
