@@ -257,13 +257,13 @@ Content-Type: application/json
 
 {"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": "lots"}, {"attribute_key": "region", "attribute_value": "EU"}]}]}
 
-### D3. EXPECTED 400: "'region' must be a string." (a Dropdown's allowed values come from the office masters, not the engine)
+### D3. EXPECTED 400: "'region' must be a string." (a number would be taken as its text; a list is neither)
 # @expect 400
 POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{admin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": 5}]}]}
+{"save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [{"section_code": "MAIN", "attributes": [{"attribute_key": "claimAmount", "attribute_value": 800}, {"attribute_key": "region", "attribute_value": ["EU"]}]}]}
 
 ### D4. EXPECTED 400: "'incidentDate' must be a date (yyyy-MM-dd)." and "'urgent' must be true or false."
 # @expect 400

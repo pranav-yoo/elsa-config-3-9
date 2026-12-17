@@ -23,7 +23,7 @@ namespace ILWorkFlow.Application.Services;
 /// call fails the audit row says FAILED and the data stays saved; the caller sees the error and presses the button again.
 /// </summary>
 public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IWorkflowConfigurationService configurations,
-    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access, IUserInfra users, ITaskInfra tasks)
+    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access, IUserInfra users, ITaskInfra tasks, IAuditInfra audits)
 {
     private const string CorrectionStage = WorkflowInstanceInfra.CorrectionStage;
     private static readonly JsonSerializerOptions Json = AttributeConfigurationLookup.Json;
@@ -56,7 +56,6 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
         var configuration = await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct);
         await new InstanceDataValidator(configuration, submit).ValidateAndThrowAsync(request.Data ?? [], ct);
-        var attributes = InstanceData.Attributes(configuration);
         var values = InstanceData.Values(request.Data);
         var data = JsonSerializer.Serialize(request.Data ?? [], Json);
 
@@ -78,8 +77,9 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         row.CurrentData = data;
         row.DraftData = null;
         Touch(row);
-        await instances.ReplaceSearchRowsAsync(row, attributes, values, ct);
         var submission = Audit(row, me, setup, task, WorkflowInstanceInfra.SubmitAction, null, callsElsa);
+        // Kafka off: the audit and search rows commit with the data. Kafka on: they are published after the step (below).
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: true, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -87,8 +87,9 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
             await CallElsaAsync(row, submission, async () =>
             {
                 if (task is null) await instances.StartAsync(row, routingAttributes, ct);
-                else await instances.CompleteAsync(user, task, TaskActionKeys.Resubmit, new() { ["attributes"] = routingAttributes }, submission.Id, ct);
-            }, user, ct);
+                else await instances.CompleteAsync(user, task, TaskActionKeys.Resubmit, new() { ["attributes"] = routingAttributes }, OperationId(row), ct);
+            }, user, replaceIndex: true, ct);
+        else await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex: true), ct);
         return ToResponse(row);
     }
 
@@ -120,12 +121,14 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
         Touch(row);
         var submission = Audit(row, me, setup, task, action.ActionKey, request.Remark, toElsa: true);
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
         var completion = new Dictionary<string, object> { ["attributes"] = routingAttributes };
         if (!string.IsNullOrWhiteSpace(request.Remark)) completion["reason"] = request.Remark;
-        await CallElsaAsync(row, submission, () => instances.CompleteAsync(user, task, action.ActionKey, completion, submission.Id, ct), user, ct);
+        await CallElsaAsync(row, submission, () => instances.CompleteAsync(user, task, action.ActionKey, completion, OperationId(row), ct), user,
+            replaceIndex: false, ct);
         return ToResponse(row);
     }
 
@@ -171,8 +174,10 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
                 throw new DomainException(ErrorCode.ServiceUnavailable, "The workflow engine did not stop the run; nothing was changed. Try again later.");
             submission.ElsaSyncStatus = SyncStatus.Done;
         }
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex: false), ct);
         return ToResponse(row);
     }
 
@@ -253,17 +258,20 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         var groups = stageKey is null or CorrectionStage ? setup.RequesterGroups : setup.FindStage(stageKey)?.Assignment.Groups;
         var submission = new StageSubmission
         {
-            InstanceNumber = row.InstanceNumber, SubmissionStageKey = stageKey, SubmissionAction = action, SubmissionRemark = remark,
+            InstanceNumber = row.InstanceNumber, RowVersion = row.RowVersion, SubmissionStageKey = stageKey, SubmissionAction = action, SubmissionRemark = remark,
             SubmittedBy = me.Id!, SubmittedByGroup = (groups ?? []).FirstOrDefault(me.Groups.Contains), SubmittedPayload = row.CurrentData,
             ElsaSyncStatus = toElsa ? SyncStatus.Pending : SyncStatus.NotNeeded, CreatedAt = row.UpdatedAt
         };
-        instances.AddSubmission(submission);
         return submission;
     }
 
+    /// <summary>The Elsa operation id of this step: Elsa ignores a repeat of the same one.</summary>
+    private static string OperationId(WorkflowInstanceRecord row) => $"workflow-instance-{row.InstanceNumber}-{row.RowVersion}";
+
     /// <summary>Runs the Elsa call after our data is committed, then records where the instance went. A failure marks the
-    /// audit row FAILED and is rethrown; the saved data stays.</summary>
-    private async Task CallElsaAsync(WorkflowInstanceRecord row, StageSubmission submission, Func<Task> call, ClaimsPrincipal user, CancellationToken ct)
+    /// audit row FAILED and is rethrown; the saved data stays. With Kafka on, the step is published either way.</summary>
+    private async Task CallElsaAsync(WorkflowInstanceRecord row, StageSubmission submission, Func<Task> call, ClaimsPrincipal user, bool replaceIndex,
+        CancellationToken ct)
     {
         try
         {
@@ -277,11 +285,13 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         {
             submission.ElsaSyncStatus = SyncStatus.Failed;
             await instances.SaveChangesAsync(CancellationToken.None);
+            await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex), CancellationToken.None);
             throw;
         }
         // Elsa has moved on; only where it went is left to record (a later GET catches up if this fails).
         submission.NextStageKeys = await instances.FollowElsaAsync(row, user, ct) ?? [];
         await instances.SaveChangesAsync(ct);
+        await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex), ct);
     }
 
     private static WorkflowInstanceResponse ToResponse(WorkflowInstanceRecord row) => new(

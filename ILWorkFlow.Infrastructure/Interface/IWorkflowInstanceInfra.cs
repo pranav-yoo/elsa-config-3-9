@@ -46,9 +46,9 @@ public interface IWorkflowInstanceInfra
     Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct);
     Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct);
     Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct);
-    Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row, IEnumerable<AttributeConfigurationAttribute> attributes,
+    Task ReplaceSearchRowsAsync(string instanceNumber, string workflowDefinitionId, IEnumerable<AttributeConfigurationAttribute> attributes,
         IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
     Task StartAsync(WorkflowInstanceRecord row, Dictionary<string, JsonElement> attributes, CancellationToken ct);
-    Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data, long submissionId, CancellationToken ct);
+    Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data, string operationId, CancellationToken ct);
     Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, ClaimsPrincipal user, CancellationToken ct);
 }

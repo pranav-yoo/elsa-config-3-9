@@ -92,8 +92,9 @@ public static class InstanceData
     }
 
     /// <summary>
-    /// The attributes the Elsa instance routes on: the workflow's declared attributes that have a value. A Number or Boolean
-    /// written as text is converted when it parses; otherwise it is passed on as sent and Elsa's validation rejects it.
+    /// The attributes the Elsa instance routes on: the workflow's attributes that have a value, in their type. A Number or Boolean
+    /// written as text is converted when it parses, a number or true/false for a String becomes its text, and a Date written as
+    /// an ISO date-time becomes yyyy-MM-dd; anything else is passed on as sent and the type check rejects it.
     /// </summary>
     public static Dictionary<string, JsonElement> ForElsa(AttributeDefinition[]? declared, IReadOnlyDictionary<string, JsonElement> values)
     {
@@ -107,6 +108,12 @@ public static class InstanceData
                 AttributeType.Number when decimal.TryParse(text, System.Globalization.NumberStyles.Number,
                     System.Globalization.CultureInfo.InvariantCulture, out var number) => JsonSerializer.SerializeToElement(number),
                 AttributeType.Boolean when bool.TryParse(text, out var flag) => JsonSerializer.SerializeToElement(flag),
+                // A Dropdown code or a Text value the UI sent as a number (or true/false) is still that text.
+                AttributeType.String when value.ValueKind is JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False =>
+                    JsonSerializer.SerializeToElement(value.GetRawText()),
+                // Only an ISO date-time (2026-12-01T00:00:00): a form like 01/06/2025 could mean either day order, so it is rejected.
+                AttributeType.Date when text is { Length: > 10 } && text[10] == 'T' && DateOnly.TryParseExact(text[..10], "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _) => JsonSerializer.SerializeToElement(text[..10]),
                 _ => value
             };
         }

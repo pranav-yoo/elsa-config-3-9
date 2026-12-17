@@ -34,6 +34,9 @@ public sealed class StageSubmission
 {
     public long Id { get; set; }
     public string InstanceNumber { get; set; } = "";
+    /// <summary>The instance's row_version at this step; with the Kafka audit on, a repeated message is stored once. Null on
+    /// rows written before it existed.</summary>
+    public int? RowVersion { get; set; }
     /// <summary>The stage the step was taken at; null for the requester's first submit.</summary>
     public string? SubmissionStageKey { get; set; }
     /// <summary>Where the instance went (several stages after a fork); null when it did not move.</summary>

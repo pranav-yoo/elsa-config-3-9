@@ -2,7 +2,7 @@
 
 Domain terms used in code and docs. Keep names in code matching these.
 
-- **Configuration (setup)**: one version of a workflow as a configurator writes it: start stage, stages, supervisors and declared attributes (`WorkflowSetup`). A published version never changes.
+- **Configuration (setup)**: one version of a workflow as a configurator writes it: start stage, stages, supervisors and the workflow's attributes, taken from its attribute configuration (`WorkflowSetup`). A published version never changes.
 - **Workflow master**: the office application's own list of workflows. Unrelated to a configuration; the two never share names.
 - **Stage**: one approval step; each visit creates one review task.
 - **Workflow instance**: our record of one request through a workflow, from its first draft to its end; it holds the attribute values. Not Elsa's `WorkflowInstance`.
@@ -10,7 +10,7 @@ Domain terms used in code and docs. Keep names in code matching these.
 - **Instance history**: the audit of a workflow instance, one entry per submit, action or cancel: who, stage, action, remark and what changed.
 - **Elsa instance**: the Elsa run behind a workflow instance, started by its first submit; it routes, it does not own the data. Current code calls it "Ticket".
 - **Ticket record**: what an Elsa instance holds for routing: requester, current stage, last decision and a copy of the attributes.
-- **Attributes**: a ticket's business data; only the keys the configuration declares, each of its type. A workflow instance owns the values (section data in our tables); its Elsa instance keeps a routing copy of the declared ones, which each submit or action replaces as the next revision.
+- **Attributes**: a ticket's business data; the workflow routes on its attribute configuration's applicable_in_workflow keys, each of its type. A workflow instance owns the values (section data in our tables); its Elsa instance keeps a routing copy of the declared ones, which each submit or action replaces as the next revision.
 - **Dashboard layout**: the order in which a workflow's dashboard attributes (those marked for dashboard) appear beside each task, one per workflow and attribute configuration version, shared by every user. Fixed once that attribute configuration is active.
 - **Task snapshot**: what a review or correction task carries from creation to completion: setup version, stage, task kind, assignment and display names (`TaskSnapshot`). It is the task form's binding.
 - **Route**: where a ticket goes when a button is pressed: `kind` plus `stage_keys`, from the action or from its first matching rule.

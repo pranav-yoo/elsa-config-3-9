@@ -70,9 +70,9 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 | Method | Checks |
 |---|---|
 | (constructor) | At least one stage; no null stages |
-| `CheckAttributes` | Unique attribute keys (stage-key format); a known `type`; `choices` only, and always, for `Choice` |
+| `CheckAttributes` | The derived attributes (from `attr_config_version_id`): unique keys in stage-key format and a known `type` |
 | `CheckStageKeys` | Key pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, a title, no duplicates, start stage exists |
-| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name declared attributes with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
+| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name the workflow's attributes (applicable_in_workflow) with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
 | `CheckForks` | See stage 6 |
 | `CheckAssignments` | A known policy; at least one group, none twice; rules only with `Specific`, each with conditions and an `assign_to` user |
 | `CheckGroupsExistAsync` | Every group the setup names (stage groups, observer and supervisor groups) exists and is not deleted |

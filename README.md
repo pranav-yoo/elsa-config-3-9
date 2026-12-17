@@ -55,7 +55,16 @@ dotnet run --project ILWorkFlow.API --launch-profile http
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
 Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
 
-Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --launch-profile http -- --SwaggerPreview true` (business operations return 503).
+The API always needs PostgreSQL.
+
+**Audit through Kafka (optional).** By default (`"Kafka": { "Enabled": false }`) every step's audit row (`stage_submissions`)
+and a submit's search rows (`instance_search_index`) are written in the same transaction as the step. With `Enabled: true` the
+API publishes one message per step after Elsa answers (topic `Kafka:Topic`, key = instance number, so one instance's steps stay
+in order) and the background consumer `AuditConsumer` writes those rows; until it does, history and attribute filters may miss
+the newest step. When Kafka cannot be reached the API writes them itself (logged), so nothing is lost, and a message delivered
+twice is stored once (unique `instance_number`, `row_version`). Extra client settings (SASL and so on) go under `Kafka:Client`
+in `Confidential.json` or user secrets. An office that consumes the topic elsewhere can delete `AuditConsumer.cs` and its
+registration.
 
 ## How a workflow instance flows
 
@@ -87,7 +96,7 @@ task first breaks ties and is the order without `sort_by`. `created_from`/`creat
 (configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
+shown on tasks. Only the workflow's attributes (see `attributes` below) are sent to Elsa. Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
 Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. In production callers use tokens from your
@@ -143,7 +152,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
 5. [Assignment-Policies.http](Assignment-Policies.http): every assignment policy, assignment rules and action rules.
-6. [Attribute-Rules.http](Attribute-Rules.http): declared attributes of every type, rules on them, and the 400s for bad tickets and bad rules.
+6. [Attribute-Rules.http](Attribute-Rules.http): attributes of every type (from the attribute configuration), rules on them, and the 400s for bad tickets and bad rules.
 6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
@@ -209,10 +218,12 @@ Published versions never change; running tickets keep the version they started w
   - `End`, no stage keys: finish the ticket (the other open parallel tasks are cancelled).
 - **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
   rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
-- **`attributes`**: the ticket attributes the workflow accepts, `[{ "key": "claimAmount", "type": "Number", "required": true }]`.
-  `type`: `String`, `Number`, `Boolean`, `Date` (`"yyyy-MM-dd"`) or `Choice` (with `"choices": ["EU", "US"]`). A ticket, and a
-  resubmitted correction, may carry only declared keys, each of its type, with every required one present (otherwise 400).
-  Declared with the version, so a running ticket keeps the rules it started with.
+- **`attr_config_version_id`** (required, next to `workflow_definition_id`): the attribute configuration version this workflow
+  uses. Its `applicable_in_workflow` attributes become the workflow's `attributes` on save (they are not sent in the request):
+  `[{ "key": "claimAmount", "type": "Number", "required": true }]`, typed by `data_type` (Decimal and other numbers `Number`,
+  `Date`, `Boolean`, anything else `String`) and required when `is_mandatory`. A ticket, and a resubmitted correction, sends
+  these to Elsa, each of its type with every required one present (otherwise 400). Stored with the version, so a running
+  ticket keeps the rules it started with. (Setups saved earlier with the retired type `Choice` read it as `String`.)
 - **Conditions**: `{ "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000, "or_group": 1 }`. Conditions without an
   `or_group` (or 0) must all match; conditions sharing an `or_group` of 1 or more match when any one of them does.
   Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. A condition must name a

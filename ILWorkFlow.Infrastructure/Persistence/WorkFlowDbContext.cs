@@ -143,6 +143,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.HasKey(x => x.Id).HasName("pk_stage_submissions");
             row.Property(x => x.Id).HasColumnName("id");
             row.Property(x => x.InstanceNumber).HasColumnName("instance_number");
+            row.Property(x => x.RowVersion).HasColumnName("row_version");
             row.Property(x => x.SubmissionStageKey).HasColumnName("submission_stage_key");
             row.Property(x => x.NextStageKeys).HasColumnName("next_stage_keys");
             row.Property(x => x.SubmissionAction).HasColumnName("submission_action");

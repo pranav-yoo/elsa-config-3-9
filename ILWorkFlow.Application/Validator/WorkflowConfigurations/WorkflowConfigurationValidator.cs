@@ -123,8 +123,8 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
     }
 
 
-    /// <summary>Unique keys (same format as stage keys) and a known type. The attributes come from the attribute configuration,
-    /// so this only catches a key there that rules could not name.</summary>
+    /// <summary>Unique keys and a known type. The attributes come from the office's attribute configuration, so their keys are
+    /// taken as they are there.</summary>
     private static void CheckAttributes(WorkflowSetup setup, ValidationContext<WorkflowSetup> context)
     {
         var attributes = setup.Attributes ?? [];
@@ -137,8 +137,6 @@ public sealed class WorkflowConfigurationValidator : AbstractValidator<WorkflowS
             context.AddFailure($"Attribute '{key}' is declared more than once.");
         foreach (var attribute in attributes)
         {
-            if (!ValidationPatterns.StageKey.IsMatch(attribute.Key))
-                context.AddFailure(ValidationPatterns.StageKey.Error($"Attribute key '{attribute.Key}'"));
             if (!Enum.IsDefined(attribute.Type))
                 context.AddFailure($"Attribute '{attribute.Key}': {MustBeOneOf<AttributeType>("type")}");
         }

@@ -52,9 +52,9 @@ Legend:
 | `Persistence/Entities/AttributeConfiguration.cs` | Skip (office entity) |
 | `Persistence/UserTasks/` | Copy (Elsa user tasks on PostgreSQL; `ElsaTaskQuery` binds Elsa 3.10.3 internals and fails at startup if the Elsa version differs) |
 | `Persistence/WorkFlowDbContext.cs` | **Merge**. Add our `DbSet`s (`WorkflowConfigurations`, `MemberGroups`, `MemberGroupUsers`, `WorkflowInstances`, `StageSubmissions`, `InstanceSearchIndex`, `DashboardLayouts`, `Users`) and their `OnModelCreating` blocks to the office context (`instance_number_counters` is used through raw SQL, so it needs no `DbSet`). Leave out our `AttributeConfiguration` block: the office maps that table already. |
-| `DependencyInjection.cs` | **Merge**. Ours is `AddInfrastructure(configuration, environment, swaggerPreview)`: Elsa, its PostgreSQL persistence, identity, user tasks, our DbContext, and every Infra. Paste its body into the office method, or keep ours as a second method and call both. |
+| `DependencyInjection.cs` | **Merge**. Ours is `AddInfrastructure(configuration, environment)`: Elsa, its PostgreSQL persistence, identity, user tasks, our DbContext, and every Infra. Paste its body into the office method, or keep ours as a second method and call both. |
 | `GlobalUsings.cs` | Merge |
-| `ILWorkFlow.Infrastructure.csproj` | **Merge** the package references: `Elsa`, `Elsa.Persistence.EFCore.PostgreSql`, `Elsa.Http`, `Elsa.Identity`, `Elsa.Workflows.Api`, `Elsa.UserTasks`, `Elsa.UserTasks.Persistence.EFCore.PostgreSql` (all 3.10.3), `FluentValidation` 12.1.1, and `<FrameworkReference Include="Microsoft.AspNetCore.App" />`. Infrastructure references only Contracts. |
+| `ILWorkFlow.Infrastructure.csproj` | **Merge** the package references: `Elsa`, `Elsa.Persistence.EFCore.PostgreSql`, `Elsa.Http`, `Elsa.Identity`, `Elsa.Workflows.Api`, `Elsa.UserTasks`, `Elsa.UserTasks.Persistence.EFCore.PostgreSql` (all 3.10.3), `Confluent.Kafka` 2.12.0 (the Kafka audit), `FluentValidation` 12.1.1, and `<FrameworkReference Include="Microsoft.AspNetCore.App" />`. Infrastructure references only Contracts. |
 
 ## 3. ILWorkFlow.Application
 
@@ -84,7 +84,7 @@ provider runs them, and Infrastructure cannot reference Application.
 | | • pipeline order: `ExceptionHandlingMiddleware`, `UseRouting`, `UseAuthentication`, `UseAuthorization`, `WorkflowRequestGuard`, `UseWorkflows`, `UseSwagger`/`UseSwaggerUI` (Development), `MapControllers`. No `MapWorkflowsApi`; |
 | | • the startup checks for `Identity:Tokens:SigningKey` and `Identity:Admin:Password`. |
 | | Keep the office NLog setup; our code logs through `ILogger`. |
-| `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Identity:Roles`, `Http:BaseUrl`, `Http:BasePath` (drop `ElsaApi:Enabled` if an earlier copy added it). Secrets (`Identity:Tokens:SigningKey`, `Identity:Admin:Password`) go in `Confidential.json` or user-secrets, never in git. |
+| `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Identity:Roles`, `Http:BaseUrl`, `Http:BasePath`, `Kafka` (`Enabled`, `BootstrapServers`, `Topic`, `GroupId`; SASL under `Kafka:Client` in Confidential.json) (drop `ElsaApi:Enabled` and `SwaggerPreview` if an earlier copy added them). Secrets (`Identity:Tokens:SigningKey`, `Identity:Admin:Password`) go in `Confidential.json` or user-secrets, never in git. |
 | `Samples/attribute-configuration.json` | Optional (used by the unit tests) |
 | `GlobalUsings.cs` | Merge |
 | `ILWorkFlow.API.csproj` | **Merge**: `Asp.Versioning.Mvc` and `Asp.Versioning.Mvc.ApiExplorer` 10.2.1, `Swashbuckle.AspNetCore` 11.0.1 |
@@ -93,7 +93,7 @@ provider runs them, and Infrastructure cannot reference Application.
 
 | Path | Action |
 |---|---|
-| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table; its status is already uppercase `ACTIVE` there). `06` gains a changeset that renames old `SUBMIT` audit rows to `#SUBMIT`; `07_dashboard_layouts.sql` and `08_users.sql` are new (`08` has two changesets: the table, then `mobile_no`). After `08`, existing users keep their old login until edited once with emp_id and email (their email becomes the login). See `changelog-files/README.md`. |
+| `changelog-files/` | Copy and run in file-number order, except `05_attribute_configuration.sql` (the office owns that table; its status is already uppercase `ACTIVE` there). `06` gains a changeset that renames old `SUBMIT` audit rows to `#SUBMIT` and one that adds `stage_submissions.row_version` with its unique index (the Kafka audit); `07_dashboard_layouts.sql` and `08_users.sql` are new (`08` has two changesets: the table, then `mobile_no`). After `08`, existing users keep their old login until edited once with emp_id and email (their email becomes the login). See `changelog-files/README.md`. |
 | `ILWorkFlow.UnitTests/`, `ILWorkFlow.Tests/` | Copy as new projects and add them to the solution |
 | `ILWorkFlow.UI/` | Copy if you want the Angular task UI (it only calls the HTTP API) |
 | `*.http` samples | Copy to the solution root (the live tests run them) |

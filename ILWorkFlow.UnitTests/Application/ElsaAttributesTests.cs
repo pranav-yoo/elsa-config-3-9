@@ -27,6 +27,14 @@ public class ElsaAttributesTests
         Assert.Equal(JsonValueKind.String, InstanceData.ForElsa(TestAttributes, Values("""{ "amount": "lots" }"""))["amount"].ValueKind);
 
     [Fact]
+    public void A_number_for_a_String_becomes_text_and_a_date_time_for_a_Date_becomes_a_date()
+    {
+        var sent = InstanceData.ForElsa(TestAttributes, Values("""{ "amount": 1, "region": 101, "due": "2026-12-01T00:00:00" }"""));
+        Assert.Equal("""{"amount":1,"region":"101","due":"2026-12-01"}""", JsonSerializer.Serialize(sent));
+        Assert.Empty(new TicketAttributesValidator(TestAttributes).Validate(JsonSerializer.SerializeToElement(sent)).Errors);
+    }
+
+    [Fact]
     public void Workflow_attributes_are_the_applicable_ones_typed_by_data_type()
     {
         var configuration = new ILWorkFlow.Contracts.WorkFlow.Attributes.AttributeConfigurationPayload([new(1, "CLAIM", "Claim", null,

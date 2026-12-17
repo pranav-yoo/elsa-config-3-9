@@ -11,7 +11,7 @@ POST /api/v1/workflow-instances/save
 ```
 
 `data` follows the attribute configuration version the published workflow pairs with; the instance owns it (our tables),
-and Elsa gets a routing copy of the declared attributes.
+and Elsa gets a routing copy of the workflow's attributes.
 
 ## Checks before Elsa starts it
 
@@ -23,7 +23,7 @@ and Elsa gets a routing copy of the declared attributes.
 | A **published** Elsa definition with this ID exists (`IWorkflowConfigurationService.GetPublishedAsync`) | 404 |
 | It was created through `/api/v1/workflow-configurations`; our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 403 / 409 |
 | `InstanceDataValidator`: sections and keys of the attribute configuration, mandatory values on SUBMIT | 400 |
-| `TicketAttributesValidator`: the declared routing attributes, each of its type | 400 |
+| `TicketAttributesValidator`: the workflow's routing attributes, each of its type | 400 |
 
 Then Elsa's `IWorkflowStarter` starts **exactly that definition version** with input `requesterId` = the caller's user ID
 from the token and the routing attributes; the instance number is the Elsa correlation id.

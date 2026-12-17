@@ -45,6 +45,11 @@ public static class DependencyInjection
         services.AddScoped<IRoleInfra, Services.RoleInfra>();
         services.AddScoped<IGroupInfra, Services.GroupInfra>();
         services.AddScoped<IDashboardLayoutInfra, Services.DashboardLayoutInfra>();
+        // The audit: written in the save, or through Kafka when Kafka:Enabled (then the consumer below stores it).
+        services.Configure<Services.KafkaOptions>(configuration.GetSection("Kafka"));
+        services.AddSingleton<Services.AuditProducer>();
+        services.AddScoped<IAuditInfra, Services.AuditInfra>();
+        if (configuration.GetValue<bool>("Kafka:Enabled")) services.AddHostedService<Services.AuditConsumer>();
         services.AddScoped<WorkflowAccessService>();
         return services;
     }

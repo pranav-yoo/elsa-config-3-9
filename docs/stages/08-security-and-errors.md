@@ -36,8 +36,8 @@ Elsa's `/elsa/api` endpoints are not registered (`UseWorkflowsApi`) or mapped. C
 groups, not roles: `monitor_groups` and `requester_groups` in the configuration (`WorkflowAccess` for tickets,
 `TaskAccessPolicy` for tasks).
 
-`WorkflowRequestGuard` keeps two rules for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
-default organization only), and in Swagger preview every write except login returns 503.
+`WorkflowRequestGuard` keeps one rule for every request: a `tenant` claim on `/api/*` returns 403 (this version supports the
+default organization only).
 
 ## Errors: `ExceptionHandlingMiddleware`
 

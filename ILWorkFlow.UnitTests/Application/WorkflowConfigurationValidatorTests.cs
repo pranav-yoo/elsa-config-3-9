@@ -203,6 +203,7 @@ public class WorkflowConfigurationValidatorTests
     {
         var setup = TwoStages();
         Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("amount", AttributeType.Number), new("amount", AttributeType.String)] }), e => e.Contains("declared more than once"));
-        Assert.Contains(await ErrorsAsync(setup with { Attributes = [new("bad key", AttributeType.String)] }), e => e.Contains("Attribute key 'bad key'"));
+        // Keys come from the office's attribute configuration as they are: any format is accepted.
+        Assert.Empty(await ErrorsAsync(setup with { Attributes = [new("claim-amount", AttributeType.Number), new("1stReviewer", AttributeType.String)] }));
     }
 }

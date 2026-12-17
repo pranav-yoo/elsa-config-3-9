@@ -110,3 +110,12 @@ ALTER TABLE il_workflow.instance_search_index ADD CONSTRAINT fk_instance_search_
 -- Every existing SUBMIT row is a requester's submit: no configuration declared an action key SUBMIT when this ran.
 UPDATE il_workflow.stage_submissions SET submission_action = '#SUBMIT' WHERE submission_action = 'SUBMIT';
 --rollback UPDATE il_workflow.stage_submissions SET submission_action = 'SUBMIT' WHERE submission_action = '#SUBMIT';
+
+--changeset ilworkflow:stage_submissions-row-version
+-- The instance's row_version at this step: with the Kafka audit on, a message delivered twice is stored once.
+-- Rows written before this changeset have none (NULL), so the unique index only covers numbered rows.
+ALTER TABLE il_workflow.stage_submissions ADD COLUMN row_version integer;
+CREATE UNIQUE INDEX ux_stage_submissions_instance_number_row_version
+    ON il_workflow.stage_submissions (instance_number, row_version) WHERE row_version IS NOT NULL;
+--rollback DROP INDEX il_workflow.ux_stage_submissions_instance_number_row_version;
+--rollback ALTER TABLE il_workflow.stage_submissions DROP COLUMN row_version;

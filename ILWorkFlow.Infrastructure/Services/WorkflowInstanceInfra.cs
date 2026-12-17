@@ -229,14 +229,14 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return InstanceNumber.Compose(month, counter.Single());
     }
 
-    public async Task ReplaceSearchRowsAsync(WorkflowInstanceRecord row,
+    public async Task ReplaceSearchRowsAsync(string instanceNumber, string workflowDefinitionId,
         IEnumerable<AttributeConfigurationAttribute> attributes,
         IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct)
     {
-        await db.InstanceSearchIndex.Where(x => x.InstanceNumber == row.InstanceNumber).ExecuteDeleteAsync(ct);
+        await db.InstanceSearchIndex.Where(x => x.InstanceNumber == instanceNumber).ExecuteDeleteAsync(ct);
         db.InstanceSearchIndex.AddRange(InstanceData.SearchValues(attributes, values).Select(v => new InstanceSearchRow
         {
-            InstanceNumber = row.InstanceNumber, WorkflowDefinitionId = row.WorkflowDefinitionId, AttrKey = v.Key,
+            InstanceNumber = instanceNumber, WorkflowDefinitionId = workflowDefinitionId, AttrKey = v.Key,
             ValText = v.Text, ValNum = v.Number, ValDateTime = v.DateTime, ValDate = v.Date, ValTime = v.Time
         }));
     }
@@ -255,11 +255,11 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     }
 
     public async Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data,
-        long submissionId, CancellationToken ct)
+        string operationId, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
-        // The audit row's id makes the operation id: Elsa ignores a repeat of the same operation.
-        var result = await taskManager.CompleteAsync("", task.Id, new(task.Revision, $"workflow-instance-submission-{submissionId}", actionKey,
+        // Elsa ignores a repeat of the same operation id (one per instance step: instance number and row version).
+        var result = await taskManager.CompleteAsync("", task.Id, new(task.Revision, operationId, actionKey,
             JsonSerializer.SerializeToElement(data)), actor, ct);
         if (!result.Accepted)
             throw new DomainException(result.ConflictCode switch { "not-found" => ErrorCode.NotFound, "forbidden" => ErrorCode.Forbidden, _ => ErrorCode.Conflict },

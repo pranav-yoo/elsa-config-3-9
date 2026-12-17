@@ -13,11 +13,11 @@ Two switches are read from these settings:
 
 | Setting | Effect |
 |---|---|
-| `SwaggerPreview` (Development) | Documentation-only mode: Elsa keeps everything in memory and business requests return 503. |
+| `Kafka:Enabled` | Audit and search rows travel through Kafka (`AuditInfra`, `AuditConsumer`) instead of being written in the step. |
 
 ## 2. Startup refuses to run with unsafe secrets
 
-- `Identity:Tokens:SigningKey` must be at least 32 characters (it signs Elsa login tokens). In preview a random one is generated.
+- `Identity:Tokens:SigningKey` must be at least 32 characters (it signs Elsa login tokens).
 - In Development, `Identity:Admin:Password` must be set.
 
 ## 3. Each layer registers its own services
@@ -47,7 +47,7 @@ ExceptionHandlingMiddleware   turns thrown exceptions into 4xx responses        
 UseRouting
 UseAuthentication             Elsa login tokens + optional user tokens             → stage 8
 UseAuthorization
-WorkflowRequestGuard          tenant rule and Swagger-preview write block          → stages 3, 7, 8
+WorkflowRequestGuard          tenant rule                                          → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware
 UseSwagger + UseSwaggerUI + "/" redirect   (Development; Swashbuckle, snake_case from our JSON options)
 MapControllers                every /api/v1 endpoint (Elsa's own /elsa/api is not mapped)
