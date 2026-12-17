@@ -16,15 +16,23 @@ public interface IWorkflowInstanceInfra
     Task<WorkflowInstanceRecord?> FindAsync(string tenantId, string instanceNumber, CancellationToken ct);
     void AddSubmission(StageSubmission submission);
     Task<WorkflowInstanceRecord> CreateAsync(Caller me, string workflowDefinitionId, string definitionVersionId, CancellationToken ct);
-    Task<Page<InstanceSummary>> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct);
+    /// <summary>With <paramref name="mine"/> (Elsa instance ids I completed a task on, and where I hold an open task), only the instances I
+    /// take part in; otherwise every instance I may list (all for a configurator; mine and monitored for anyone else).</summary>
+    Task<Page<InstanceSummary>> SearchAsync(Caller me, InstanceSearchRequest request,
+        (IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Holding)? mine, CancellationToken ct);
     /// <summary>The workflow definitions whose monitor groups include <paramref name="me"/>.</summary>
     Task<IReadOnlyList<string>> MonitoredDefinitionsAsync(Caller me, CancellationToken ct);
     /// <summary>The workflow definitions <paramref name="me"/> may raise a ticket for now (their published version's requester rule).</summary>
     Task<IReadOnlyList<string>> RaisableDefinitionsAsync(Caller me, CancellationToken ct);
-    /// <summary>My started tickets per workflow definition: open (running) and completed.</summary>
     /// <summary>One searchable attribute's indexed value per started instance, by Elsa instance id (instances without one are absent).</summary>
     Task<IReadOnlyDictionary<string, InstanceSearchRow>> SortValuesAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, string attributeKey, CancellationToken ct);
-    Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct);
+    /// <summary>Per workflow: the instances I take part in (raised by me, or a task I completed: <paramref name="workedOn"/>)
+    /// that run (minus those where I hold an open task: <paramref name="holding"/>) and that completed. Drafts and cancelled count nowhere.</summary>
+    Task<IReadOnlyList<(string Definition, int Running, int Completed)>> MyInstanceCountsAsync(Caller me, string? workflowDefinitionId,
+        IReadOnlyCollection<string> workedOn, IReadOnlyCollection<string> holding, CancellationToken ct);
+    /// <summary>Per workflow: every running and completed instance, of <paramref name="definitions"/> only when given.</summary>
+    Task<IReadOnlyList<(string Definition, int Running, int Completed)>> AllInstanceCountsAsync(string tenantId, string? workflowDefinitionId,
+        IReadOnlyCollection<string>? definitions, CancellationToken ct);
     /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters).</summary>
     Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
         IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct);

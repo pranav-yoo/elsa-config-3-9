@@ -10,7 +10,7 @@ export const DEV_CONFIG = {
 };
 
 export interface ElsaUser { id: string; name: string; role?: string; }
-export type Scope = 'Available' | 'Pending' | 'Completed' | 'All';
+export type Scope = 'Available' | 'Pending' | 'All';
 
 @Injectable({ providedIn: 'root' })
 export class ElsaService {
@@ -34,7 +34,7 @@ export class ElsaService {
     return `${unsigned}.${b64url(new Uint8Array(sig))}`;
   }
 
-  /** POST /api/v1/instance-management/tasks — scope: Available | Pending | Completed | All (the dashboard counts' names).
+  /** POST /api/v1/instance-management/tasks — scope: Available | Pending | All (the dashboard counts' names).
    *  Each scope already holds only its own statuses; a chosen status chip replaces them. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
     const status = statusFilter || null;

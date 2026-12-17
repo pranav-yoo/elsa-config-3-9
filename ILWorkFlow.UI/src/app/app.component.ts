@@ -13,7 +13,7 @@ import { Decision, TaskDetailComponent } from './task-detail/task-detail.compone
 })
 export class AppComponent implements OnInit {
   private elsa = inject(ElsaService);
-  scopes: Scope[] = ['Pending', 'Available', 'Completed', 'All'];
+  scopes: Scope[] = ['Pending', 'Available', 'All'];
   users = signal<ElsaUser[]>([]);
   selectedId = signal('');
   token = signal('');

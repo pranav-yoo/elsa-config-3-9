@@ -23,7 +23,7 @@ namespace ILWorkFlow.Application.Services;
 /// call fails the audit row says FAILED and the data stays saved; the caller sees the error and presses the button again.
 /// </summary>
 public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IWorkflowConfigurationService configurations,
-    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access, IUserInfra users)
+    IAttributeConfigurationLookup attributeConfigurations, WorkflowAccessService access, IUserInfra users, ITaskInfra tasks)
 {
     private const string CorrectionStage = WorkflowInstanceInfra.CorrectionStage;
     private static readonly JsonSerializerOptions Json = AttributeConfigurationLookup.Json;
@@ -191,13 +191,14 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
     /// <summary>
     /// Instances whose searchable attributes match every filter, newest first. Configurators see every instance; others
-    /// their own and those of workflows they monitor.
+    /// their own and those of workflows they monitor. mine: only the instances I take part in (the dashboard's rule).
     /// </summary>
     public async Task<Page<InstanceSummary>> SearchAsync(ClaimsPrincipal user, InstanceSearchRequest request, CancellationToken ct)
     {
         Paging.Check(request.PageNo, request.PageSize);
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(request, ct);
-        return await instances.SearchAsync(Me(user), request, ct);
+        var mine = request.Mine ? await tasks.MyInstancesAsync(user, ct) : ((IReadOnlyList<string>, IReadOnlyList<string>)?)null;
+        return await instances.SearchAsync(Me(user), request, mine, ct);
     }
 
     // ---- loading and access

@@ -43,9 +43,12 @@ public sealed record WorkflowInstanceResponse(
 /// ignoring case.</summary>
 public sealed record InstanceSearchFilter(string AttributeKey, JsonElement Value);
 
-/// <summary>Body of POST .../workflow-instances/search. Every filter must match. Paged: page_no (from 1), page_size (1-100).</summary>
+/// <summary>Body of POST .../workflow-instances/search. Every filter must match. Paged: page_no (from 1), page_size (1-100).
+/// mine: only the instances I take part in (raised by me, or a task I completed), leaving out running ones where I hold an open
+/// task; the same instances the dashboard's my_running_count and my_completed_count count.</summary>
 public sealed record InstanceSearchRequest(
-    IReadOnlyList<InstanceSearchFilter>? Filters = null, string? WorkflowDefinitionId = null, string? Status = null, int PageNo = 1, int PageSize = Paging.DefaultSize);
+    IReadOnlyList<InstanceSearchFilter>? Filters = null, string? WorkflowDefinitionId = null, string? Status = null, int PageNo = 1, int PageSize = Paging.DefaultSize,
+    bool Mine = false);
 
 public sealed record InstanceSummary(string InstanceNumber, string WorkflowDefinitionId, string Status, string? CurrentStageKey,
     string CreatedBy, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);

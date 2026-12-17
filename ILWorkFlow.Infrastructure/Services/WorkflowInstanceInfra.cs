@@ -59,10 +59,18 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     }
 
     /// <summary>Instances matching the (already validated) request that <paramref name="me"/> may list, newest first.</summary>
-    public async Task<Page<InstanceSummary>> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct)
+    public async Task<Page<InstanceSummary>> SearchAsync(Caller me, InstanceSearchRequest request,
+        (IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Holding)? mine, CancellationToken ct)
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant);
-        if (!WorkflowAccess.CanListAll(me))
+        if (mine is var (workedOn, holding))
+        {
+            // The dashboard's rule: instances I take part in, without running ones where I hold an open task (those are pending tasks).
+            // Started only (like the counts): drafts and cancelled instances are left out.
+            query = Involving(query, me, workedOn).Where(x => (x.Status == InstanceStatus.Open && !holding.Contains(x.ElsaInstanceId!))
+                || x.Status == InstanceStatus.Completed);
+        }
+        else if (!WorkflowAccess.CanListAll(me))
         {
             var monitored = await MonitoredDefinitionsAsync(me, ct);
             query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
@@ -105,15 +113,42 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
                where instance.TenantId == tenantId && row.AttrKey == attributeKey && elsaInstanceIds.Contains(instance.ElsaInstanceId!)
                select new { instance.ElsaInstanceId, row }).ToDictionaryAsync(x => x.ElsaInstanceId!, x => x.row, ct);
 
-    public async Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct)
+    public async Task<IReadOnlyList<(string Definition, int Running, int Completed)>> MyInstanceCountsAsync(Caller me, string? workflowDefinitionId,
+        IReadOnlyCollection<string> workedOn, IReadOnlyCollection<string> holding, CancellationToken ct) =>
+        await CountByStatusAsync(Involving(Started(me.Tenant, workflowDefinitionId), me, workedOn), holding, ct);
+
+    public async Task<IReadOnlyList<(string Definition, int Running, int Completed)>> AllInstanceCountsAsync(string tenantId, string? workflowDefinitionId,
+        IReadOnlyCollection<string>? definitions, CancellationToken ct)
     {
-        var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant && x.CreatedBy == me.Id
+        var query = Started(tenantId, workflowDefinitionId);
+        if (definitions is not null) query = query.Where(x => definitions.Contains(x.WorkflowDefinitionId));
+        return await CountByStatusAsync(query, [], ct);
+    }
+
+    /// <summary>The instances <paramref name="me"/> takes part in: raised by me, or with a task I completed (Elsa instance ids).</summary>
+    // shortcut: workedOn travels as one array parameter; fine for thousands of instances per user, join in the database beyond.
+    private static IQueryable<WorkflowInstanceRecord> Involving(IQueryable<WorkflowInstanceRecord> query, Caller me, IReadOnlyCollection<string> workedOn) =>
+        query.Where(x => x.CreatedBy == me.Id || workedOn.Contains(x.ElsaInstanceId!));
+
+    // Started instances only: running (OPEN) or completed; drafts and cancelled instances count nowhere.
+    private IQueryable<WorkflowInstanceRecord> Started(string tenantId, string? workflowDefinitionId)
+    {
+        var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId
             && (x.Status == InstanceStatus.Open || x.Status == InstanceStatus.Completed));
-        if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
-        var rows = await query.GroupBy(x => x.WorkflowDefinitionId)
-            .Select(g => new { g.Key, Open = g.Count(x => x.Status == InstanceStatus.Open), Completed = g.Count(x => x.Status == InstanceStatus.Completed) })
-            .ToListAsync(ct);
-        return rows.Select(r => (r.Key, r.Open, r.Completed)).ToList();
+        return string.IsNullOrWhiteSpace(workflowDefinitionId) ? query : query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
+    }
+
+    // Running excludes the instances in notRunning (where the user holds an open task: those are pending).
+    private static async Task<IReadOnlyList<(string Definition, int Running, int Completed)>> CountByStatusAsync(IQueryable<WorkflowInstanceRecord> query,
+        IReadOnlyCollection<string> notRunning, CancellationToken ct)
+    {
+        var rows = await query.GroupBy(x => x.WorkflowDefinitionId).Select(g => new
+        {
+            g.Key,
+            Running = g.Count(x => x.Status == InstanceStatus.Open && !notRunning.Contains(x.ElsaInstanceId!)),
+            Completed = g.Count(x => x.Status == InstanceStatus.Completed),
+        }).ToListAsync(ct);
+        return rows.Select(r => (r.Key, r.Running, r.Completed)).ToList();
     }
 
     public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,

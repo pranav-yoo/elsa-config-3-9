@@ -76,6 +76,15 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         return (await LoadAggregates(db, ids.Select(id => rows[id]).ToList(), ct), keys.Count); // LoadAggregates keeps this order
     }
 
+    /// <summary>The workflow instance ids of the tasks Elsa's query (with <paramref name="filter"/>) finds. Empty in Swagger preview.</summary>
+    public async Task<IReadOnlyList<string>> InstanceIdsAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
+    {
+        if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return [];
+        await using var db = await store.CreateDbContextAsync(ct);
+        return await filter.Apply(BuildQuery(db, query), db).Where(x => x.WorkflowInstanceId != null)
+            .Select(x => x.WorkflowInstanceId!).Distinct().ToListAsync(ct);
+    }
+
     /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. Empty in Swagger preview.</summary>
     public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
     {
