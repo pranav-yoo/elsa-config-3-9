@@ -10,7 +10,7 @@ user tasks (inbox items with buttons such as Approve / Reject).
 |---|---|
 | ILWorkFlow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
 | ILWorkFlow.Application | One service per feature (`Services/`) and its validators (`Validator/<Feature>/`). Reaches storage and Elsa only through Infrastructure's `I*Infra` interfaces. |
-| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: the `*Infra` classes, flowchart builder, custom activities and the rules they run, EF Core, identity. |
+| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: the `*Infra` classes, flowchart builder, custom activities and the rules they run, EF Core, Elsa Identity (stores users and roles), the company-token authentication. |
 | ILWorkFlow.API | `Program.cs`, controllers, middleware, settings. |
 | ILWorkFlow.UnitTests | Fast tests (no server, no database): `dotnet test ILWorkFlow.UnitTests`. |
 | ILWorkFlow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
@@ -100,11 +100,27 @@ task first breaks ties and is the order without `sort_by`. `created_from`/`creat
 shown on tasks. Only the workflow's attributes (see `attributes` below) are sent to Elsa. Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
-Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. Authentication is only the company gateway's
-token: the gateway checks it, and this API reads its `email` claim and finds the Elsa user whose name is that email (no match:
-401). Elsa's own authentication is not used. The claim name is `UserTokenAuthentication.EmailClaim`: change it there if the
-company token names it differently. In Development, `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }`
-returns a token of the same shape for the samples and Swagger (404 elsewhere).
+Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`.
+
+## Authentication
+
+The company gateway checks every token; this API only finds out **who** is calling:
+
+```
+Authorization: Bearer <company token>  →  its "email" claim  →  the Elsa user whose name is that email  →  id, role, permissions, groups
+```
+
+- The claim name is `UserTokenAuthentication.EmailClaim` (`"email"`). If the company token names it differently, change
+  that one constant.
+- No user with that email: 401. Roles, permissions and groups always come from that user; other claims in the token
+  (roles, "admin") are ignored.
+- Elsa's own authentication is not used (no Elsa login tokens, no signing key).
+- The API does **not** check the token's signature (the gateway did), so it must only be reachable through the gateway.
+- Optional `UserToken` settings: `Issuer` and `Audience` (checked when set), `RequireExpiration` (default `true`).
+- Development only: `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }` returns a token of the same
+  shape (unsigned) for the samples and Swagger; it answers 404 elsewhere.
+- A user created before emails became logins gets 401 until re-saved once with `emp_id` and `email`.
+
 A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email, optional
 mobile_no (digits, optional leading `+`, 7-15) and role. User search matches name, email, emp_id or mobile_no.
 Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (configurators; supervisors may also list users).
@@ -124,7 +140,7 @@ Configurations name **member groups**, never single users. A group is a named se
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
 | `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; paged; each with its users. |
-| `POST /api/v1/users` | No `id`: create (`name`, `password`, `role`: exactly one role id, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
+| `POST /api/v1/users` | No `id`: create (`emp_id`, `name`, `email`: the login, stored lowercase, `password`, `role`: exactly one role id, optional `mobile_no`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`emp_id` never changes; a new `email` changes the login; `groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; paged, by name. Never returns passwords. |
 | `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
 | `POST /api/v1/roles/get` | `{id}`: one role; empty body: every role. |
