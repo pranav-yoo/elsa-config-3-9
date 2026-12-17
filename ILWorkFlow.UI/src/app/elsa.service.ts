@@ -9,7 +9,7 @@ export const DEV_CONFIG = {
   signingKey: 'dev-only-user-token-signing-key-change-me-0123456789',
 };
 
-export interface ElsaUser { id: string; name: string; role?: string; }
+export interface ElsaUser { id: string; name: string; email?: string; role?: string; }
 export type Scope = 'Available' | 'Pending' | 'All';
 
 @Injectable({ providedIn: 'root' })
@@ -17,16 +17,16 @@ export class ElsaService {
   private http = inject(HttpClient);
   /** POST /api/v1/users/get, as the admin (identified by name: the admin's ID is not known before the list). */
   async getUsers(): Promise<ElsaUser[]> {
-    const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser });
+    const token = await this.createUserToken({ id: '', name: DEV_CONFIG.adminUser, email: DEV_CONFIG.adminUser });
     // Dev user picker: the first 100 users by name (the API pages every list; 100 is its largest page).
     return camel(unwrap(await firstValueFrom(this.http.post<any>('/api/v1/users/get', { page_size: 100 }, { headers: this.auth(token) }))))?.items ?? [];
   }
 
-  /** Builds the HS256 token that UserTokenAuthentication accepts: "uid" when known, else "name". */
+  /** Builds a token shaped like the company gateway's: the user's email (their login). The API does not check the signature. */
   async createUserToken(user: ElsaUser): Promise<string> {
     const now = Math.floor(Date.now() / 1000);
     const enc = (o: object) => b64url(new TextEncoder().encode(JSON.stringify(o)));
-    const who = user.id ? { uid: user.id, name: user.name } : { name: user.name };
+    const who = { email: user.email ?? user.name };
     const unsigned = `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc({ ...who, iat: now, exp: now + 3600 })}`;
     const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(DEV_CONFIG.signingKey),
       { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

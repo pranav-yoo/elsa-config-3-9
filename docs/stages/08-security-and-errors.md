@@ -4,12 +4,11 @@
 
 | Token | Where it comes from | Handled by |
 |---|---|---|
-| Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development); signed by Elsa's `IAccessTokenIssuer` | Elsa's default JWT handler |
-| User token | Validated by the company gateway in front of this API (the signature is not checked again here), carries `uid`, `email` or `name` (tried in that order; email lowercased, name as sent, both matched against the Elsa user name: the user's email, or an older user's login name) | `UserTokenAuthentication` |
+| Company token | Validated by the company gateway in front of this API (the signature is not checked again here); carries the user's email in the `email` claim (`UserTokenAuthentication.EmailClaim`), matched, lowercased, against the Elsa user name | `UserTokenAuthentication` (the only scheme; Elsa's authentication is not used) |
+| Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development): the same shape, unsigned (`UserTokenIssuer`) | `UserTokenAuthentication` |
 
-`UserTokenAuthentication` has three parts:
-- `AddUserTokenAuthentication`: registers the `UserToken` scheme. It reads the token without checking its signature: the gateway did that, so the API must only be reachable through the gateway.
-- `IsUserToken`: routes a token with `uid` (or `name`/`email` from another issuer) to this scheme; everything else stays with Elsa.
+`UserTokenAuthentication` has two parts:
+- `AddUserTokenAuthentication`: registers the `UserToken` scheme as the default. It reads the token without checking its signature: the gateway did that, so the API must only be reachable through the gateway.
 - `UseElsaUserClaimsAsync`: finds the Elsa user and **replaces** the token's claims with that user's ID, roles and permissions.
   Roles or "admin" claims inside the token are ignored.
 

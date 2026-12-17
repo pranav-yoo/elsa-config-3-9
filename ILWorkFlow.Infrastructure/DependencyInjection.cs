@@ -62,16 +62,15 @@ public static class DependencyInjection
         {
             elsa.UseIdentity(identity =>
                 {
-                    identity.TokenOptions += options => configuration.GetSection("Identity:Tokens").Bind(options);
-                    // Identity storage holds user accounts, password hashes and roles. User Tasks has its own storage below.
+                    // Elsa Identity only stores users (password hashes) and roles; it does not authenticate requests:
+                    // UserTokenAuthentication (the company token's email) does. User Tasks has its own storage below.
                     identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
-                    // A local admin account exists in Development only; production callers use uid tokens.
+                    // A local admin account exists in Development only; production callers come with the company token.
                     if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
                         .WithAdminUserName(configuration["Identity:Admin:UserName"] ?? "admin")
                         .WithAdminRoleName("admin")
                         .WithAdminPassword(configuration["Identity:Admin:Password"]!));
                 })
-                .UseDefaultAuthentication()
                 .UseWorkflowManagement(management => management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 .UseWorkflowRuntime(runtime => runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 // Tasks, candidate lists, revisions and audit events survive a restart.

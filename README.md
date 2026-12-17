@@ -54,7 +54,7 @@ dotnet run --project ILWorkFlow.API --launch-profile http
 
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
 Create that database yourself and run `changelog-files/*.sql`: the API creates and migrates nothing except Elsa's own tables.
-Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
+Put the database password and `Identity:Admin:Password` in user secrets (`UserSecretsId` `ilworkflow-elsa-local`; `Setup.ps1` does it).
 
 The API always needs PostgreSQL.
 
@@ -100,9 +100,11 @@ task first breaks ties and is the order without `sort_by`. `created_from`/`creat
 shown on tasks. Only the workflow's attributes (see `attributes` below) are sent to Elsa. Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
-Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. In production callers use tokens from your
-own system (`UserToken`, identifying the user by `uid`, `email` or `name`). In Development, `POST /api/v1/auth/token` with
-`{ "name": "<email>", "password": "..." }` returns a token for the samples and Swagger (404 elsewhere).
+Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`. Authentication is only the company gateway's
+token: the gateway checks it, and this API reads its `email` claim and finds the Elsa user whose name is that email (no match:
+401). Elsa's own authentication is not used. The claim name is `UserTokenAuthentication.EmailClaim`: change it there if the
+company token names it differently. In Development, `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }`
+returns a token of the same shape for the samples and Swagger (404 elsewhere).
 A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email, optional
 mobile_no (digits, optional leading `+`, 7-15) and role. User search matches name, email, emp_id or mobile_no.
 Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (configurators; supervisors may also list users).

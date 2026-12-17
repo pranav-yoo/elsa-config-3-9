@@ -11,7 +11,6 @@ $quotedPassword = '"' + $dbPlain.Replace('"', '""') + '"'
 $secrets = @{
     'ConnectionStrings:Elsa' = "Host=localhost;Port=5432;Database=ilworkflow;Username=$quotedUser;Password=$quotedPassword"
     'Identity:Admin:Password' = $adminPlain
-    'Identity:Tokens:SigningKey' = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
 }
 $secrets | ConvertTo-Json -Compress | dotnet user-secrets set --project "$PSScriptRoot/ILWorkFlow.API/ILWorkFlow.API.csproj"
 if ($LASTEXITCODE -ne 0) { throw 'Could not save user secrets.' }

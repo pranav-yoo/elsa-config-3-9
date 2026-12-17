@@ -11,9 +11,6 @@ if (builder.Environment.IsDevelopment()) builder.Configuration.AddUserSecrets<Pr
 builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
 var configuration = builder.Configuration;
 var connectionString = configuration.GetConnectionString("Elsa")!;
-var signingKey = configuration["Identity:Tokens:SigningKey"];
-if (string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32)
-    throw new InvalidOperationException("Set Identity:Tokens:SigningKey to a random secret of at least 32 characters using dotnet user-secrets.");
 if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(configuration["Identity:Admin:Password"]))
     throw new InvalidOperationException("Set Identity:Admin:Password using dotnet user-secrets.");
 

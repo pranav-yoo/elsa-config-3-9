@@ -75,8 +75,8 @@ Then run the samples: each `.http` file in the repository root is a working stor
 - Our tables are **not** created by the app: run `changelog-files/*.sql` (Liquibase) in number order.
 
 ### 4.2 Who is calling
-- A request carries a bearer token. `Authentication/UserTokenAuthentication.cs` finds the Elsa user (by `uid`, then email,
-  then name) and builds the claims: user id, role permissions, and (`Groups/GroupClaims.cs`) the user's member groups.
+- A request carries a bearer token. `Authentication/UserTokenAuthentication.cs` reads the token's `email`
+  claim (the gateway already checked the token), finds the Elsa user with that name, and builds the claims: user id, role permissions, and (`Groups/GroupClaims.cs`) the user's member groups.
 - `Authorization/Caller.cs` reads those claims back: `Caller.From(User)` gives `Id`, `Tenant`, `Groups`, and helpers like
   `Can("user-tasks", "claim")` and `IsConfigurator`. Every service starts with it.
 - Development only: `POST /api/v1/auth/token` (`AuthController`) returns a token for a user name and password.

@@ -24,9 +24,9 @@ This repo folder (`ILWorkFlow.UI/`) already contains a working implementation. R
 
 ## Authentication (dev only)
 The UI uses only `/api/*`; it never calls Elsa's own API.
-1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{uid, name, iat, exp: now+3600}` (`uid` left out when unknown), any key (the API does not check the signature; in production the company gateway validates the token). Send it as `Authorization: Bearer <token>`.
-2. Users: `POST /api/v1/users/get` (body `{}` or `{role}`) with a token for `{name: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only).
-3. Selecting a user: sign a token with that user's `uid`.
+1. Tokens: sign a JWT in the browser with Web Crypto (HS256). Header `{alg:"HS256",typ:"JWT"}`, payload `{email, iat, exp: now+3600}` (the user's email, their login), any key (the API does not check the signature; in production the company gateway validates the token). Send it as `Authorization: Bearer <token>`.
+2. Users: `POST /api/v1/users/get` (body `{}` or `{role}`) with a token for `{email: "admin"}` returns `[{id, name, roles}]` (configurators and supervisors only).
+3. Selecting a user: sign a token with that user's `email`.
 4. Production must issue the token on a backend (your sign-in). Never ship the signing key in a browser.
 
 ## Task API (`/api/v1/instance-management/tasks`, all properties and query names are snake_case)

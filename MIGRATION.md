@@ -82,9 +82,9 @@ provider runs them, and Infrastructure cannot reference Application.
 | `Program.cs` | **Merge**: |
 | | • registrations: `AddApplication()`, `AddInfrastructure(...)`, `AddApi()`; |
 | | • pipeline order: `ExceptionHandlingMiddleware`, `UseRouting`, `UseAuthentication`, `UseAuthorization`, `WorkflowRequestGuard`, `UseWorkflows`, `UseSwagger`/`UseSwaggerUI` (Development), `MapControllers`. No `MapWorkflowsApi`; |
-| | • the startup checks for `Identity:Tokens:SigningKey` and `Identity:Admin:Password`. |
+| | • the startup check for `Identity:Admin:Password` (Development). Elsa's authentication (`UseDefaultAuthentication`) and `Identity:Tokens` are not used: the company token's `email` claim identifies the user (`UserTokenAuthentication.EmailClaim`). |
 | | Keep the office NLog setup; our code logs through `ILogger`. |
-| `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Http:BaseUrl`, `Http:BasePath`, `Kafka` (`Enabled`, `BootstrapServers`, `Topic`, `GroupId`; SASL under `Kafka:Client` in Confidential.json) (drop `ElsaApi:Enabled` and `SwaggerPreview` if an earlier copy added them). Secrets (`Identity:Tokens:SigningKey`, `Identity:Admin:Password`) go in `Confidential.json` or user-secrets, never in git. |
+| `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Http:BaseUrl`, `Http:BasePath`, `Kafka` (`Enabled`, `BootstrapServers`, `Topic`, `GroupId`; SASL under `Kafka:Client` in Confidential.json) (drop `ElsaApi:Enabled` and `SwaggerPreview` if an earlier copy added them). Secrets (`Identity:Admin:Password`, Development only) go in `Confidential.json` or user-secrets, never in git. |
 | `Samples/attribute-configuration.json` | Optional (used by the unit tests) |
 | `GlobalUsings.cs` | Merge |
 | `ILWorkFlow.API.csproj` | **Merge**: `Asp.Versioning.Mvc` and `Asp.Versioning.Mvc.ApiExplorer` 10.2.1, `Swashbuckle.AspNetCore` 11.0.1 |

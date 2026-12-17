@@ -17,7 +17,6 @@ Two switches are read from these settings:
 
 ## 2. Startup refuses to run with unsafe secrets
 
-- `Identity:Tokens:SigningKey` must be at least 32 characters (it signs Elsa login tokens).
 - In Development, `Identity:Admin:Password` must be set.
 
 ## 3. Each layer registers its own services
@@ -46,7 +45,7 @@ builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCo
 ```
 ExceptionHandlingMiddleware   turns thrown exceptions into 4xx responses          → stage 8
 UseRouting
-UseAuthentication             Elsa login tokens + optional user tokens             → stage 8
+UseAuthentication             the company token (its email claim)                  → stage 8
 UseAuthorization
 WorkflowRequestGuard          tenant rule                                          → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware

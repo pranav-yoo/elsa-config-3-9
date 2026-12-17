@@ -1,6 +1,6 @@
 namespace ILWorkFlow.Infrastructure.Interface;
 
-/// <summary>Signs a token for a user name and password (Elsa's checks and Elsa's signing key, as Elsa's own login does).</summary>
+/// <summary>Development login: a token shaped like the company gateway's for a user name (their email) and password.</summary>
 public interface IUserTokenIssuer
 {
     /// <summary>The access token, or null when the name is unknown or the password is wrong (the caller cannot tell which).</summary>

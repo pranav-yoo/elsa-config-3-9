@@ -1,7 +1,5 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Elsa.Identity.Contracts;
-using Elsa.Identity.Entities;
 using Elsa.Identity.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -10,26 +8,22 @@ using Microsoft.IdentityModel.Tokens;
 namespace ILWorkFlow.Infrastructure.Authentication;
 
 /// <summary>
-/// Accepts a JWT that identifies an Elsa Identity user by "uid" (user ID), else "email" (lowercased), else "name" (as sent),
-/// both matched against the Elsa user name, which is the user's email (or an older user's login name). The first one present wins. The signature is NOT checked here: the company gateway in front of this
-/// API has already validated the token, so this API must only be reachable through that gateway.
-/// The token only says WHO the caller is. Roles and permissions always come from that Elsa user;
-/// claims such as "admin" or "roles" inside the token are ignored.
-///
-/// Three parts, top to bottom: register the scheme, replace the token's claims with the Elsa user's, and
-/// route each incoming token to this scheme or to Elsa's own login handler.
+/// The API's only authentication. The company gateway in front of this API checks the token (its signature, its expiry);
+/// this API must only be reachable through that gateway. Here the token only says WHO the caller is: its
+/// <see cref="EmailClaim"/> claim is matched against the Elsa user name (which is the user's email). Roles and permissions
+/// always come from that Elsa user; any other claim in the token is ignored.
 /// </summary>
 public static class UserTokenAuthentication
 {
     public const string Scheme = "UserToken";
-    private const string UserIdClaim = "uid";
-    private const string UserNameClaim = "name";
-    private const string EmailClaim = "email"; // Elsa users have no email field: the user name is the email
+
+    /// <summary>The token claim that holds the user's email. Change it here if the company token names it differently.</summary>
+    public const string EmailClaim = "email";
 
     public static void AddUserTokenAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         var section = configuration.GetSection("UserToken");
-        services.AddAuthentication().AddJwtBearer(Scheme, options =>
+        services.AddAuthentication(Scheme).AddJwtBearer(Scheme, options =>
         {
             options.MapInboundClaims = false;
             options.TokenValidationParameters = new TokenValidationParameters
@@ -45,35 +39,19 @@ public static class UserTokenAuthentication
             };
             options.Events = new JwtBearerEvents { OnTokenValidated = UseElsaUserClaimsAsync };
         });
-
-        // Elsa's own login tokens also carry "name"; their issuer keeps them on Elsa's handler.
-        var localIssuer = configuration["Identity:Tokens:Issuer"] ?? "http://elsa.api";
-        services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-        {
-            var previous = options.ForwardDefaultSelector;
-            options.ForwardDefaultSelector = context => IsUserToken(context.Request.Headers.Authorization.ToString(), localIssuer)
-                ? Scheme
-                : previous?.Invoke(context);
-        });
     }
 
-    /// <summary>After the signature is checked: find the Elsa user and replace the token's claims with that user's roles and permissions.</summary>
+    /// <summary>Finds the Elsa user whose name is the token's email and replaces the token's claims with that user's id, role
+    /// and permissions. No such user: 401.</summary>
     private static async Task UseElsaUserClaimsAsync(TokenValidatedContext context)
     {
         var services = context.HttpContext.RequestServices;
         var ct = context.HttpContext.RequestAborted;
-        var users = services.GetRequiredService<IUserProvider>();
-        var uid = context.Principal!.FindFirst(UserIdClaim)?.Value;
-        User? user = null;
-        if (!string.IsNullOrWhiteSpace(uid)) user = await users.FindAsync(new UserFilter { Id = uid }, ct);
-        else
-            // Email first (the login, stored lowercase); then the name as sent, for users saved before emails were logins.
-            foreach (var name in new[] { context.Principal!.FindFirst(EmailClaim)?.Value?.Trim().ToLowerInvariant(), context.Principal.FindFirst(UserNameClaim)?.Value?.Trim() }
-                         .Where(x => !string.IsNullOrEmpty(x)).Distinct())
-                if ((user = await users.FindAsync(new UserFilter { Name = name }, ct)) is not null) break;
+        var email = context.Principal!.FindFirst(EmailClaim)?.Value?.Trim().ToLowerInvariant(); // emails are stored lowercase
+        var user = string.IsNullOrEmpty(email) ? null : await services.GetRequiredService<IUserProvider>().FindAsync(new UserFilter { Name = email }, ct);
         if (user is null)
         {
-            context.Fail("Token uid/name/email does not match an Elsa user.");
+            context.Fail($"The token's \"{EmailClaim}\" claim does not match a user.");
             return;
         }
 
@@ -86,24 +64,5 @@ public static class UserTokenAuthentication
         foreach (var role in user.Roles) claims.Add(new(ClaimTypes.Role, role));
         foreach (var permission in roles.SelectMany(x => x.Permissions).Distinct(StringComparer.Ordinal)) claims.Add(new("permissions", permission));
         context.Principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme, ClaimTypes.Name, ClaimTypes.Role));
-    }
-
-    /// <summary>A token with "uid", or with "name"/"email" but not issued by Elsa's local login, belongs to this scheme.</summary>
-    private static bool IsUserToken(string authorizationHeader, string localIssuer)
-    {
-        if (!authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return false;
-        var raw = authorizationHeader[7..].Trim();
-        var handler = new JwtSecurityTokenHandler();
-        try
-        {
-            if (!handler.CanReadToken(raw)) return false;
-            var token = handler.ReadJwtToken(raw);
-            return token.Claims.Any(x => x.Type == UserIdClaim)
-                || token.Issuer != localIssuer && token.Claims.Any(x => x.Type is UserNameClaim or EmailClaim);
-        }
-        catch (ArgumentException)
-        {
-            return false; // not a readable JWT: let Elsa's handler reject it
-        }
     }
 }
