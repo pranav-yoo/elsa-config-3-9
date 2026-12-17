@@ -13,7 +13,8 @@ public sealed record AssignTaskRequest(
 
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: assigned | available | history | all (all: every task
 /// for a configurator, the monitored workflows' tasks for a supervisor). status: an Elsa task status. Filters combine with
-/// AND; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.</summary>
+/// AND; filters (attribute conditions) use the instance-search shape. created_from/to bound the task's created_at.
+/// sort_by and sort_order order the list (default Created, Desc: newest first).</summary>
 public sealed record TaskListRequest(
     TaskListScope? Scope = TaskListScope.Assigned,
     TaskListStatus? Status = null,
@@ -23,18 +24,20 @@ public sealed record TaskListRequest(
     string? InstanceNumber = null,
     DateTimeOffset? CreatedFrom = null,
     DateTimeOffset? CreatedTo = null,
-    IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null);
+    IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null,
+    TaskSortBy? SortBy = TaskSortBy.Created,
+    SortOrder? SortOrder = Requests.SortOrder.Desc);
 
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
 
 /// <summary>POST /api/v1/instance-management/task-filters: what POST .../tasks can filter on for one workflow. scopes and
 /// statuses are the values scope and status accept; operators lists every filter
-/// operator; attributes feed filters (only the searchable
+/// operator; sort_by every sort key; attributes feed filters (only the searchable
 /// attributes of the published version's attribute configuration, each with the operators its data type supports).
 /// instance_number, created_from and created_to are free input and always available.</summary>
 public sealed record TaskFilterOptions(IReadOnlyList<TaskListScope> Scopes, IReadOnlyList<TaskListStatus> Statuses,
-    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskFilterAttribute> Attributes);
+    IReadOnlyList<SearchOperator> Operators, IReadOnlyList<TaskSortBy> SortBy, IReadOnlyList<TaskFilterAttribute> Attributes);
 
 public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayName, string? DataType, IReadOnlyList<SearchOperator> Operators);
 

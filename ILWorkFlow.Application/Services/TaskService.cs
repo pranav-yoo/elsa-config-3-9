@@ -37,7 +37,9 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var monitored = scope == UserTaskQueryScopeKind.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery
         {
-            Statuses = status is { } s ? [s] : [], Sort = "created", Descending = true,
+            Statuses = status is { } s ? [s] : [],
+            Sort = (request.SortBy ?? TaskSortBy.Created).ToString().ToLowerInvariant(), // Elsa's sort keys: created, updated, due, priority, title
+            Descending = (request.SortOrder ?? SortOrder.Desc) == SortOrder.Desc,
             WorkflowDefinitionId = request.WorkflowDefinitionId,
         };
         var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, ct);
@@ -56,7 +58,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
                 .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType, InstanceData.Operators(a.DataType))).ToList()
             : [];
-        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(), attributes);
+        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<SearchOperator>(), Enum.GetValues<TaskSortBy>(), attributes);
     }
 
     /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or have tickets or tasks in; available =

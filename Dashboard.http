@@ -249,6 +249,7 @@ Content-Type: application/json
 # @assert $.data.scopes == ["Assigned","Available","History","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
 # @assert $.data.operators == ["Eq","Gt","Gte","Lt","Lte","Contains"]
+# @assert $.data.sort_by == ["Created","Updated","Due","Priority","Title"]
 # @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","operators":["Eq","Gt","Gte","Lt","Lte"]},{"attribute_key":"region","display_name":"Region","data_type":"Text","operators":["Eq","Contains"]}]
 POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -346,6 +347,26 @@ Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "available", "page_size": 101 }
+
+
+### 9a4. Sorted oldest first (sort_by Created, sort_order Asc): the big claim, raised first, leads
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+# @assert $.data.items[1].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "available", "workflow_definition_id": "{{definitionId}}", "sort_by": "Created", "sort_order": "Asc" }
+
+
+### 9a5. EXPECTED 400: an unknown sort_by
+# @expect 400
+# @assert $.messages[0] == sort_by has an invalid value.
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "available", "sort_by": "amount" }
 
 
 ### 9b. Attribute filter (instance-search shape): only claims above 5000
