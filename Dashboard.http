@@ -61,7 +61,9 @@ Content-Type: application/json
           { "sequence": 2, "attribute_key": "region", "display_name": "Region", "data_type": "Text",
             "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false },
           { "sequence": 3, "attribute_key": "note", "display_name": "Note", "data_type": "Text",
-            "is_mandatory": false, "is_searchable": false, "for_dashboard": false, "applicable_in_workflow": false, "only_for_system": false }
+            "is_mandatory": false, "is_searchable": false, "for_dashboard": false, "applicable_in_workflow": false, "only_for_system": false },
+          { "sequence": 4, "attribute_key": "category", "display_name": "Category", "data_type": "Dropdown", "master_code": "CLAIM_CATEGORY",
+            "is_mandatory": false, "is_searchable": true, "for_dashboard": false, "applicable_in_workflow": false, "only_for_system": false }
         ]
       }
     ]
@@ -247,11 +249,12 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}" }
 
 
-### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable)
+### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable); they are also
+# sort keys, beside sort_keys. A Dropdown gets domain_values (name and code pairs; empty until the office fills them)
 # @assert $.data.scopes == ["Available","Pending","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
-# @assert $.data.sort_by == ["Created","Updated","Due","Priority","Title"]
-# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal"},{"attribute_key":"region","display_name":"Region","data_type":"Text"}]
+# @assert $.data.sort_keys == ["created_at","updated_at"]
+# @assert $.data.attributes == [{"attribute_key":"claimAmount","display_name":"Claim amount","data_type":"Decimal","domain_values":null},{"attribute_key":"region","display_name":"Region","data_type":"Text","domain_values":null},{"attribute_key":"category","display_name":"Category","data_type":"Dropdown","domain_values":[]}]
 POST {{baseUrl}}/api/v1/instance-management/task-filters
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -350,14 +353,14 @@ Content-Type: application/json
 { "scope": "Available", "page_size": 101 }
 
 
-### 9a4. Sorted oldest first (sort_by Created, sort_order Asc): the big claim, raised first, leads
+### 9a4. sort: a list of {key, sort_order}. created_at is the day the instance was raised: oldest first puts the big claim first
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 # @assert $.data.items[1].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "Created", "sort_order": "Asc" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "created_at", "sort_order": "Asc" } ] }
 
 
 ### 9a4b. Sorted by a searchable attribute, highest claim first (the default order would put the newer, small claim first)
@@ -367,7 +370,7 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_attribute_key": "claimAmount", "sort_order": "Desc", "page_size": 1 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "claimAmount", "sort_order": "Desc" } ], "page_size": 1 }
 
 
 ### 9a4c. ... and page 2 of that order holds the small claim
@@ -376,17 +379,47 @@ POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_attribute_key": "claimAmount", "sort_order": "Desc", "page_size": 1, "page_no": 2 }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": "claimAmount", "sort_order": "Desc" } ], "page_size": 1, "page_no": 2 }
 
 
-### 9a5. EXPECTED 400: an unknown sort_by
-# @expect 400
-# @assert $.messages[0] == sort_by has an invalid value.
+### 9a4d. Several keys: each breaks the ties of the one before. An unknown key gives every task no value, so it changes nothing;
+# region Desc then puts EU (the big claim) first
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "sort_by": "amount" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "sort": [ { "key": "noSuchAttribute", "sort_order": "Asc" }, { "key": "region", "sort_order": "Desc" } ] }
+
+
+### 9a4e. Sort keys ignore case and surrounding spaces: " Created_At " oldest first, like created_at
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort": [ { "key": " Created_At ", "sort_order": "Asc" } ] }
+
+
+### 9a5b. EXPECTED 400: a null sort entry is a missing key
+# @expect 400
+# @assert $.data.errors[0].field == sort[0].key
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "sort": [ null ] }
+
+
+### 9a5. EXPECTED 400: every sort entry needs a key
+# @expect 400
+# @assert $.data.errors[0].field == sort[0].key
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "sort": [ { "sort_order": "Asc" } ] }
 
 
 ### 9b. Attribute filter: a number matches exactly (the 6000 claim)
@@ -400,7 +433,7 @@ Content-Type: application/json
   "filters": [ { "attribute_key": "claimAmount", "value": 6000 } ] }
 
 
-### 9b2. Attribute filter: text matches any value containing it, any case ("eu" finds EU)
+### 9b2. Attribute filter: text matches the whole value, any case ("eu" finds EU)
 # @assert $.data.total_count == 1
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
@@ -409,6 +442,16 @@ Content-Type: application/json
 
 { "scope": "Available", "workflow_definition_id": "{{definitionId}}",
   "filters": [ { "attribute_key": "region", "value": "eu" } ] }
+
+
+### 9b3. ... only the whole value: "e" finds nothing
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "region", "value": "e" } ] }
 
 
 ### 9c. One instance by its number
@@ -421,13 +464,41 @@ Content-Type: application/json
 { "scope": "Available", "instance_number": "{{small.response.body.$.data.instance_number}}" }
 
 
-### 9d. A created_at range (both tasks were created before 2100)
+### 9d. A created range: dates only, inclusive, on the day each instance (ticket) was raised, in UTC
 # @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "created_to": "2100-01-01T00:00:00Z" }
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "created_from": "2000-01-01", "created_to": "2100-01-01" }
+
+
+### 9d1b. The last representable day is a valid created_to (no end of day after it)
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "created_to": "9999-12-31" }
+
+
+### 9d2. ... both claims were raised before 2100, so from 2100 on there is nothing
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "created_from": "2100-01-01" }
+
+
+### 9d3. EXPECTED 400: created_from and created_to are dates without a time
+# @expect 400
+# @assert $.data.errors[0].field == created_from
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "created_from": "2026-12-17T10:00:00Z" }
 
 
 ### 9e. A supervisor's scope all: every task of the workflows they monitor

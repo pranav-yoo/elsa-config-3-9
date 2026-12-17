@@ -78,9 +78,11 @@ still open, where I hold no task) and `my_completed` (those instances finished a
 workflows they monitor), else null. Drafts and cancelled instances count nowhere. The lists behind them: `POST .../tasks`
 (scope `Available`, `Pending`, `All`) and `POST /api/v1/workflow-instances/search` with `mine: true` and `status` `OPEN` or `COMPLETED`. `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
-configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches any value containing it (any case). The same
-attributes sort the list: `sort_attribute_key` (with `sort_order`) orders by that attribute's value, tasks without one last
-(scope, status and sort_by are enums: `Pending`, `Created`, ...; case is ignored on input). The task list's `scope` is `Available`,
+configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches the whole value (any case), a Dropdown its code
+(`domain_values` in task-filters, `[]` until the office fills them). `sort` is a list of `{key, sort_order}` applied in order: the
+key is `created_at` or `updated_at` (the instance's) or a searchable attribute; tasks without a value come last, newest task first
+breaks the remaining ties. `created_from`/`created_to` are dates (inclusive, UTC) on the day the instance was raised
+(scope and status are enums: `Pending`, `Assigned`, ...; case is ignored on input). The task list's `scope` is `Available`,
 `Pending` (default) or `All`: each lists exactly the tasks the dashboard count of that name counts. `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
 

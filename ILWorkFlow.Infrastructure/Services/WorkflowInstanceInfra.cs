@@ -152,9 +152,20 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     }
 
     public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
-        IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct)
+        IReadOnlyList<InstanceSearchFilter>? filters, DateOnly? createdFrom, DateOnly? createdTo, CancellationToken ct)
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && x.ElsaInstanceId != null);
+        // Whole days in UTC: from the start of created_from to the end of created_to.
+        if (createdFrom is { } from)
+        {
+            var start = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            query = query.Where(x => x.CreatedAt >= start);
+        }
+        if (createdTo is { } to && to < DateOnly.MaxValue) // the last representable day has no end to bound
+        {
+            var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+            query = query.Where(x => x.CreatedAt < end);
+        }
         if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
         if (!string.IsNullOrWhiteSpace(instanceNumber)) query = query.Where(x => x.InstanceNumber == instanceNumber);
         foreach (var filter in filters ?? [])
@@ -279,7 +290,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return open;
     }
 
-    /// <summary>The index rows a filter matches: a number matches that exact number, text any value containing it (any case).
+    /// <summary>The index rows a filter matches: a number matches that exact number, text the whole value (any case).
     /// InstanceSearchRequestValidator has checked that the value is a number or text.</summary>
     private IQueryable<InstanceSearchRow> Matching(InstanceSearchFilter filter)
     {
@@ -289,7 +300,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             var number = filter.Value.GetDecimal();
             return rows.Where(x => x.ValNum == number);
         }
-        var text = filter.Value.GetString()!.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_"); // LIKE wildcards match literally
-        return rows.Where(x => EF.Functions.ILike(x.ValText, "%" + text + "%"));
+        var text = filter.Value.GetString()!.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_"); // LIKE wildcards match literally
+        return rows.Where(x => EF.Functions.ILike(x.ValText, text)); // the whole value, any case
     }
 }

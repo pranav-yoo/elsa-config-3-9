@@ -12,8 +12,6 @@ namespace ILWorkFlow.Infrastructure.Persistence.UserTasks;
 public sealed record TaskFilter(
     IReadOnlyCollection<string>? ElsaInstanceIds = null,
     IReadOnlyCollection<string>? DefinitionIds = null,
-    DateTimeOffset? CreatedFrom = null,
-    DateTimeOffset? CreatedTo = null,
     bool Unowned = false,
     string? ExceptTaskType = null,
     ParticipantReference? CompletedBy = null)
@@ -22,8 +20,6 @@ public sealed record TaskFilter(
     {
         if (ElsaInstanceIds is { } ids) tasks = tasks.Where(x => ids.Contains(x.WorkflowInstanceId));
         if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
-        if (CreatedFrom is { } from) tasks = tasks.Where(x => x.CreatedAt >= from);
-        if (CreatedTo is { } to) tasks = tasks.Where(x => x.CreatedAt <= to);
         if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
         if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
         if (CompletedBy is { } actor)

@@ -33,9 +33,10 @@ public interface IWorkflowInstanceInfra
     /// <summary>Per workflow: every running and completed instance, of <paramref name="definitions"/> only when given.</summary>
     Task<IReadOnlyList<(string Definition, int Running, int Completed)>> AllInstanceCountsAsync(string tenantId, string? workflowDefinitionId,
         IReadOnlyCollection<string>? definitions, CancellationToken ct);
-    /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters).</summary>
+    /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters; created
+    /// between the two dates, inclusive, in UTC).</summary>
     Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
-        IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct);
+        IReadOnlyList<InstanceSearchFilter>? filters, DateOnly? createdFrom, DateOnly? createdTo, CancellationToken ct);
     /// <summary>The tenant's instances behind these Elsa instance ids.</summary>
     Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct);
     /// <summary>The instance's audit rows, oldest first.</summary>

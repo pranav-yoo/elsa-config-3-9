@@ -76,7 +76,7 @@ public static class InstanceData
 
     private static SearchValue Typed(string key, string? dataType, JsonElement value)
     {
-        var text = value.ValueKind == JsonValueKind.String ? value.GetString()! : value.GetRawText();
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString()!.Trim() : value.GetRawText(); // trimmed: filters match whole values
         var row = new SearchValue(key, text);
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
         return dataType?.ToLowerInvariant() switch

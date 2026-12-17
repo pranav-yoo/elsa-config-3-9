@@ -9,10 +9,5 @@ public enum TaskListScope { Available, Pending, All }
 public enum TaskListStatus { Unassigned, Available, Assigned, Completing, TimingOut, Cancelling, Completed, TimedOut, Cancelled }
 
 
-
-/// <summary>What POST .../tasks sorts by: the task's created_at (default), updated_at, due_at (tasks without one last), priority
-/// or title. Elsa's own sort keys (lowercased); ties are broken by task id, so pages never overlap.</summary>
-public enum TaskSortBy { Created, Updated, Due, Priority, Title }
-
 /// <summary>Sort direction: Asc (oldest, lowest, A first) or Desc (newest, highest, Z first).</summary>
 public enum SortOrder { Asc, Desc }

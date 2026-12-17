@@ -83,7 +83,7 @@ public sealed class InstanceSearchRequestValidator : AbstractValidator<InstanceS
             foreach (var (filter, i) in (request.Filters ?? []).Select((filter, i) => (filter, i)))
             {
                 if (string.IsNullOrWhiteSpace(filter.AttributeKey)) context.AddFailure(new ValidationFailure($"filters[{i}].attribute_key", "attribute_key is required."));
-                if (filter.Value.ValueKind is not (JsonValueKind.Number or JsonValueKind.String) || filter.Value.ValueKind == JsonValueKind.String && filter.Value.GetString() is "")
+                if (filter.Value.ValueKind is not (JsonValueKind.Number or JsonValueKind.String) || filter.Value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(filter.Value.GetString()))
                     context.AddFailure(new ValidationFailure($"filters[{i}].value", "value must be a number or non-empty text."));
             }
             if (request.Status is { Length: > 0 } status && !Statuses.Contains(status.ToUpperInvariant()))

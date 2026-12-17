@@ -26,44 +26,70 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         UserTaskStatus? status = request.Status is { } asked ? Enum.Parse<UserTaskStatus>(asked.ToString()) : null;
         if (request.CreatedFrom > request.CreatedTo) throw Errors.Validation("created_from must not be after created_to.");
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
+        foreach (var (entry, i) in (request.Sort ?? []).Select((entry, i) => (entry, i)))
+            if (string.IsNullOrWhiteSpace(entry?.Key)) throw Errors.Validation("Every sort entry needs a key.", $"sort[{i}].key");
 
         var me = Caller.From(user);
-        var filter = new TaskFilter(CreatedFrom: request.CreatedFrom, CreatedTo: request.CreatedTo);
-        if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 })
+        var filter = new TaskFilter();
+        // Conditions on the instance (its number, attributes, the day it was raised) are answered by our table.
+        if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null)
             filter = filter with
             {
-                ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters, ct)
+                ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
+                    request.CreatedFrom, request.CreatedTo, ct)
             };
         var monitored = scope == TaskListScope.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery
         {
             Statuses = status is { } s ? [s] : [],
-            Sort = (request.SortBy ?? TaskSortBy.Created).ToString().ToLowerInvariant(), // Elsa's sort keys: created, updated, due, priority, title
-            Descending = (request.SortOrder ?? SortOrder.Desc) == SortOrder.Desc,
+            Sort = "created", Descending = true, // newest task first: the default order, and the last tie-breaker of a sort list
             WorkflowDefinitionId = request.WorkflowDefinitionId,
         };
-        var reorder = request.SortAttributeKey is { Length: > 0 } key
-            ? (keys, token) => ByAttributeAsync(me, keys, key, request.SortOrder != SortOrder.Asc, token)
+        var reorder = request.Sort is { Count: > 0 } sort
+            ? (keys, token) => SortAsync(me, keys, sort, token)
             : (Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>?)null;
         var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, reorder, ct);
         return new(await WithInstanceDataAsync(me, items, ct), request.PageNo, request.PageSize, total);
     }
 
-    /// <summary>The task ids ordered by one searchable attribute's value (its typed column: number, then moment, then text). Tasks
-    /// whose instance has no value come last; the order is stable, so ties keep Elsa's order (newest first).</summary>
-    private async Task<IReadOnlyList<string>> ByAttributeAsync(Caller me, IReadOnlyList<(string Id, string? InstanceId)> keys, string attributeKey,
-        bool descending, CancellationToken ct)
+    /// <summary>The instance dates a sort entry can name; any other key is a searchable attribute.</summary>
+    public static readonly string[] SortDates = ["created_at", "updated_at"];
+
+    /// <summary>The task ids in the order of <paramref name="sort"/>: each entry orders the ties of the one before, tasks without a
+    /// value last. The order is stable, so the remaining ties keep Elsa's order (newest first).</summary>
+    private async Task<IReadOnlyList<string>> SortAsync(Caller me, IReadOnlyList<(string Id, string? InstanceId)> keys, IReadOnlyList<TaskSort> sort,
+        CancellationToken ct)
     {
-        var values = await instances.SortValuesAsync(me.Tenant, keys.Select(k => k.InstanceId).OfType<string>().Distinct().ToList(), attributeKey, ct);
-        InstanceSearchRow? Value((string Id, string? InstanceId) key) => key.InstanceId is { } id ? values.GetValueOrDefault(id) : null;
-        var ordered = keys.OrderBy(key => Value(key) is null);
-        ordered = descending
-            ? ordered.ThenByDescending(k => Value(k)?.ValNum).ThenByDescending(k => Value(k)?.ValDate).ThenByDescending(k => Value(k)?.ValDateTime)
-                .ThenByDescending(k => Value(k)?.ValTime).ThenByDescending(k => Value(k)?.ValText, StringComparer.OrdinalIgnoreCase)
-            : ordered.ThenBy(k => Value(k)?.ValNum).ThenBy(k => Value(k)?.ValDate).ThenBy(k => Value(k)?.ValDateTime)
-                .ThenBy(k => Value(k)?.ValTime).ThenBy(k => Value(k)?.ValText, StringComparer.OrdinalIgnoreCase);
+        var instanceIds = keys.Select(k => k.InstanceId).OfType<string>().Distinct().ToList();
+        Dictionary<string, WorkflowInstanceRecord>? rows = null;
+        var ordered = keys.OrderBy(_ => 0);
+        foreach (var entry in sort)
+        {
+            var descending = entry.SortOrder == SortOrder.Desc;
+            var sortKey = entry.Key!.Trim();
+            if (SortDates.Contains(sortKey, StringComparer.OrdinalIgnoreCase))
+            {
+                rows ??= (await instances.ByElsaInstanceIdsAsync(me.Tenant, instanceIds, ct)).ToDictionary(r => r.ElsaInstanceId!);
+                var created = string.Equals(sortKey, "created_at", StringComparison.OrdinalIgnoreCase);
+                DateTimeOffset? Date((string Id, string? InstanceId) key) =>
+                    key.InstanceId is { } id && rows.TryGetValue(id, out var row) ? created ? row.CreatedAt : row.UpdatedAt : null;
+                ordered = Then(ordered.ThenBy(k => Date(k) is null), Date, descending);
+            }
+            else
+            {
+                var values = await instances.SortValuesAsync(me.Tenant, instanceIds, sortKey, ct);
+                InstanceSearchRow? Value((string Id, string? InstanceId) key) => key.InstanceId is { } id ? values.GetValueOrDefault(id) : null;
+                // The value's typed column: number, then moment, then text.
+                ordered = Then(Then(Then(Then(Then(ordered.ThenBy(k => Value(k) is null),
+                    k => Value(k)?.ValNum, descending), k => Value(k)?.ValDate, descending), k => Value(k)?.ValDateTime, descending),
+                    k => Value(k)?.ValTime, descending), k => Value(k)?.ValText, descending, StringComparer.OrdinalIgnoreCase);
+            }
+        }
         return ordered.Select(key => key.Id).ToList();
     }
+
+    private static IOrderedEnumerable<T> Then<T, TKey>(IOrderedEnumerable<T> ordered, Func<T, TKey> key, bool descending, IComparer<TKey>? comparer = null) =>
+        descending ? ordered.ThenByDescending(key, comparer) : ordered.ThenBy(key, comparer);
 
     /// <summary>What the task list can filter on for one workflow: from its newest published version (the searchable
     /// attributes of the attribute configuration it is paired with). 404 when nothing is published.</summary>
@@ -75,9 +101,11 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var attributes = published.AttrConfigVersionId is { } version
             && await attributeConfigurations.FindPayloadAsync(workflowDefinitionId, version, ct) is { } payload
             ? InstanceData.Attributes(payload).Where(a => a.IsSearchable == true)
-                .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType)).ToList()
+                .Select(a => new TaskFilterAttribute(a.AttributeKey!, a.DisplayName, a.DataType,
+                    // Domain values come from the office's masters (by a.MasterCode); this API only carries the shape.
+                    string.Equals(a.DataType, "Dropdown", StringComparison.OrdinalIgnoreCase) ? [] : null)).ToList()
             : [];
-        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), Enum.GetValues<TaskSortBy>(), attributes);
+        return new(Enum.GetValues<TaskListScope>(), Enum.GetValues<TaskListStatus>(), SortDates, attributes);
     }
 
     /// <summary>One row per workflow with my numbers and, for a configurator or supervisor, everyone's (decided from the

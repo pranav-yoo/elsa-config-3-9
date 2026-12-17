@@ -39,8 +39,8 @@ public sealed record WorkflowInstanceResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
-/// <summary>One condition on a searchable attribute: a number matches that exact number; text matches any value containing it,
-/// ignoring case.</summary>
+/// <summary>One condition on a searchable attribute: a number matches that exact number; text matches the whole value, ignoring
+/// case. A dropdown attribute's value is its code.</summary>
 public sealed record InstanceSearchFilter(string AttributeKey, JsonElement Value);
 
 /// <summary>Body of POST .../workflow-instances/search. Every filter must match. Paged: page_no (from 1), page_size (1-100).
