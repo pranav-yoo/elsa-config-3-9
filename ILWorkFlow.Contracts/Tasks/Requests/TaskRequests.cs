@@ -50,19 +50,18 @@ public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayNam
 /// <summary>One choice of a Dropdown attribute: the name to show and the code stored and filtered on.</summary>
 public sealed record DomainValue(string Name, string Code);
 
-/// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow I can raise or take part in, plus (for a
-/// configurator or supervisor) every workflow of the all view.</summary>
+/// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow. The token picks the view: a configurator
+/// (every workflow) or a supervisor (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+/// workflow they can raise or take part in.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
-/// <summary>One workflow's numbers. Tasks: available (I could claim; null when my role cannot claim) and pending (I hold, still
-/// open; correction tasks too). Instances I take part in (raised, or a task I completed): running (open, and I hold no open
-/// task on it) and completed (the whole instance finished). all_*: everyone's tasks (available: nobody holds them; pending:
-/// held) and instances (running, completed); null unless I am a configurator (every workflow) or a supervisor (the
-/// workflows I monitor). Drafts and cancelled instances count nowhere. workflow_name is the definition id; the office maps
-/// it from its workflow master.</summary>
-public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName,
-    int? MyAvailableCount, int MyPendingCount, int MyRunningCount, int MyCompletedCount,
-    int? AllAvailableCount, int? AllPendingCount, int? AllRunningCount, int? AllCompletedCount);
+/// <summary>One workflow's numbers. Everyone's view: available = tasks nobody holds, pending = held tasks, running and completed =
+/// instances. Own view: available = tasks I could claim (null when my role cannot claim), pending = tasks I hold (correction
+/// tasks too), running = instances I raised or completed a task on that are open and where I hold no task, completed = those
+/// instances finished as a whole. Drafts and cancelled instances count nowhere. workflow_name is the definition id; the office
+/// maps it from its workflow master.</summary>
+public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int? AvailableCount, int PendingCount, int RunningCount,
+    int CompletedCount);
 
 /// <summary>Body of POST /api/v1/instance-management/task-filters.</summary>
 public sealed record TaskFiltersRequest(string? WorkflowDefinitionId);

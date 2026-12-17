@@ -234,14 +234,13 @@ Content-Type: application/json
 { "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
 
-### 7c. The requester's dashboard before any ticket: the workflow they can raise. my_available is null (their role cannot
-# claim); all_* are null (not a configurator or supervisor).
+### 7c. The requester's dashboard before any ticket: the workflow they can raise, with their own numbers. available is null
+# (their role cannot claim).
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
-# @assert $.data.workflows[0].my_available_count == null
-# @assert $.data.workflows[0].my_pending_count == 0
-# @assert $.data.workflows[0].my_running_count == 0
-# @assert $.data.workflows[0].my_completed_count == 0
-# @assert $.data.workflows[0].all_running_count == null
+# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].completed_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -605,14 +604,13 @@ Content-Type: application/json
 { "scope": "everything" }
 
 
-### 10. Dashboard count: alice could claim both claims; all_* null (an Agent monitors but cannot assign)
+### 10. Dashboard count: alice's own numbers (an Agent monitors but cannot assign, so no everyone view): she could claim both
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
 # @assert $.data.workflows[0].workflow_name == {{definitionId}}
-# @assert $.data.workflows[0].my_available_count == 2
-# @assert $.data.workflows[0].my_pending_count == 0
-# @assert $.data.workflows[0].my_running_count == 0
-# @assert $.data.workflows[0].my_completed_count == 0
-# @assert $.data.workflows[0].all_available_count == null
+# @assert $.data.workflows[0].available_count == 2
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].completed_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -647,10 +645,10 @@ Content-Type: application/json
 ### 11. alice's count: nothing to claim, the big claim held (pending, not running), the small claim finished (completed:
 # she completed its task and the whole instance is done)
 # @name aliceCount
-# @assert $.data.workflows[0].my_available_count == 0
-# @assert $.data.workflows[0].my_pending_count == 1
-# @assert $.data.workflows[0].my_running_count == 0
-# @assert $.data.workflows[0].my_completed_count == 1
+# @assert $.data.workflows[0].available_count == 0
+# @assert $.data.workflows[0].pending_count == 1
+# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -660,10 +658,10 @@ Content-Type: application/json
 
 ### 11a. The requester's count: their big claim still runs, the small one completed; tickets are never pending
 # @name requesterCount
-# @assert $.data.workflows[0].my_available_count == null
-# @assert $.data.workflows[0].my_pending_count == 0
-# @assert $.data.workflows[0].my_running_count == 1
-# @assert $.data.workflows[0].my_completed_count == 1
+# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].running_count == 1
+# @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -682,7 +680,7 @@ Content-Type: application/json
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].my_pending_count}}
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].pending_count}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -691,7 +689,7 @@ Content-Type: application/json
 
 
 ### 11c. The completed number's list: the instance search with mine (raised by me, or a task I completed) and status COMPLETED
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].my_completed_count}}
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].completed_count}}
 # @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -702,7 +700,7 @@ Content-Type: application/json
 
 ### 11d. alice's running list is empty, as her count says: she holds the big claim's task (pending) and completed none on it.
 # Without mine, the same search shows it (she monitors this workflow).
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].my_running_count}}
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].running_count}}
 POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -711,7 +709,7 @@ Content-Type: application/json
 
 
 ### 11e. The requester's running list: their big claim, as their count says
-# @assert $.data.total_count == {{requesterCount.response.body.$.data.workflows[0].my_running_count}}
+# @assert $.data.total_count == {{requesterCount.response.body.$.data.workflows[0].running_count}}
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
@@ -720,11 +718,11 @@ Content-Type: application/json
 { "mine": true, "status": "OPEN", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 12. The supervisor's count: all_* (decided from the token) for the monitored workflow, whoever holds the tasks
-# @assert $.data.workflows[0].all_available_count == 0
-# @assert $.data.workflows[0].all_pending_count == 1
-# @assert $.data.workflows[0].all_running_count == 1
-# @assert $.data.workflows[0].all_completed_count == 1
+### 12. The supervisor's count is everyone's (decided from the token) for the monitored workflow, whoever holds the tasks
+# @assert $.data.workflows[0].available_count == 0
+# @assert $.data.workflows[0].pending_count == 1
+# @assert $.data.workflows[0].running_count == 1
+# @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -741,9 +739,8 @@ Content-Type: application/json
 { "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
-### 12c. Someone who monitors nothing and is not a configurator gets my_* only: all_* are null
-# @assert $.data.workflows[0].all_available_count == null
-# @assert $.data.workflows[0].all_completed_count == null
+### 12c. Someone who monitors nothing and is not a configurator gets their own numbers: a requester's available stays null
+# @assert $.data.workflows[0].available_count == null
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 
@@ -807,9 +804,9 @@ Content-Type: application/json
 
 
 ### 15c. Alice no longer holds the cancelled claim's task; a cancelled instance is neither running nor completed
-# @assert $.data.workflows[0].my_pending_count == 0
-# @assert $.data.workflows[0].my_running_count == 0
-# @assert $.data.workflows[0].my_completed_count == 1
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -818,8 +815,8 @@ Content-Type: application/json
 
 
 ### 15c2. The requester's cancelled claim is neither running nor completed
-# @assert $.data.workflows[0].my_running_count == 0
-# @assert $.data.workflows[0].my_completed_count == 1
+# @assert $.data.workflows[0].running_count == 0
+# @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
