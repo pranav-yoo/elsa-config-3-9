@@ -26,8 +26,30 @@ Legend:
   they would become 500s. Change them:
   - `throw new ArgumentException("configuration is required.")` → `throw Errors.Validation("configuration is required.", "configuration")`
   - `throw new InvalidOperationException("Attribute configuration is frozen ...")` → `throw Errors.Conflict(ErrorCode.Conflict, "Attribute configuration is frozen ...")`
-- Remove the office `ActorContext` / `ActorContextMiddleware`. This engine reads the caller from its Elsa identity token
-  (`Infrastructure/Authentication`, `Infrastructure/Authorization/Caller.cs`).
+- Remove the office `ActorContext` / `ActorContextMiddleware`. This engine reads the caller from the company token's `email`
+  claim (`Infrastructure/Authentication/UserTokenAuthentication.cs`, `Infrastructure/Authorization/Caller.cs`); see
+  "Authentication" below.
+
+### Authentication
+
+The company gateway authenticates; this API only reads **who** is calling. Elsa's own authentication is not used (no
+`UseDefaultAuthentication`, no `Identity:Tokens`, no signing key).
+
+1. **The gateway's token must carry the user's email** in a claim. The API reads the claim named
+   `UserTokenAuthentication.EmailClaim` (`"email"`); if the office token calls it something else (for example
+   `company_email`), change that one constant. The Development login uses the same constant.
+2. **That email must be an Elsa user's name.** Users saved through `POST /api/v1/users` already are (their email is their
+   login). Users created before that keep their old login until re-saved once with `emp_id` and `email`; until then their
+   token returns 401.
+3. **The API must be reachable only through the gateway.** It does not check token signatures (the gateway does), so a
+   direct caller could claim any email.
+4. **Optional checks** in `appsettings.json` under `UserToken`: `Issuer` and `Audience` (checked when set) and
+   `RequireExpiration` (default `true`: keep it; Development turns it off only for quick local tests).
+5. **Skip the Development login**: `API/Controller/AuthController.cs`, `Infrastructure/Authentication/UserTokenIssuer.cs`,
+   `Infrastructure/Interface/IUserTokenIssuer.cs` and `Contracts/Users/TokenContracts.cs`, and remove
+   `services.AddScoped<IUserTokenIssuer, UserTokenIssuer>()` from `DependencyInjection.cs`.
+6. Roles and permissions always come from the Elsa user (`Identity` stores users, password hashes and roles), never from
+   the token: a "roles" or "admin" claim in the company token is ignored.
 
 ## 1. ILWorkFlow.Contracts
 
@@ -75,7 +97,7 @@ provider runs them, and Infrastructure cannot reference Application.
 
 | Path | Action |
 |---|---|
-| `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`), **except** `DevController.cs` and `AuthController.cs`: Skip (the office gateway issues tokens). It exists only so the local samples can create attribute configurations, which the office API does. If an earlier copy brought `TasksController.cs` or `TicketsController.cs`, delete them. |
+| `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`), **except** `DevController.cs` and `AuthController.cs`: Skip (the office gateway issues tokens; see "Authentication" for the files that go with `AuthController`). It exists only so the local samples can create attribute configurations, which the office API does. If an earlier copy brought `TasksController.cs` or `TicketsController.cs`, delete them. |
 | `Common/ApiResultHelper.cs` | Copy, **replacing** the office one |
 | `Common/TaskOutcomes.cs` | Copy |
 | `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`, includes `AddSwaggerGen`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`). If an earlier copy brought `SwaggerSnakeCase.cs`, delete it. |

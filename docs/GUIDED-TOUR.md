@@ -75,11 +75,19 @@ Then run the samples: each `.http` file in the repository root is a working stor
 - Our tables are **not** created by the app: run `changelog-files/*.sql` (Liquibase) in number order.
 
 ### 4.2 Who is calling
-- A request carries a bearer token. `Authentication/UserTokenAuthentication.cs` reads the token's `email`
-  claim (the gateway already checked the token), finds the Elsa user with that name, and builds the claims: user id, role permissions, and (`Groups/GroupClaims.cs`) the user's member groups.
+The company gateway checks every token before it reaches this API. This API only asks: **which user is it?**
+```
+token → email claim → Elsa user whose name is that email → that user's id, role, permissions, groups
+```
+- `Authentication/UserTokenAuthentication.cs` is the only authentication (Elsa's own is switched off). It reads the claim
+  named `EmailClaim` (`"email"`; change that one constant if the company token names it differently), lowercases it, and
+  finds the Elsa user with that name. No such user: 401. Every other claim in the token (roles, "admin") is ignored.
+- It then builds the request's claims from that user: id, role, permissions, and (`Groups/GroupClaims.cs`) member groups.
 - `Authorization/Caller.cs` reads those claims back: `Caller.From(User)` gives `Id`, `Tenant`, `Groups`, and helpers like
   `Can("user-tasks", "claim")` and `IsConfigurator`. Every service starts with it.
-- Development only: `POST /api/v1/auth/token` (`AuthController`) returns a token for a user name and password.
+- The signature is **not** checked here (the gateway did), so the API must only be reachable through the gateway.
+- Development only: `POST /api/v1/auth/token` (`AuthController` → `Authentication/UserTokenIssuer.cs`) checks a user's
+  email and password and returns a token of the same shape, so the samples and tests can log in without the gateway.
 
 ### 4.3 Users, roles, groups
 - **Roles** are Elsa's (`RoleService` → `RoleInfra`): a name and permissions such as `user-tasks:claim`.
@@ -203,6 +211,7 @@ services, except `ElsaTaskQuery` (hard part 4).
   that checks it.
 - **A new column**: append a new changeset to its file in `changelog-files/` (never edit one that has already run), add
   the property to the entity and its column name in `WorkFlowDbContext.OnModelCreating`.
+- **The company token names the email claim differently**: change `UserTokenAuthentication.EmailClaim`; nothing else.
 - **A new rule or check**: put it in the feature's validator (`Application/Validator/...`) so the error comes back as a 400
   with the field name.
 - **Then verify** (see `CLAUDE.md`): `dotnet build ILWorkFlow.slnx --no-incremental`, `dotnet test ILWorkFlow.UnitTests`,
