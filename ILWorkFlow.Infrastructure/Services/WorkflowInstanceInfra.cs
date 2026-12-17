@@ -98,6 +98,13 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         .Where(x => WorkflowAccess.CanRaise(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
         .Select(x => x.DefinitionId).ToList();
 
+    public async Task<IReadOnlyDictionary<string, InstanceSearchRow>> SortValuesAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds,
+        string attributeKey, CancellationToken ct) =>
+        await (from row in db.InstanceSearchIndex.AsNoTracking()
+               join instance in db.WorkflowInstances on row.InstanceNumber equals instance.InstanceNumber
+               where instance.TenantId == tenantId && row.AttrKey == attributeKey && elsaInstanceIds.Contains(instance.ElsaInstanceId!)
+               select new { instance.ElsaInstanceId, row }).ToDictionaryAsync(x => x.ElsaInstanceId!, x => x.row, ct);
+
     public async Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct)
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant && x.CreatedBy == me.Id

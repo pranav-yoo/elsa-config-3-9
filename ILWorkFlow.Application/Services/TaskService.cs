@@ -42,8 +42,27 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             Descending = (request.SortOrder ?? SortOrder.Desc) == SortOrder.Desc,
             WorkflowDefinitionId = request.WorkflowDefinitionId,
         };
-        var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, ct);
+        var reorder = request.SortAttributeKey is { Length: > 0 } key
+            ? (keys, token) => ByAttributeAsync(me, keys, key, request.SortOrder != SortOrder.Asc, token)
+            : (Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>?)null;
+        var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, reorder, ct);
         return new(await WithInstanceDataAsync(me, items, ct), request.PageNo, request.PageSize, total);
+    }
+
+    /// <summary>The task ids ordered by one searchable attribute's value (its typed column: number, then moment, then text). Tasks
+    /// whose instance has no value come last; the order is stable, so ties keep Elsa's order (newest first).</summary>
+    private async Task<IReadOnlyList<string>> ByAttributeAsync(Caller me, IReadOnlyList<(string Id, string? InstanceId)> keys, string attributeKey,
+        bool descending, CancellationToken ct)
+    {
+        var values = await instances.SortValuesAsync(me.Tenant, keys.Select(k => k.InstanceId).OfType<string>().Distinct().ToList(), attributeKey, ct);
+        InstanceSearchRow? Value((string Id, string? InstanceId) key) => key.InstanceId is { } id ? values.GetValueOrDefault(id) : null;
+        var ordered = keys.OrderBy(key => Value(key) is null);
+        ordered = descending
+            ? ordered.ThenByDescending(k => Value(k)?.ValNum).ThenByDescending(k => Value(k)?.ValDate).ThenByDescending(k => Value(k)?.ValDateTime)
+                .ThenByDescending(k => Value(k)?.ValTime).ThenByDescending(k => Value(k)?.ValText, StringComparer.OrdinalIgnoreCase)
+            : ordered.ThenBy(k => Value(k)?.ValNum).ThenBy(k => Value(k)?.ValDate).ThenBy(k => Value(k)?.ValDateTime)
+                .ThenBy(k => Value(k)?.ValTime).ThenBy(k => Value(k)?.ValText, StringComparer.OrdinalIgnoreCase);
+        return ordered.Select(key => key.Id).ToList();
     }
 
     /// <summary>What the task list can filter on for one workflow: from its newest published version (the searchable

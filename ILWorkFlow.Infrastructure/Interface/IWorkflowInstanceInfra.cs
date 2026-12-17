@@ -22,6 +22,8 @@ public interface IWorkflowInstanceInfra
     /// <summary>The workflow definitions <paramref name="me"/> may raise a ticket for now (their published version's requester rule).</summary>
     Task<IReadOnlyList<string>> RaisableDefinitionsAsync(Caller me, CancellationToken ct);
     /// <summary>My started tickets per workflow definition: open (running) and completed.</summary>
+    /// <summary>One searchable attribute's indexed value per started instance, by Elsa instance id (instances without one are absent).</summary>
+    Task<IReadOnlyDictionary<string, InstanceSearchRow>> SortValuesAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, string attributeKey, CancellationToken ct);
     Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct);
     /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters).</summary>
     Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,

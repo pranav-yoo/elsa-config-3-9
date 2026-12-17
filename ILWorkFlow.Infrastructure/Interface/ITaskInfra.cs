@@ -12,7 +12,8 @@ public interface ITaskInfra
     /// <summary>Elsa's task list for the caller's scope with <paramref name="filter"/> added. For scope All a caller Elsa does
     /// not treat as a manager sees the tasks of <paramref name="monitoredDefinitions"/> only (403 when there are none).</summary>
     Task<(IReadOnlyList<UserTaskSummary> Items, int TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
-        TaskListScope scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize, CancellationToken ct);
+        TaskListScope scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize,
+        Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct);
     /// <summary>Per workflow definition: pending (open, unclaimed), assigned (held) and completed tasks. Mine: what I could
     /// claim, hold and completed; all: every task (configurator) or the monitored workflows' tasks (monitor).</summary>
     /// Null for all when the user may not see every task (not a configurator, nor a supervisor of a monitored workflow).

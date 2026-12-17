@@ -15,7 +15,9 @@ public sealed record AssignTaskRequest(
 /// tasks the dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a
 /// supervisor). status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available;
 /// Completed: Completing, Completed). Filters combine with AND; filters (attribute conditions) use the instance-search shape.
-/// created_from/to bound the task's created_at. sort_by and sort_order order the list (default Created, Desc: newest first).</summary>
+/// created_from/to bound the task's created_at. sort_by and sort_order order the list (default Created, Desc: newest first);
+/// sort_attribute_key sorts by a searchable attribute's value instead (one of task-filters' attributes; tasks without a value
+/// come last, ties newest first).</summary>
 public sealed record TaskListRequest(
     TaskListScope? Scope = TaskListScope.Pending,
     TaskListStatus? Status = null,
@@ -27,7 +29,8 @@ public sealed record TaskListRequest(
     DateTimeOffset? CreatedTo = null,
     IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null,
     TaskSortBy? SortBy = TaskSortBy.Created,
-    SortOrder? SortOrder = Requests.SortOrder.Desc);
+    SortOrder? SortOrder = Requests.SortOrder.Desc,
+    string? SortAttributeKey = null);
 
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);

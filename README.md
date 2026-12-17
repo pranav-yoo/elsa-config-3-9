@@ -75,7 +75,8 @@ per workflow in two blocks, chosen from the token (no scope in the request): `mi
 for a configurator or a supervisor, else null. In `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
 their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
-configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches any value containing it (any case)
+configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches any value containing it (any case). The same
+attributes sort the list: `sort_attribute_key` (with `sort_order`) orders by that attribute's value, tasks without one last
 (scope, status and sort_by are enums: `Pending`, `Created`, ...; case is ignored on input). The task list's `scope` is `Available`,
 `Pending` (default), `Completed` or `All`: each lists exactly the tasks the dashboard count of that name counts. `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).

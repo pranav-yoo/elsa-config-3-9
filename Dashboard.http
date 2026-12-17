@@ -359,6 +359,25 @@ Content-Type: application/json
 { "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_by": "Created", "sort_order": "Asc" }
 
 
+### 9a4b. Sorted by a searchable attribute, highest claim first (the default order would put the newer, small claim first)
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_attribute_key": "claimAmount", "sort_order": "Desc", "page_size": 1 }
+
+
+### 9a4c. ... and page 2 of that order holds the small claim
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "sort_attribute_key": "claimAmount", "sort_order": "Desc", "page_size": 1, "page_no": 2 }
+
+
 ### 9a5. EXPECTED 400: an unknown sort_by
 # @expect 400
 # @assert $.messages[0] == sort_by has an invalid value.

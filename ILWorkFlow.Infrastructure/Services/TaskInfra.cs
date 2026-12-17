@@ -20,7 +20,8 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
     /// our filter added inside Elsa's query. The scope means exactly what the dashboard count of the same name counts
     /// (<see cref="ViewAsync"/>); a status in <paramref name="query"/> replaces the scope's own.</summary>
     public async Task<(IReadOnlyList<UserTaskSummary> Items, int TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
-        TaskListScope scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize, CancellationToken ct)
+        TaskListScope scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize,
+        Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
         var (elsaScope, statuses, scoped) = await ViewAsync(actor, scope, filter, monitoredDefinitions, ct)
@@ -28,9 +29,10 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 ? "scope All needs a configurator, or a supervisor who monitors at least one workflow."
                 : "This task list is not available to you.");
         query = query with { TenantId = actor.Subject.TenantId, Scope = elsaScope, Statuses = query.Statuses.Count > 0 ? query.Statuses : statuses };
-        if (await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, ct) is not { } page)
+        if (await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct) is not { } page)
         {
-            // Swagger preview (tasks in memory): Elsa's plain query with the nearest Elsa scope, without our extra filters.
+            // Swagger preview (tasks in memory): Elsa's plain query with the nearest Elsa scope, without our extra filters or an
+            // attribute sort.
             // shortcut: preview always returns the first page; it has no offset paging, and preview data is tiny.
             var kind = scope switch
             {

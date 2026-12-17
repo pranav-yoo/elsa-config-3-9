@@ -53,16 +53,27 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
     /// <summary>Call at startup: throws if any of Elsa's private methods is missing or changed.</summary>
     public static void EnsureBound() => _ = BuildQuery;
 
-    /// <summary>Page <paramref name="pageNo"/> of Elsa's query (its own order) with <paramref name="filter"/> applied first, and
-    /// the total. Null when tasks are not stored with EF Core (Swagger preview): the caller then uses Elsa's plain query.</summary>
-    public async Task<(List<UserTask> Items, int Total)?> PageAsync(UserTaskQuery query, TaskFilter filter, int pageNo, int pageSize, CancellationToken ct)
+    /// <summary>Page <paramref name="pageNo"/> of Elsa's query with <paramref name="filter"/> applied first, and the total, in
+    /// Elsa's order, or in the order <paramref name="reorder"/> gives the matching tasks (id, workflow instance id; Elsa's order
+    /// in, task ids out). Null when tasks are not stored with EF Core (Swagger preview): the caller then uses Elsa's plain query.</summary>
+    public async Task<(List<UserTask> Items, int Total)?> PageAsync(UserTaskQuery query, TaskFilter filter, int pageNo, int pageSize,
+        Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct)
     {
         if (services.GetService<Store<UserTasksElsaDbContext, UserTaskRecord>>() is not { } store) return null;
         await using var db = await store.CreateDbContextAsync(ct);
-        var records = filter.Apply(BuildQuery(db, query), db);
-        var total = await records.CountAsync(ct);
-        var page = await ApplyOrdering(records, query).Skip(Paging.Skip(pageNo, pageSize)).Take(pageSize).ToListAsync(ct);
-        return (await LoadAggregates(db, page, ct), total);
+        var records = ApplyOrdering(filter.Apply(BuildQuery(db, query), db), query);
+        if (reorder is null)
+        {
+            var total = await records.CountAsync(ct);
+            var page = await records.Skip(Paging.Skip(pageNo, pageSize)).Take(pageSize).ToListAsync(ct);
+            return (await LoadAggregates(db, page, ct), total);
+        }
+        // shortcut: the order comes from our database (attribute values), so every matching task's ids are read and ordered in
+        // memory; fine for thousands of tasks per list, beyond that keep a copy of the values next to Elsa's tasks.
+        var keys = (await records.Select(x => new { x.Id, x.WorkflowInstanceId }).ToListAsync(ct)).Select(x => (x.Id, (string?)x.WorkflowInstanceId)).ToList();
+        var ids = (await reorder(keys, ct)).Skip(Paging.Skip(pageNo, pageSize)).Take(pageSize).ToList();
+        var rows = await db.UserTasks.AsNoTracking().Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        return (await LoadAggregates(db, ids.Select(id => rows[id]).ToList(), ct), keys.Count); // LoadAggregates keeps this order
     }
 
     /// <summary>How many tasks Elsa's query (with <paramref name="filter"/>) finds per workflow definition. Empty in Swagger preview.</summary>
