@@ -89,6 +89,26 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         .Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
         .Select(x => x.DefinitionId).Distinct().ToList();
 
+    // shortcut: reads every published configuration row of the tenant, as MonitoredDefinitionsAsync does.
+    public async Task<IReadOnlyList<string>> RaisableDefinitionsAsync(Caller me, CancellationToken ct) =>
+        (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant && x.Ready && x.Frozen)
+            .Select(x => new { x.DefinitionId, x.DefinitionVersion, x.ConfigurationJson }).ToListAsync(ct))
+        .GroupBy(x => x.DefinitionId)
+        .Select(g => g.MaxBy(x => x.DefinitionVersion)!) // the newest published version is the one tickets start on
+        .Where(x => WorkflowAccess.CanRaise(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
+        .Select(x => x.DefinitionId).ToList();
+
+    public async Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct)
+    {
+        var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == me.Tenant && x.CreatedBy == me.Id
+            && (x.Status == InstanceStatus.Open || x.Status == InstanceStatus.Completed));
+        if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
+        var rows = await query.GroupBy(x => x.WorkflowDefinitionId)
+            .Select(g => new { g.Key, Open = g.Count(x => x.Status == InstanceStatus.Open), Completed = g.Count(x => x.Status == InstanceStatus.Completed) })
+            .ToListAsync(ct);
+        return rows.Select(r => (r.Key, r.Open, r.Completed)).ToList();
+    }
+
     public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
         IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct)
     {

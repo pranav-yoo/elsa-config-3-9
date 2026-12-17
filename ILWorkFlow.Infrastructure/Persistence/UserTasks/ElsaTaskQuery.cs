@@ -14,7 +14,8 @@ public sealed record TaskFilter(
     IReadOnlyCollection<string>? DefinitionIds = null,
     DateTimeOffset? CreatedFrom = null,
     DateTimeOffset? CreatedTo = null,
-    bool Unowned = false)
+    bool Unowned = false,
+    string? ExceptTaskType = null)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks)
     {
@@ -23,6 +24,7 @@ public sealed record TaskFilter(
         if (CreatedFrom is { } from) tasks = tasks.Where(x => x.CreatedAt >= from);
         if (CreatedTo is { } to) tasks = tasks.Where(x => x.CreatedAt <= to);
         if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
+        if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
         return tasks;
     }
 }

@@ -71,7 +71,8 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
 configuration version, saved only once it is ACTIVE); `GET /api/v1/instance-management/dashboard-count?scope=mine|all` counts
-available (claimable), pending (held) and completed tasks per workflow. `POST /api/v1/instance-management/cancel` ends a whole instance
+per workflow: with `mine`, every workflow the caller can raise or is in; available = tasks they could claim (null when
+their role cannot claim), pending = held tasks + their running tickets, completed = completed tasks + their completed tickets. `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and

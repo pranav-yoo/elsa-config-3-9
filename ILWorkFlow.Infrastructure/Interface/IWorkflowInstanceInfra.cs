@@ -19,6 +19,10 @@ public interface IWorkflowInstanceInfra
     Task<InstanceSearchPage> SearchAsync(Caller me, InstanceSearchRequest request, CancellationToken ct);
     /// <summary>The workflow definitions whose monitor groups include <paramref name="me"/>.</summary>
     Task<IReadOnlyList<string>> MonitoredDefinitionsAsync(Caller me, CancellationToken ct);
+    /// <summary>The workflow definitions <paramref name="me"/> may raise a ticket for now (their published version's requester rule).</summary>
+    Task<IReadOnlyList<string>> RaisableDefinitionsAsync(Caller me, CancellationToken ct);
+    /// <summary>My started tickets per workflow definition: open (running) and completed.</summary>
+    Task<IReadOnlyList<(string Definition, int Open, int Completed)>> MyTicketCountsAsync(Caller me, string? workflowDefinitionId, CancellationToken ct);
     /// <summary>The Elsa instance ids of the tenant's started instances matching every given condition (validated filters).</summary>
     Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
         IReadOnlyList<InstanceSearchFilter>? filters, CancellationToken ct);

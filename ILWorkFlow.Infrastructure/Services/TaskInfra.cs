@@ -51,12 +51,14 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         else
         {
             // Mine: what I could claim, what I hold, what I completed (not Elsa's history: that is every task I touched).
+            // Correction tasks are the requester's own tickets, which TaskService counts from our instances instead.
             var query = new UserTaskQuery { TenantId = tenant, WorkflowDefinitionId = workflowDefinitionId };
+            var mine = new TaskFilter(ExceptTaskType: TicketReview.CorrectionTaskType);
             available = await elsaQuery.CountByDefinitionAsync(query with
-                { Statuses = open, Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Available, ct) }, new TaskFilter(), null, ct);
+                { Statuses = open, Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Available, ct) }, mine, null, ct);
             pending = await elsaQuery.CountByDefinitionAsync(query with
-                { Statuses = [UserTaskStatus.Assigned], Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) }, new TaskFilter(), null, ct);
-            completed = await elsaQuery.CountByDefinitionAsync(query with { Statuses = done }, new TaskFilter(), actor.Subject, ct);
+                { Statuses = [UserTaskStatus.Assigned], Scope = await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) }, mine, null, ct);
+            completed = await elsaQuery.CountByDefinitionAsync(query with { Statuses = done }, mine, actor.Subject, ct);
         }
         return available.Keys.Union(pending.Keys).Union(completed.Keys).Order(StringComparer.Ordinal)
             .Select(d => (d, available.GetValueOrDefault(d), pending.GetValueOrDefault(d), completed.GetValueOrDefault(d))).ToList();

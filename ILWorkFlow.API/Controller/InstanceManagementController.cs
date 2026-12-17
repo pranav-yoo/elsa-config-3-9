@@ -44,8 +44,10 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> List([FromBody] TaskListRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.ListAsync(User, request, ct));
 
-    /// <summary>Task counts per workflow: available, pending (held), completed. scope: mine (default; what I could claim, hold and
-    /// completed) or all (configurator: every task; monitor: the workflows they monitor).</summary>
+    /// <summary>Counts per workflow. scope mine (default): every workflow I can raise or am in; available = tasks I could
+    /// claim (null when my role cannot claim), pending = tasks I hold + my running tickets, completed = tasks I completed +
+    /// my completed tickets. scope all (configurator: every task; monitor: the workflows they monitor): available, pending
+    /// (held), completed tasks.</summary>
     [HttpGet("dashboard-count")]
     [ProducesResponseType(typeof(Result<DashboardCount>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Count([FromQuery] string? scope = "mine", [FromQuery(Name = "workflow_definition_id")] string? workflowDefinitionId = null,

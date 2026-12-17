@@ -229,6 +229,16 @@ POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.wor
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 
 
+### 7c. The requester's dashboard: the workflow they can raise, before any ticket. available is null: their role
+# cannot claim tasks.
+# @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
+# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].completed_count == 0
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+
+
 ### 8. The requester raises a big EU claim and submits it at once
 # @name big
 POST {{baseUrl}}/api/v1/workflow-instances/save
@@ -465,6 +475,14 @@ GET {{baseUrl}}/api/v1/instance-management/dashboard-count?scope=mine&workflow_d
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 
 
+### 11a. The requester's count: the big claim still runs (pending), the small one completed
+# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].pending_count == 1
+# @assert $.data.workflows[0].completed_count == 1
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+
+
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
 # @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].pending_count}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
@@ -562,6 +580,13 @@ Content-Type: application/json
 # @assert $.data.workflows[0].pending_count == 0
 GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+
+
+### 15c2. The requester's cancelled claim is neither pending nor completed
+# @assert $.data.workflows[0].pending_count == 0
+# @assert $.data.workflows[0].completed_count == 1
+GET {{baseUrl}}/api/v1/instance-management/dashboard-count?workflow_definition_id={{definitionId}}
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 
 
 ### 15d. EXPECTED 409: a cancelled instance cannot be cancelled again
