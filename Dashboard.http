@@ -580,8 +580,11 @@ Content-Type: application/json
 { "scope": "All" }
 
 
-### 12d. EXPECTED 400: unknown scope
+### 12d. EXPECTED 400: unknown scope, in the Result envelope like every 400
 # @expect 400
+# @assert $.data.code == validation_failed
+# @assert $.messages[0] == scope has an invalid value.
+# @assert $.data.errors[0].field == scope
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json

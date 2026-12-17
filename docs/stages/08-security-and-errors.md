@@ -55,5 +55,6 @@ Code anywhere can `throw`; this middleware turns known exceptions into responses
 
 Under `/api/*` the body is the `Result` envelope (`ApiResultHelper.WriteErrorAsync`):
 `{ trace_id, status_code, messages: ["…"], data: { code, errors? } }`. Outside `/api/*` it is `{ code, message }`.
-Model-binding errors on `/api/*` (missing required fields, unknown enum values) are answered by ASP.NET before our code runs,
-as standard ProblemDetails.
+Requests ASP.NET cannot read (missing required fields, unknown enum names, wrong JSON types, a body that is not JSON) get
+the same envelope with code `validation_failed` and one `{field, message}` per problem (`ApiResultHelper.InvalidRequest`, set as
+`InvalidModelStateResponseFactory`). Every 400 has this shape.

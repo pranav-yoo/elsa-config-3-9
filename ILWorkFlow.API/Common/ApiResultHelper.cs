@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace ILWorkFlow.API.Common;
 
@@ -34,6 +36,37 @@ public static class ApiResultHelper
         // Execute it like a controller result, so it uses the same JSON settings (snake_case) as the controllers.
         return Create(status, data, messages).ExecuteResultAsync(new ActionContext(http, http.GetRouteData(), new ActionDescriptor()));
     }
+
+    /// <summary>
+    /// The 400 for a request ASP.NET could not read (wrong JSON type, unknown enum name, a missing [Required] field or body),
+    /// in the same shape as our validation errors: one message per field, and data { code: validation_failed, errors }.
+    /// ASP.NET's own wording names .NET types and properties, so it is replaced with the snake_case field name.
+    /// </summary>
+    public static IActionResult InvalidRequest(ActionContext context)
+    {
+        var errors = context.ModelState
+            .SelectMany(entry => entry.Value!.Errors.Select(error => (Field: Broken(error) ? "body" : Field(entry.Key), Error: error)))
+            .Select(e => new { field = e.Field, message = Message(e.Field, e.Error) })
+            .Distinct().ToArray();
+        return Create(StatusCodes.Status400BadRequest, new { code = "validation_failed", errors }, errors.Select(e => e.message).ToArray());
+    }
+
+    // "$.filters[0].operator" -> "filters[0].operator"; "WorkflowVersion" -> "workflow_version"; "" (the body) -> "body".
+    private static string Field(string key)
+    {
+        var path = key.TrimStart('$').TrimStart('.');
+        return path.Length == 0 ? "body" : string.Join('.', path.Split('.').Select(JsonNamingPolicy.SnakeCaseLower.ConvertName));
+    }
+
+    // The body is not JSON at all (System.Text.Json reports where it stopped reading).
+    private static bool Broken(ModelError error) => error.Exception is null && error.ErrorMessage.Contains("| LineNumber:", StringComparison.Ordinal)
+        && !error.ErrorMessage.StartsWith("The JSON value", StringComparison.Ordinal);
+
+    private static string Message(string field, ModelError error) =>
+        Broken(error) ? "The body is not valid JSON."
+        : error.Exception is not null || error.ErrorMessage.StartsWith("The JSON value", StringComparison.Ordinal) ? $"{field} has an invalid value."
+        : error.ErrorMessage.EndsWith("field is required.", StringComparison.Ordinal) ? $"{field} is required."
+        : error.ErrorMessage; // e.g. "A non-empty request body is required."
 
     public static ObjectResult Create<T>(int statusCode, T? data, params string[] messages)
     {

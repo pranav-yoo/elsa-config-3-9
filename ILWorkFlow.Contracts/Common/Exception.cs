@@ -10,7 +10,7 @@ public sealed record DomainError(ErrorCode Code, string Message, string? Field =
 }
 
 /// <summary>
-/// Raised by the domain and application layers and translated to RFC 7807 ProblemDetails at the API
+/// Raised by the domain and application layers and translated to the Result envelope at the API
 /// boundary. Carries a structured <see cref="DomainError"/> rather than only a message, so the HTTP
 /// status and the error code are derived rather than guessed from exception type.
 /// </summary>

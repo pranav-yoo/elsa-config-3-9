@@ -176,6 +176,17 @@ Content-Type: application/json
 { "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
 
 
+### EXPECTED 400: publish needs workflow_definition_id and workflow_version (a missing field is a 400 in the Result envelope)
+# @expect 400
+# @assert $.data.code == validation_failed
+# @assert $.status_code == 400
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{}
+
+
 ### Publish exact Elsa version
 # Copy workflow_definition_id into Ticket-Workflow.http. This version is now immutable.
 # @name publishConfiguration

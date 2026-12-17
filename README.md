@@ -231,7 +231,8 @@ Published versions never change; running tickets keep the version they started w
 - **Instance lists:** `POST /api/v1/workflow-instances/search` (filters on searchable attributes; monitors see the workflows
   they monitor, configurators everything); a single instance's tasks: the task list with `instance_number`.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
-  returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
+  returns 400 in the Result envelope with the field's path, for example `configuration.stages[0].assignment.policy has an invalid value.`
+  Every 400 (also a missing required field or a body that is not JSON) uses that envelope, with code `validation_failed`.
 
 ### Parallel stages
 

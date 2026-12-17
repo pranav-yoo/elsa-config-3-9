@@ -19,7 +19,9 @@ public static class ApiServiceCollectionExtensions
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
             // /api/* request and response properties are snake_case (start_stage, stage_key, ...).
             options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
-        });
+        }).ConfigureApiBehaviorOptions(options =>
+            // A request ASP.NET cannot read answers 400 in our Result envelope, not its own ProblemDetails.
+            options.InvalidModelStateResponseFactory = ApiResultHelper.InvalidRequest);
 
         // API versioning: every controller says which version it serves ([ApiVersion("1.0")]) and the version is part of
         // the URL (/api/v1/...). A v2 controller can live next to v1 later without breaking v1 callers.

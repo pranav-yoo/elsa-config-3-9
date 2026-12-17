@@ -110,7 +110,9 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
         var status = (int)response.StatusCode;
         var raw = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.True(expected.Contains(status), $"{method} {url}: HTTP {status}: {Truncate(raw, 500)}");
-        // Error responses with an expected status are not parsed, matching the original runner.
-        return (status, status >= 400 || string.IsNullOrWhiteSpace(raw) ? null : JsonNode.Parse(raw));
+        if (string.IsNullOrWhiteSpace(raw)) return (status, null);
+        // Error bodies are parsed too, so a sample can assert on the error envelope; one that is not JSON reads as null.
+        try { return (status, JsonNode.Parse(raw)); }
+        catch (System.Text.Json.JsonException) when (status >= 400) { return (status, null); }
     }
 }
