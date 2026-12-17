@@ -45,8 +45,8 @@ Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Re
 | `POST /api/v1/instance-management/tasks` | Lists (`scope` assigned, available = tasks I could claim, history, all), with filters, `instance_number` and dashboard attributes |
 | `POST /api/v1/instance-management/tasks/get` (`{task_id}`) | Detail: `actions`, `allowed_actions`, `revision`, data |
 | `POST /api/v1/instance-management/tasks/events` (`{task_id, page_no, page_size}`) | Audit trail |
-| `POST /api/v1/instance-management/tasks/{id}/claim` / `release` | Take or give back a bucket task |
-| `POST /api/v1/instance-management/tasks/{id}/assign` | Reassign (owner or supervisor) |
+| `POST /api/v1/instance-management/tasks/claim` / `release` (`{task_id, expected_revision, operation_id}`) | Take or give back a bucket task |
+| `POST /api/v1/instance-management/tasks/assign` (adds `user_id`, `reason`) | Reassign (owner or supervisor) |
 | `POST /api/v1/instance-management/actions` | Press a button on the instance: `{ instance_number, action_key, remark?, row_version }` (the holder of the stage's task) |
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`

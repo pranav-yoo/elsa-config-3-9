@@ -4,12 +4,12 @@ using ILWorkFlow.Contracts.SharedContracts;
 
 namespace ILWorkFlow.Contracts.Tasks.Requests;
 
-/// <summary>Body of claim and release. Send the task's current revision and a fresh operation ID (reuse it to retry the same command).</summary>
-public sealed record TaskCommandRequest([Required] int? ExpectedRevision, [Required] string OperationId);
+/// <summary>Body of tasks/claim and tasks/release. Send the task's current revision and a fresh operation ID (reuse it to retry the same command).</summary>
+public sealed record TaskCommandRequest([Required] string TaskId, [Required] int? ExpectedRevision, [Required] string OperationId);
 
-/// <summary>Reassign a task to another user (owner or supervisor).</summary>
+/// <summary>Body of tasks/assign: reassign a task to another user (owner or supervisor).</summary>
 public sealed record AssignTaskRequest(
-    [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
+    [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: assigned | available | history | all (all: every task
 /// for a configurator, the monitored workflows' tasks for a supervisor). status: an Elsa task status. Filters combine with

@@ -61,10 +61,10 @@ Documentation only, without PostgreSQL: `dotnet run --project ILWorkFlow.API --l
 
 ```
 1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
-2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
+2. Configurator  POST /api/v1/workflow-configurations/publish           { "workflow_definition_id": "...", "workflow_version": 1 }
 3. Requester     POST /api/v1/workflow-instances/save                    { "save_type": "SUBMIT", "workflow_definition_id": "...", "data": [...] }
 4. Approver      POST /api/v1/instance-management/tasks                  { "scope": "available" }: tasks with instance_number and dashboard attributes
-5. Approver      POST /api/v1/instance-management/tasks/{taskId}/claim   then POST /api/v1/instance-management/actions
+5. Approver      POST /api/v1/instance-management/tasks/claim            { "task_id", ... }, then POST /api/v1/instance-management/actions
                                                                          { "instance_number": "...", "action_key": "APPROVE", "row_version": n }
 6. Participant   POST /api/v1/workflow-instances/get | /history          status COMPLETED; the history lists every submit and action
 ```
@@ -90,7 +90,7 @@ Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (
 ## Groups and users
 
 Every read is a POST with a JSON body (company convention): `.../get` with the filters in the body; list reads
-accept an empty body. No endpoint uses GET or ids in the URL for reads.
+accept an empty body. No endpoint uses GET, a query string or an id in the URL: every value travels in the body.
 
 **Paging** is the same on every paged list (tasks, task events, instance search, users, groups): the request takes
 `page_no` (from 1, default 1) and `page_size` (1-100, default 50); the response is `{items, page_no, page_size, total_count}`.
@@ -147,7 +147,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 | `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 409 if already published). |
 
 `attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
-`POST .../versions/{n}/unpublish` takes the published version down and makes it an editable draft again, only while no
+`POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) takes the published version down and makes it an editable draft again, only while no
 instance runs on it and no newer version exists (else 409).
 
 ```json
@@ -183,7 +183,8 @@ instance runs on it and no newer version exists (else 409).
 ```
 
 Read a version with `POST /api/v1/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
-(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
+(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/validate` and `.../publish`, body
+`{workflow_definition_id, workflow_version}`.
 Published versions never change; running tickets keep the version they started with.
 
 ### Fields

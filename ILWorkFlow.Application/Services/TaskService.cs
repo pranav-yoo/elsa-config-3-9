@@ -133,12 +133,12 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
 
     private static string Required(string? taskId) => string.IsNullOrWhiteSpace(taskId) ? throw Errors.Validation("task_id is required.") : taskId;
 
-    public Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        tasks.ClaimAsync(user, taskId, request.ExpectedRevision!.Value, request.OperationId, ct);
+    public Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, TaskCommandRequest request, CancellationToken ct) =>
+        tasks.ClaimAsync(user, request.TaskId, request.ExpectedRevision!.Value, request.OperationId, ct);
 
-    public Task<UserTaskOperationResult> ReleaseAsync(ClaimsPrincipal user, string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        tasks.ReleaseAsync(user, taskId, request.ExpectedRevision!.Value, request.OperationId, ct);
+    public Task<UserTaskOperationResult> ReleaseAsync(ClaimsPrincipal user, TaskCommandRequest request, CancellationToken ct) =>
+        tasks.ReleaseAsync(user, request.TaskId, request.ExpectedRevision!.Value, request.OperationId, ct);
 
-    public Task<UserTaskOperationResult> AssignAsync(ClaimsPrincipal user, string taskId, AssignTaskRequest request, CancellationToken ct) =>
-        tasks.AssignAsync(user, taskId, request.ExpectedRevision!.Value, request.UserId!, request.Reason!, request.OperationId, ct);
+    public Task<UserTaskOperationResult> AssignAsync(ClaimsPrincipal user, AssignTaskRequest request, CancellationToken ct) =>
+        tasks.AssignAsync(user, request.TaskId, request.ExpectedRevision!.Value, request.UserId!, request.Reason!, request.OperationId, ct);
 }

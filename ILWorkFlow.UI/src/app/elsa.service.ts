@@ -76,8 +76,8 @@ export class ElsaService {
 
   /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */
   private command(token: string, task: any, name: string, body: object = {}): Promise<any> {
-    return firstValueFrom(this.http.post(`/api/v1/instance-management/tasks/${task.id}/${name}`,
-      { expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));
+    return firstValueFrom(this.http.post(`/api/v1/instance-management/tasks/${name}`,
+      { task_id: task.id, expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));
   }
 
   private auth(token: string) { return new HttpHeaders({ Authorization: `Bearer ${token}` }); }

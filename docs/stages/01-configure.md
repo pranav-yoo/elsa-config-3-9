@@ -9,7 +9,7 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 |---|---|---|
 | `POST /api/v1/workflow-configurations` | `SaveAsync` | Create or update a draft (see the table below) |
 | `POST /api/v1/workflow-configurations/get` | `GetAsync` | Body `{ workflow_definition_id, workflow_version? }`. Without a version you get the latest. |
-| `POST /api/v1/workflow-configurations/{id}/versions/{v}/validate` | `ValidateAsync` | Re-runs the validator (users and roles may have changed) |
+| `POST /api/v1/workflow-configurations/validate` (`{workflow_definition_id, workflow_version}`) | `ValidateAsync` | Re-runs the validator (users and roles may have changed) |
 
 | Body contains | Result |
 |---|---|

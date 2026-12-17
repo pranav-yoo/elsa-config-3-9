@@ -169,15 +169,21 @@ Content-Type: application/json
 ### Validate without publishing
 # 200 valid=true; FluentValidation failures return 400 with field/message errors.
 # @name validateConfiguration
-POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/validate
+POST {{baseUrl}}/api/v1/workflow-configurations/validate
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
 
 
 ### Publish exact Elsa version
 # Copy workflow_definition_id into Ticket-Workflow.http. This version is now immutable.
 # @name publishConfiguration
-POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
 
 
 ### List the definition's versions with their status
@@ -212,5 +218,8 @@ Content-Type: application/json
 ### Unpublish the published version
 # Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 409, with the counts).
 # The version becomes an editable draft again (status Draft): update it with workflow_version, then publish it again.
-POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/unpublish
+POST {{baseUrl}}/api/v1/workflow-configurations/unpublish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }

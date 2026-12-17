@@ -48,26 +48,26 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
     }
 
     /// <summary>Run FluentValidation without changing or publishing the configuration.</summary>
-    [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/validate")]
+    [HttpPost("validate")]
     [ProducesResponseType(typeof(Result<ValidateConfigurationResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Validate(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
+    public async Task<IActionResult> Validate([FromBody] ConfigurationVersionRequest request, CancellationToken ct)
     {
-        await service.ValidateAsync(workflowDefinitionId, workflowVersion, ct);
+        await service.ValidateAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct);
         return ApiResultHelper.Ok(new ValidateConfigurationResponse(true));
     }
 
     /// <summary>Publish through Elsa; the bound snapshot becomes immutable only when publication succeeds.</summary>
-    [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/publish")]
+    [HttpPost("publish")]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Publish(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
-        ApiResultHelper.Ok(ToResponse(await service.PublishAsync(workflowDefinitionId, workflowVersion, ct)));
+    public async Task<IActionResult> Publish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(ToResponse(await service.PublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
     /// <summary>Take the published version down so no new instance starts on it, and make it an editable draft again.
     /// 409 while any instance runs on it or a workflow instance (draft or open) is pinned to it.</summary>
-    [HttpPost("{workflowDefinitionId}/versions/{workflowVersion:int}/unpublish")]
+    [HttpPost("unpublish")]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> Unpublish(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
-        ApiResultHelper.Ok(ToResponse(await service.UnpublishAsync(workflowDefinitionId, workflowVersion, ct)));
+    public async Task<IActionResult> Unpublish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(ToResponse(await service.UnpublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
     private static WorkflowConfigurationResponse ToResponse(WorkflowConfiguration row) => new(
         row.DefinitionId, row.DefinitionVersion, row.AttrConfigVersionId, row.Revision, row.Ready,

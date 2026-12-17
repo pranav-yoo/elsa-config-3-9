@@ -119,8 +119,11 @@ Content-Type: application/json
 }
 
 ### A2. Publish
-POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
 
 #####################################################################
@@ -180,11 +183,11 @@ Content-Type: application/json
 
 ### C3. Bob claims it
 # @name bigClaim
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{bigTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{bigTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{bigTriage.response.body.$.data.items[0].id}}", "expected_revision": {{bigTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C4. Bob approves: claimAmount >= 10000 matches the first rule
 # @name act1
@@ -219,11 +222,11 @@ Content-Type: application/json
 
 ### C8. Bob claims it
 # @name lateClaim
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{lateTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{lateTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{lateTriage.response.body.$.data.items[0].id}}", "expected_revision": {{lateTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### C9. Bob approves: not big, not urgent, but the incident date is before 2026, so the second rule matches
 # @name act2
@@ -299,11 +302,11 @@ Content-Type: application/json
 
 ### E3. Bob claims it
 # @name fixClaim
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{fixTriage.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{fixTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{fixTriage.response.body.$.data.items[0].id}}", "expected_revision": {{fixTriage.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 ### E4. Bob returns it to the requester
 # @name act3

@@ -25,6 +25,11 @@ public sealed record SaveConfigurationRequest(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GetConfigurationRequest(string? WorkflowDefinitionId, int? WorkflowVersion);
 
+/// <summary>Body of workflow-configurations/validate, /publish and /unpublish: the version to act on.</summary>
+public sealed record ConfigurationVersionRequest(
+    [System.ComponentModel.DataAnnotations.Required] string? WorkflowDefinitionId,
+    [System.ComponentModel.DataAnnotations.Required] int? WorkflowVersion);
+
 /// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups and ticket
 /// attributes. attr_config_version_id is not part of it: it sits next to workflow_definition_id.</summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

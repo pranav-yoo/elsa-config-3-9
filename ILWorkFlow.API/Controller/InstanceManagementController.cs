@@ -73,22 +73,22 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Events([FromBody] TaskEventsRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.GetEventsAsync(User, request.TaskId, request.PageNo, request.PageSize, ct));
 
-    [HttpPost("tasks/{taskId}/claim")]
+    [HttpPost("tasks/claim")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
-    public async Task<IActionResult> Claim(string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        TaskOutcomes.From(await service.ClaimAsync(User, taskId, request, ct));
+    public async Task<IActionResult> Claim([FromBody] TaskCommandRequest request, CancellationToken ct) =>
+        TaskOutcomes.From(await service.ClaimAsync(User, request, ct));
 
-    [HttpPost("tasks/{taskId}/release")]
+    [HttpPost("tasks/release")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
-    public async Task<IActionResult> Release(string taskId, TaskCommandRequest request, CancellationToken ct) =>
-        TaskOutcomes.From(await service.ReleaseAsync(User, taskId, request, ct));
+    public async Task<IActionResult> Release([FromBody] TaskCommandRequest request, CancellationToken ct) =>
+        TaskOutcomes.From(await service.ReleaseAsync(User, request, ct));
 
     /// <summary>Reassign (owner or supervisor).</summary>
-    [HttpPost("tasks/{taskId}/assign")]
+    [HttpPost("tasks/assign")]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status202Accepted)]
     [ProducesResponseType(typeof(Result<object>), StatusCodes.Status413PayloadTooLarge)]
-    public async Task<IActionResult> Assign(string taskId, AssignTaskRequest request, CancellationToken ct) =>
-        TaskOutcomes.From(await service.AssignAsync(User, taskId, request, ct));
+    public async Task<IActionResult> Assign([FromBody] AssignTaskRequest request, CancellationToken ct) =>
+        TaskOutcomes.From(await service.AssignAsync(User, request, ct));
 }

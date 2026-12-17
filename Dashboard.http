@@ -225,8 +225,11 @@ Content-Type: application/json
 
 
 ### 7b. Publish it
-POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
 
 ### 7c. The requester's dashboard: the workflow they can raise, before any ticket. available is null: their role
@@ -418,8 +421,11 @@ Content-Type: application/json
 
 
 ### 9e4.
-POST {{baseUrl}}/api/v1/workflow-configurations/{{otherDraft.response.body.$.data.workflow_definition_id}}/versions/{{otherDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{otherDraft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{otherDraft.response.body.$.data.workflow_version}} }
 
 
 ### 9e5.
@@ -490,19 +496,19 @@ Content-Type: application/json
 
 
 ### 10b. Alice claims both tasks ...
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{aliceTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{aliceTasks.response.body.$.data.items[0].id}}", "expected_revision": {{aliceTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
 
 ### 10c.
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{aliceTasks.response.body.$.data.items[1].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{aliceTasks.response.body.$.data.items[1].revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{aliceTasks.response.body.$.data.items[1].id}}", "expected_revision": {{aliceTasks.response.body.$.data.items[1].revision}}, "operation_id": "{{$guid}}" }
 
 
 ### 10d. ... and approves the small one (it ends)

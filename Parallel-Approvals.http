@@ -103,8 +103,11 @@ Content-Type: application/json
 }
 
 ### 3. Publish
-POST {{baseUrl}}/api/v1/workflow-configurations/{{parallelDraft.response.body.$.data.workflow_definition_id}}/versions/{{parallelDraft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{parallelAdmin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{parallelDraft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{parallelDraft.response.body.$.data.workflow_version}} }
 
 ### 4. Start a fresh instance for each scenario (raise and submit at once)
 # @name parallelRun
@@ -124,11 +127,11 @@ Content-Type: application/json
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{bParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"expected_revision": {{bParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+{ "task_id": "{{bParallelTask.response.body.$.data.items[0].id}}", "expected_revision": {{bParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 6. Bob approves B
 # @name bAct
@@ -148,11 +151,11 @@ Content-Type: application/json
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{cParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{claraLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+{ "task_id": "{{cParallelTask.response.body.$.data.items[0].id}}", "expected_revision": {{cParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 8. Dan finds D
 # @name dParallelTask
@@ -164,11 +167,11 @@ Content-Type: application/json
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{dParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{danLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"expected_revision": {{dParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+{ "task_id": "{{dParallelTask.response.body.$.data.items[0].id}}", "expected_revision": {{dParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 9A. C approves first
 # D is cancelled: only the first approval counts (join "Any").
@@ -204,11 +207,11 @@ Content-Type: application/json
 
 
 ### Claim it (the stage's group shares the task; one member claims it)
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{eParallelTask.response.body.$.data.items[0].id}}/claim
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{"expected_revision": {{eParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
+{ "task_id": "{{eParallelTask.response.body.$.data.items[0].id}}", "expected_revision": {{eParallelTask.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}"}
 
 ### 11B. EXPECTED 403: D approves too late (D was cancelled when C approved, so Dan holds no task)
 # On a fresh instance D can win instead: run this before 9A.

@@ -53,8 +53,9 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
             if (version is not null) body["workflowVersion"] = version.Value;
             return api.PostAsync("/api/v1/workflow-configurations/get", body, actor, expected);
         }
-        static string Path(JsonNode config, string suffix = "")
-            => $"/api/v1/workflow-configurations/{config["workflowDefinitionId"]}/versions/{config["workflowVersion"]}{suffix}";
+        // validate, publish and unpublish: the version goes in the body.
+        Task<JsonNode> Act(string verb, JsonNode config, params int[] expected) => api.PostAsync($"/api/v1/workflow-configurations/{verb}",
+            new { workflowDefinitionId = (string)config["workflowDefinitionId"]!, workflowVersion = (int)config["workflowVersion"]! }, "admin", expected);
 
         // 1. No IDs: generated definition, first version, revision starts at 1. Retired fields are not exposed.
         var generated = await Save(null, null, "Generated");
@@ -102,11 +103,11 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await api.PostAsync("/api/v1/workflow-configurations", new JsonObject { ["workflowDefinitionId"] = definitionId }, "admin", 400); // configuration required
 
         // 6. Validate, then publish. Publish is idempotent; revision appends once per transition.
-        Assert.True((bool)(await api.PostAsync(Path(v1c, "/validate"), null))["valid"]!);
-        var published = await api.PostAsync(Path(v1c, "/publish"), null);
+        Assert.True((bool)(await Act("validate", v1c))["valid"]!);
+        var published = await Act("publish", v1c);
         Assert.True((bool)published["isPublished"]!);
         Assert.Equal(4L, (long)published["revision"]!);
-        Assert.Equal(4L, (long)(await api.PostAsync(Path(v1c, "/publish"), null))["revision"]!);
+        Assert.Equal(4L, (long)(await Act("publish", v1c))["revision"]!);
 
         // 7. A published version is immutable.
         await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 409);
@@ -117,7 +118,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         Assert.Equal(2, (int)(await Get(definitionId))["workflowVersion"]!);
         await Save(definitionId, null, "x", "admin", 409);
         // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
-        await api.PostAsync(Path(v1c, "/unpublish"), null, "admin", 409);
+        await Act("unpublish", v1c, 409);
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");

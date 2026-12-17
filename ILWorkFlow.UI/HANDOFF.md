@@ -35,9 +35,9 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 | `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, workflow_definition_id?, instance_number?, created_from?, created_to?, filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. scope: assigned, available, history, all |
 | `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions`, `revision`, `data`, `form`, `workflow` |
 | `POST /api/v1/instance-management/tasks/events` `{task_id, page_no?, page_size?}` | History: a page `{items:[...], page_no, page_size, total_count}` |
-| `POST /api/v1/instance-management/tasks/{id}/claim` | Body `{expected_revision, operation_id}` |
-| `POST /api/v1/instance-management/tasks/{id}/release` | Same body |
-| `POST /api/v1/instance-management/tasks/{id}/assign` | `{user_id, reason?, expected_revision, operation_id}` |
+| `POST /api/v1/instance-management/tasks/claim` | Body `{task_id, expected_revision, operation_id}` |
+| `POST /api/v1/instance-management/tasks/release` | Same body |
+| `POST /api/v1/instance-management/tasks/assign` | `{task_id, user_id, reason?, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/actions` | Press a stage button: `{instance_number, action_key, remark?, row_version}`. The instance number is the task's `reference`; read `row_version` with `POST /api/v1/workflow-instances/get` first. Returns the instance (200). |
 | `POST /api/v1/instance-management/task-filters` `{workflow_definition_id}` | `{scopes, statuses, operators (all enum names), attributes: [{attribute_key, display_name, data_type, operators}]}` |
 | `POST /api/v1/instance-management/dashboard-count` `{scope: Mine\|All, workflow_definition_id}` | `{workflows: [{workflow_definition_id, workflow_name, available_count (null: role cannot claim), pending_count, completed_count}]}`; mine also lists every workflow the caller can raise |

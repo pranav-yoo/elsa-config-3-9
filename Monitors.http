@@ -108,8 +108,11 @@ Content-Type: application/json
 }
 
 ### 2. Publish
-POST {{baseUrl}}/api/v1/workflow-configurations/{{draft.response.body.$.data.workflow_definition_id}}/versions/{{draft.response.body.$.data.workflow_version}}/publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
 ### 3. EXPECTED 403: the outsider is a Requester but not in "Claim requesters"
 # @expect 403
@@ -176,11 +179,11 @@ Content-Type: application/json
 
 ### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
 # @expect 403
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/assign
+POST {{baseUrl}}/api/v1/instance-management/tasks/assign
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "try" }
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "try" }
 
 ### 9b. Task A as the Supervisor sees it (for the current revision)
 # @name taskA
@@ -192,11 +195,11 @@ Content-Type: application/json
 
 ### 10. The Supervisor assigns task A to alice
 # @name assignToAlice
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/assign
+POST {{baseUrl}}/api/v1/instance-management/tasks/assign
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{taskA.response.body.$.data.revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "Alice knows this customer" }
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{taskA.response.body.$.data.revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "Alice knows this customer" }
 
 ### 11. EXPECTED 403: the Supervisor cannot approve it: only the reviewer holding the stage's task presses its buttons
 # @expect 403
@@ -207,11 +210,11 @@ Content-Type: application/json
 { "instance_number": "{{startTicket.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{startTicket.response.body.$.data.row_version}} }
 
 ### 12. The Supervisor releases it: the task goes back to alice's group
-POST {{baseUrl}}/api/v1/instance-management/tasks/{{ticketTasks.response.body.$.data.items[0].id}}/release
+POST {{baseUrl}}/api/v1/instance-management/tasks/release
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "expected_revision": {{assignToAlice.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
+{ "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{assignToAlice.response.body.$.data.task.revision}}, "operation_id": "{{$guid}}" }
 
 ### 13. EXPECTED 404: the outsider cannot read the task
 # @expect 404
