@@ -15,7 +15,6 @@ using ILWorkFlow.Infrastructure.Identity;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using ILWorkFlow.Infrastructure.Workflows;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 
@@ -33,7 +32,7 @@ public static class DependencyInjection
         services.AddElsaEngine(configuration, environment, connectionString);
         services.AddApplicationDatabase(connectionString);
         services.AddTaskServices();
-        services.AddIdentityAdapters(configuration);
+        services.AddIdentityAdapters();
 
         services.AddSingleton<WorkflowDefinitionBuilder>();
         services.AddScoped<IWorkflowConfigurationVersionInfra, Services.WorkflowConfigurationVersionInfra>();
@@ -63,7 +62,7 @@ public static class DependencyInjection
             elsa.UseIdentity(identity =>
                 {
                     // Elsa Identity only stores users (password hashes) and roles; it does not authenticate requests:
-                    // UserTokenAuthentication (the company token's email) does. User Tasks has its own storage below.
+                    // CallerAuthentication (the company token's email via IILAuthNUser) does. User Tasks has its own storage below.
                     identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
                     // A local admin account exists in Development only; production callers come with the company token.
                     if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
@@ -91,6 +90,8 @@ public static class DependencyInjection
     {
         // Elsa 3.10's defaults are singletons that capture the root provider, but these services need scoped runtime services.
         services.AddScoped<IUserTaskNotificationSink, DefaultUserTaskNotificationSink>();
+        // Elsa User Tasks protects invitation tokens with it; ASP.NET authentication used to register it for us.
+        services.AddDataProtection();
         services.AddScoped<DefaultUserTaskWorkflowResumer>();
         services.AddScoped<SiblingTaskFinalizer>();
         services.AddScoped<IUserTaskWorkflowResumer>(sp => sp.GetRequiredService<SiblingTaskFinalizer>());
@@ -103,16 +104,15 @@ public static class DependencyInjection
         services.AddScoped<Elsa.Persistence.EFCore.IEntityModelCreatingHandler, UserTaskPostgreSqlModel>();
     }
 
-    private static void AddIdentityAdapters(this IServiceCollection services, IConfiguration configuration)
+    private static void AddIdentityAdapters(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
-        services.AddUserTokenAuthentication(configuration);
+        services.AddScoped<ElsaUserPrincipal>(); // IILAuthNUser itself is registered by the company auth package
         services.AddScoped<IUserTokenIssuer, UserTokenIssuer>();
         services.AddScoped<ITaskPermissions, TaskPermissions>();
-        // Member groups: the tables, the "groups" claim Elsa matches tasks against, and the group and user APIs.
+        // Member groups: the tables behind the "groups" claim Elsa matches tasks against, and the group and user APIs.
         services.AddScoped<MemberGroups>();
         services.AddScoped<IMemberGroups>(sp => sp.GetRequiredService<MemberGroups>());
-        services.AddScoped<IClaimsTransformation, GroupClaims>();
         services.AddScoped<IAttributeConfigurationLookup, Services.AttributeConfigurationLookup>();
         services.AddScoped<IDevAttributeConfigurationSeed, Services.DevAttributeConfigurationSeed>();
         services.AddScoped<IUserTaskParticipantDirectory, IdentityParticipantDirectory>();

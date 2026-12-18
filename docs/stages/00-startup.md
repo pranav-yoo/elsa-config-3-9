@@ -45,8 +45,7 @@ builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCo
 ```
 ExceptionHandlingMiddleware   turns thrown exceptions into 4xx responses          → stage 8
 UseRouting
-UseAuthentication             the company token (its email claim)                  → stage 8
-UseAuthorization
+CallerAuthentication          IILAuthNUser email → Elsa user (401), [ConfiguratorOnly] (403) → stage 8
 WorkflowRequestGuard          tenant rule                                          → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware
 UseSwagger + UseSwaggerUI + "/" redirect   (Development; Swashbuckle, snake_case from our JSON options)

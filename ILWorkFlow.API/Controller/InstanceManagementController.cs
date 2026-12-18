@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Infrastructure.Persistence.UserTasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -17,12 +16,11 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/instance-management")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
+[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by CallerAuthentication before any controller runs
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
 public sealed class InstanceManagementController(TaskService service, WorkflowInstanceService instances) : ControllerBase
 {
     /// <summary>Press one of the current stage's buttons (the approver holding its task) on the submitted data.</summary>

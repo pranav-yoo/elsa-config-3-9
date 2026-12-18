@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ILWorkFlow.Infrastructure.Groups;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -11,12 +10,12 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/groups")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
+[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by CallerAuthentication before any controller runs
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
+[ConfiguratorOnly]
 public sealed class GroupsController(GroupService groups) : ControllerBase
 {
     /// <summary>Create a group (no id), or edit, add/remove users, or soft-delete one (with id). Configurators only.</summary>

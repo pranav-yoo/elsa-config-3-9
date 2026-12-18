@@ -26,8 +26,9 @@ Legend:
   they would become 500s. Change them:
   - `throw new ArgumentException("configuration is required.")` → `throw Errors.Validation("configuration is required.", "configuration")`
   - `throw new InvalidOperationException("Attribute configuration is frozen ...")` → `throw Errors.Conflict(ErrorCode.Conflict, "Attribute configuration is frozen ...")`
-- Remove the office `ActorContext` / `ActorContextMiddleware`. This engine reads the caller from the company token's `email`
-  claim (`Infrastructure/Authentication/UserTokenAuthentication.cs`, `Infrastructure/Authorization/Caller.cs`); see
+- Remove the office `ActorContext` / `ActorContextMiddleware`. This engine reads the caller's email from the company package's
+  `IILAuthNUser` (`API/Middleware/CallerAuthentication.cs`, `Infrastructure/Authentication/ElsaUserPrincipal.cs`,
+  `Infrastructure/Authorization/Caller.cs`); see
   "Authentication" below.
 
 ### Authentication
@@ -35,16 +36,16 @@ Legend:
 The company gateway authenticates; this API only reads **who** is calling. Elsa's own authentication is not used (no
 `UseDefaultAuthentication`, no `Identity:Tokens`, no signing key).
 
-1. **The gateway's token must carry the user's email** in a claim. The API reads the claim named
-   `UserTokenAuthentication.EmailClaim` (`"email"`); if the office token calls it something else (for example
-   `company_email`), change that one constant. The Development login uses the same constant.
+1. **The company auth package supplies the email**: `CallerAuthentication` calls `IILAuthNUser.GetEmail()`. Reference
+   the package, add its `using` in `CallerAuthentication.cs`, and register `IILAuthNUser` the way the office does. No
+   ASP.NET authentication or authorization package is used.
 2. **That email must be an Elsa user's name.** Users saved through `POST /api/v1/users` already are (their email is their
    login). Users created before that keep their old login until re-saved once with `emp_id` and `email`; until then their
    token returns 401.
 3. **The API must be reachable only through the gateway.** It does not check token signatures (the gateway does), so a
    direct caller could claim any email.
-4. **Optional checks** in `appsettings.json` under `UserToken`: `Issuer` and `Audience` (checked when set) and
-   `RequireExpiration` (default `true`: keep it; Development turns it off only for quick local tests).
+4. **Access rules** are attributes read by `CallerAuthentication`: every `/api` endpoint needs a user unless marked
+   `[AnonymousEndpoint]`; `[ConfiguratorOnly]` answers 403 to non-configurators.
 5. **Skip the Development login**: `API/Controller/AuthController.cs`, `Infrastructure/Authentication/UserTokenIssuer.cs`,
    `Infrastructure/Interface/IUserTokenIssuer.cs` and `Contracts/Users/TokenContracts.cs`, and remove
    `services.AddScoped<IUserTokenIssuer, UserTokenIssuer>()` from `DependencyInjection.cs`.
@@ -103,8 +104,8 @@ provider runs them, and Infrastructure cannot reference Application.
 | `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`, includes `AddSwaggerGen`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`). If an earlier copy brought `SwaggerSnakeCase.cs`, delete it. |
 | `Program.cs` | **Merge**: |
 | | • registrations: `AddApplication()`, `AddInfrastructure(...)`, `AddApi()`; |
-| | • pipeline order: `ExceptionHandlingMiddleware`, `UseRouting`, `UseAuthentication`, `UseAuthorization`, `WorkflowRequestGuard`, `UseWorkflows`, `UseSwagger`/`UseSwaggerUI` (Development), `MapControllers`. No `MapWorkflowsApi`; |
-| | • the startup check for `Identity:Admin:Password` (Development). Elsa's authentication (`UseDefaultAuthentication`) and `Identity:Tokens` are not used: the company token's `email` claim identifies the user (`UserTokenAuthentication.EmailClaim`). |
+| | • pipeline order: `ExceptionHandlingMiddleware`, `UseRouting`, `CallerAuthentication`, `WorkflowRequestGuard`, `UseWorkflows`, `UseSwagger`/`UseSwaggerUI` (Development), `MapControllers`. No `MapWorkflowsApi`; |
+| | • the startup check for `Identity:Admin:Password` (Development). Elsa's authentication (`UseDefaultAuthentication`) and `Identity:Tokens` are not used: `IILAuthNUser.GetEmail()` identifies the user (`CallerAuthentication`). |
 | | Keep the office NLog setup; our code logs through `ILogger`. |
 | `appsettings.json` | **Merge** the keys: `ConnectionStrings:Elsa`, `Identity:Admin:UserName`, `Http:BaseUrl`, `Http:BasePath`, `Kafka` (`Enabled`, `BootstrapServers`, `Topic`, `GroupId`; SASL under `Kafka:Client` in Confidential.json) (drop `ElsaApi:Enabled` and `SwaggerPreview` if an earlier copy added them). Secrets (`Identity:Admin:Password`, Development only) go in `Confidential.json` or user-secrets, never in git. |
 | `Samples/attribute-configuration.json` | Optional (used by the unit tests) |

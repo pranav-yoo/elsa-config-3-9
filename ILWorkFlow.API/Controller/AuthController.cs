@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -9,7 +8,7 @@ namespace ILWorkFlow.API.Controller;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/auth")]
 [Produces("application/json")]
-[AllowAnonymous]
+[AnonymousEndpoint]
 public sealed class AuthController(IUserTokenIssuer issuer, IWebHostEnvironment environment) : ControllerBase
 {
     /// <summary>A bearer token for a user's login (their email) and password.</summary>

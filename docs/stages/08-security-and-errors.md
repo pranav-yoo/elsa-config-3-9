@@ -4,13 +4,14 @@
 
 | Token | Where it comes from | Handled by |
 |---|---|---|
-| Company token | Validated by the company gateway in front of this API (the signature is not checked again here); carries the user's email in the `email` claim (`UserTokenAuthentication.EmailClaim`), matched, lowercased, against the Elsa user name | `UserTokenAuthentication` (the only scheme; Elsa's authentication is not used) |
-| Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development): the same shape, unsigned (`UserTokenIssuer`) | `UserTokenAuthentication` |
+| Company token | Validated by the company gateway in front of this API (the signature is not checked again here); the company package's `IILAuthNUser.GetEmail()` gives the user's email, matched, lowercased, against the Elsa user name | `CallerAuthentication` (the only check; no ASP.NET authentication/authorization package, no Elsa authentication) |
+| Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development): an unsigned JWT with an `email` claim (`UserTokenIssuer`) | `CallerAuthentication` |
 
-`UserTokenAuthentication` has two parts:
-- `AddUserTokenAuthentication`: registers the `UserToken` scheme as the default. It reads the token without checking its signature: the gateway did that, so the API must only be reachable through the gateway.
-- `UseElsaUserClaimsAsync`: finds the Elsa user and **replaces** the token's claims with that user's ID, roles and permissions.
-  Roles or "admin" claims inside the token are ignored.
+`CallerAuthentication` (`API/Middleware`), on every `/api` request with an endpoint:
+- `[AnonymousEndpoint]`: skipped (the Development login only).
+- Otherwise `ElsaUserPrincipal.FindAsync(IILAuthNUser.GetEmail())` finds the Elsa user and builds the request's claims from it:
+  ID, roles, permissions, member groups. No email or no such user: 401. Roles or "admin" claims inside the token are ignored.
+- `[ConfiguratorOnly]` on the controller or action: 403 unless `Caller.IsConfigurator`.
 
 ## What they may do: permissions
 

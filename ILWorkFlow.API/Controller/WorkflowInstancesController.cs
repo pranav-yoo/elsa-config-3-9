@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.WorkflowInstances;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -11,12 +10,11 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/workflow-instances")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
+[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by CallerAuthentication before any controller runs
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
 public sealed class WorkflowInstancesController(WorkflowInstanceService instances) : ControllerBase
 {
     /// <summary>save_type DRAFT keeps unsubmitted changes (no checks); SUBMIT commits them (mandatory attributes checked): the

@@ -107,16 +107,19 @@ Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/
 The company gateway checks every token; this API only finds out **who** is calling:
 
 ```
-Authorization: Bearer <company token>  →  its "email" claim  →  the Elsa user whose name is that email  →  id, role, permissions, groups
+Authorization: Bearer <company token>  →  IILAuthNUser.GetEmail()  →  the Elsa user whose name is that email  →  id, role, permissions, groups
 ```
 
-- The claim name is `UserTokenAuthentication.EmailClaim` (`"email"`). If the company token names it differently, change
-  that one constant.
-- No user with that email: 401. Roles, permissions and groups always come from that user; other claims in the token
-  (roles, "admin") are ignored.
+- `API/Middleware/CallerAuthentication.cs` is the only authentication and authorization. No ASP.NET authentication or
+  authorization package is used (no JwtBearer, no `[Authorize]`, no policies).
+- `IILAuthNUser` comes from the company's private auth package: add that package, its `using` in
+  `CallerAuthentication.cs`, and its registration. The build fails until then.
+- No email, or no user with that email: 401. Roles, permissions and groups always come from that user; other claims in
+  the token (roles, "admin") are ignored.
+- Every `/api` endpoint needs a user unless marked `[AnonymousEndpoint]`; `[ConfiguratorOnly]` endpoints answer 403 to
+  everyone but configurators (`Caller.IsConfigurator`).
 - Elsa's own authentication is not used (no Elsa login tokens, no signing key).
 - The API does **not** check the token's signature (the gateway did), so it must only be reachable through the gateway.
-- Optional `UserToken` settings: `Issuer` and `Audience` (checked when set), `RequireExpiration` (default `true`).
 - Development only: `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }` returns a token of the same
   shape (unsigned) for the samples and Swagger; it answers 404 elsewhere.
 - A user created before emails became logins gets 401 until re-saved once with `emp_id` and `email`.

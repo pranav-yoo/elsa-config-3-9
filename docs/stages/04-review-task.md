@@ -28,7 +28,7 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 |---|---|
 | `Title` | Stage title (or "Correct and resubmit: …", stage 5) |
 | `CandidateGroups` | The resolved groups (`AssignmentResolver`); their members may claim the task |
-| `MembershipResolutionMode` | `Live`: Elsa matches the user's `groups` claims (added by `GroupClaims` on every request) |
+| `MembershipResolutionMode` | `Live`: Elsa matches the user's `groups` claims (added by `ElsaUserPrincipal` on every request) |
 | `Assignee` / `CandidateUsers` | The person round robin or best available picked (or the requester, for a correction) |
 | `Tags` | `observe:<group>` and `supervise:<group>`: read by `TaskAccessPolicy` to let observers read and supervisors assign, release and cancel |
 | `Reference` | The ticket's `correlationId` |

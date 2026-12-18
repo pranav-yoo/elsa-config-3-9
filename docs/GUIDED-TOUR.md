@@ -77,12 +77,13 @@ Then run the samples: each `.http` file in the repository root is a working stor
 ### 4.2 Who is calling
 The company gateway checks every token before it reaches this API. This API only asks: **which user is it?**
 ```
-token → email claim → Elsa user whose name is that email → that user's id, role, permissions, groups
+token → IILAuthNUser.GetEmail() → Elsa user whose name is that email → that user's id, role, permissions, groups
 ```
-- `Authentication/UserTokenAuthentication.cs` is the only authentication (Elsa's own is switched off). It reads the claim
-  named `EmailClaim` (`"email"`; change that one constant if the company token names it differently), lowercases it, and
-  finds the Elsa user with that name. No such user: 401. Every other claim in the token (roles, "admin") is ignored.
-- It then builds the request's claims from that user: id, role, permissions, and (`Groups/GroupClaims.cs`) member groups.
+- `API/Middleware/CallerAuthentication.cs` is the only authentication and authorization (no ASP.NET auth packages,
+  Elsa's own is switched off). It asks the company package's `IILAuthNUser` for the email, and
+  `Authentication/ElsaUserPrincipal.cs` lowercases it and finds the Elsa user with that name. No such user: 401. Every
+  other claim in the token (roles, "admin") is ignored. `[ConfiguratorOnly]` endpoints answer 403 to non-configurators.
+- `ElsaUserPrincipal` builds the request's claims from that user: id, role, permissions, and member groups (`GroupClaims.Type`).
 - `Authorization/Caller.cs` reads those claims back: `Caller.From(User)` gives `Id`, `Tenant`, `Groups`, and helpers like
   `Can("user-tasks", "claim")` and `IsConfigurator`. Every service starts with it.
 - The signature is **not** checked here (the gateway did), so the API must only be reachable through the gateway.
@@ -211,7 +212,6 @@ services, except `ElsaTaskQuery` (hard part 4).
   that checks it.
 - **A new column**: append a new changeset to its file in `changelog-files/` (never edit one that has already run), add
   the property to the entity and its column name in `WorkFlowDbContext.OnModelCreating`.
-- **The company token names the email claim differently**: change `UserTokenAuthentication.EmailClaim`; nothing else.
 - **A new rule or check**: put it in the feature's validator (`Application/Validator/...`) so the error comes back as a 400
   with the field name.
 - **Then verify** (see `CLAUDE.md`): `dotnet build ILWorkFlow.slnx --no-incremental`, `dotnet test ILWorkFlow.UnitTests`,

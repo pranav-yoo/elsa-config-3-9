@@ -33,8 +33,7 @@ app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("Applic
 // Order matters: each middleware runs for every request, top to bottom.
 app.UseMiddleware<ExceptionHandlingMiddleware>(); // turns every thrown error into a Result body (4xx, or 500 for the unexpected)
 app.UseRouting();
-app.UseAuthentication();
-app.UseAuthorization();
+app.UseMiddleware<CallerAuthentication>();     // company token email -> Elsa user (401), configurator-only endpoints (403)
 app.UseMiddleware<WorkflowRequestGuard>();       // tenant check
 app.UseWorkflows();
 if (app.Environment.IsDevelopment())

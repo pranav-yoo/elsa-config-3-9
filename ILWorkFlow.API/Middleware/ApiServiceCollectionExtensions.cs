@@ -48,8 +48,6 @@ public static class ApiServiceCollectionExtensions
             options.AddSecurityRequirement(document => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] });
         });
 
-        services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
-            policy.RequireAuthenticatedUser().RequireAssertion(context => Caller.From(context.User).IsConfigurator)));
         return services;
     }
 }

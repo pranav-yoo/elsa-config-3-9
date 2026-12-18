@@ -1,12 +1,12 @@
+using System.Buffers.Text;
+using System.Text.Json;
 using Elsa.Identity.Contracts;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace ILWorkFlow.Infrastructure.Authentication;
 
-/// <summary>Development-only login for the samples and tests: checks the password against the Elsa user, then returns a token
-/// shaped like the company gateway's (the <see cref="UserTokenAuthentication.EmailClaim"/> claim and an expiry). It is not
-/// signed: the API never checks signatures, the gateway does.</summary>
+/// <summary>Development-only login for the samples and tests: checks the password against the Elsa user, then returns an
+/// unsigned JWT ("alg": "none") carrying the user's "email" and an expiry, shaped like the company gateway's token so the
+/// company package's IILAuthNUser.GetEmail() can read it. The API never checks signatures, the gateway does.</summary>
 public sealed class UserTokenIssuer(IUserCredentialsValidator credentials) : IUserTokenIssuer
 {
     public async Task<string?> IssueAsync(string name, string password, CancellationToken ct)
@@ -15,10 +15,11 @@ public sealed class UserTokenIssuer(IUserCredentialsValidator credentials) : IUs
         var user = await credentials.ValidateAsync(name.Trim(), password, ct);
         if (user is null && name.Trim() != name.Trim().ToLowerInvariant())
             user = await credentials.ValidateAsync(name.Trim().ToLowerInvariant(), password, ct);
-        return user is null ? null : new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-        {
-            Claims = new Dictionary<string, object> { [UserTokenAuthentication.EmailClaim] = user.Name },
-            Expires = DateTime.UtcNow.AddHours(1)
-        });
+        if (user is null) return null;
+
+        var payload = new Dictionary<string, object> { ["email"] = user.Name, ["exp"] = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds() };
+        return $"{Part(new Dictionary<string, object> { ["alg"] = "none", ["typ"] = "JWT" })}.{Part(payload)}.";
     }
+
+    private static string Part(object value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
 }
