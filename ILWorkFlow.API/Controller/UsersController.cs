@@ -10,16 +10,15 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/users")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by CallerAuthentication before any controller runs
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
+[AnonymousEndpoint] // no Elsa-user check: a caller whose email is not a user yet can still create users
 public sealed class UsersController(UserService users) : ControllerBase
 {
-    /// <summary>Create a user (no id), or edit or delete one (with id). Configurators only.</summary>
+    /// <summary>Create a user (no id), or edit or delete one (with id). Open to any caller.</summary>
     [HttpPost]
-    [ConfiguratorOnly]
     [ProducesResponseType(typeof(Result<UserSummary>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveUserRequest request, CancellationToken ct) =>
         await users.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "User deleted.");

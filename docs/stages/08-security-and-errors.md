@@ -8,7 +8,8 @@
 | Development token | `POST /api/v1/auth/token` with the user's email and password (`AuthController`, 404 outside Development): an unsigned JWT with an `email` claim (`UserTokenIssuer`) | `CallerAuthentication` |
 
 `CallerAuthentication` (`API/Middleware`), on every `/api` request with an endpoint:
-- `[AnonymousEndpoint]`: skipped (the Development login only).
+- `[AnonymousEndpoint]` (the Development login, `/api/v1/users`): no 401; the user is still filled in when the token's
+  email matches one, else the caller is anonymous. Saving users is open to anyone; listing them still checks permissions.
 - Otherwise `ElsaUserPrincipal.FindAsync(IILAuthNUser.GetEmail())` finds the Elsa user and builds the request's claims from it:
   ID, roles, permissions, member groups. No email or no such user: 401. Roles or "admin" claims inside the token are ignored.
 - `[ConfiguratorOnly]` on the controller or action: 403 unless `Caller.IsConfigurator`.

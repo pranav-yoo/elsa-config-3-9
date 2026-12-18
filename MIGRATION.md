@@ -45,7 +45,7 @@ The company gateway authenticates; this API only reads **who** is calling. Elsa'
 3. **The API must be reachable only through the gateway.** It does not check token signatures (the gateway does), so a
    direct caller could claim any email.
 4. **Access rules** are attributes read by `CallerAuthentication`: every `/api` endpoint needs a user unless marked
-   `[AnonymousEndpoint]`; `[ConfiguratorOnly]` answers 403 to non-configurators.
+   `[AnonymousEndpoint]` (the Development login and `/api/v1/users`); `[ConfiguratorOnly]` answers 403 to non-configurators.
 5. **Skip the Development login**: `API/Controller/AuthController.cs`, `Infrastructure/Authentication/UserTokenIssuer.cs`,
    `Infrastructure/Interface/IUserTokenIssuer.cs` and `Contracts/Users/TokenContracts.cs`, and remove
    `services.AddScoped<IUserTokenIssuer, UserTokenIssuer>()` from `DependencyInjection.cs`.

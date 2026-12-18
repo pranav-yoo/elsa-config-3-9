@@ -9,7 +9,8 @@ namespace ILWorkFlow.API.Middleware;
 /// the company token's email (<c>IILAuthNUser.GetEmail()</c>) must name an Elsa user, else 401; that user's claims
 /// become <c>HttpContext.User</c>; endpoints marked <see cref="ConfiguratorOnlyAttribute"/> answer 403 to non-configurators.
 /// Every /api endpoint needs a user unless marked <see cref="AnonymousEndpointAttribute"/>, so a forgotten attribute
-/// fails closed. Runs after UseRouting (it reads the endpoint's attributes).
+/// fails closed; on those the user is still filled in when the token's email matches one, else the caller is anonymous.
+/// Runs after UseRouting (it reads the endpoint's attributes).
 /// </summary>
 public sealed class CallerAuthentication(RequestDelegate next)
 {
@@ -17,15 +18,21 @@ public sealed class CallerAuthentication(RequestDelegate next)
     {
         var endpoint = http.GetEndpoint();
         // No endpoint: let routing answer 404.
-        if (endpoint is null || !http.Request.Path.StartsWithSegments("/api") || endpoint.Metadata.GetMetadata<AnonymousEndpointAttribute>() is not null)
+        if (endpoint is null || !http.Request.Path.StartsWithSegments("/api"))
         {
             await next(http);
             return;
         }
 
-        if (await elsaUser.FindAsync(authUser.GetEmail(), http.RequestAborted) is not { } principal)
+        var anonymous = endpoint.Metadata.GetMetadata<AnonymousEndpointAttribute>() is not null;
+        // Anonymous endpoints without a token (the Development login) never ask the company package for an email.
+        var principal = anonymous && !http.Request.Headers.Authorization.Any()
+            ? null
+            : await elsaUser.FindAsync(authUser.GetEmail(), http.RequestAborted);
+        if (principal is null)
         {
-            await ApiResultHelper.WriteErrorAsync(http, StatusCodes.Status401Unauthorized, "unauthorized", "The token's email does not match a user.");
+            if (anonymous) await next(http);
+            else await ApiResultHelper.WriteErrorAsync(http, StatusCodes.Status401Unauthorized, "unauthorized", "The token's email does not match a user.");
             return;
         }
 
@@ -37,7 +44,7 @@ public sealed class CallerAuthentication(RequestDelegate next)
     }
 }
 
-/// <summary>Callable without a company token (the Development login only).</summary>
+/// <summary>Callable by anyone: no Elsa user needed (the Development login, and /users so the first users can be created).</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class AnonymousEndpointAttribute : Attribute;
 

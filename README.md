@@ -118,6 +118,8 @@ Authorization: Bearer <company token>  →  IILAuthNUser.GetEmail()  →  the El
   the token (roles, "admin") are ignored.
 - Every `/api` endpoint needs a user unless marked `[AnonymousEndpoint]`; `[ConfiguratorOnly]` endpoints answer 403 to
   everyone but configurators (`Caller.IsConfigurator`).
+- `/api/v1/users` is `[AnonymousEndpoint]`: anyone can create, edit or delete users, so the first users can be made
+  before their email is an Elsa user. Listing users still needs a configurator or a user who may assign tasks.
 - Elsa's own authentication is not used (no Elsa login tokens, no signing key).
 - The API does **not** check the token's signature (the gateway did), so it must only be reachable through the gateway.
 - Development only: `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }` returns a token of the same
