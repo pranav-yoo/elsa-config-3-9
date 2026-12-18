@@ -7,7 +7,6 @@
     <PackageReference Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.10.3" />
     <PackageReference Include="Elsa.Http" Version="3.10.3" />
     <PackageReference Include="Elsa.Identity" Version="3.10.3" />
-    <PackageReference Include="Elsa.Workflows.Api" Version="3.10.3" />
     <PackageReference Include="Elsa.UserTasks" Version="3.10.3" />
     <PackageReference Include="Elsa.UserTasks.Persistence.EFCore.PostgreSql" Version="3.10.3" />
   </ItemGroup>
