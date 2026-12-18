@@ -54,7 +54,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
             task = await HolderTaskAsync(user, me, row, ct);
         }
 
-        var configuration = await attributeConfigurations.GetPayloadAsync(row.WorkFlowDefinitionId, row.AttributeConfigVersion, ct);
+        var configuration = await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct);
         await new InstanceDataValidator(configuration, submit).ValidateAndThrowAsync(request.Data ?? [], ct);
         var values = InstanceData.Values(request.Data);
         var data = JsonSerializer.Serialize(request.Data ?? [], Json);
@@ -79,7 +79,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         Touch(row);
         var submission = Audit(row, me, setup, task, WorkflowInstanceInfra.SubmitAction, null, callsElsa);
         // Kafka off: the audit and search rows commit with the data. Kafka on: they are published after the step (below).
-        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkFlowDefinitionId, row.AttributeConfigVersion, replaceIndex: true, ct);
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: true, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -113,7 +113,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
         // The submitted data must still be complete: the action routes on it.
         var current = JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, Json) ?? [];
-        await new InstanceDataValidator(await attributeConfigurations.GetPayloadAsync(row.WorkFlowDefinitionId, row.AttributeConfigVersion, ct), submit: true)
+        await new InstanceDataValidator(await attributeConfigurations.GetPayloadAsync(row.WorkflowDefinitionId, row.AttributeConfigVersion, ct), submit: true)
             .ValidateAndThrowAsync(current, ct);
         var values = InstanceData.Values(current);
         var routingAttributes = InstanceData.ForElsa(setup.Attributes, values);
@@ -121,7 +121,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
         Touch(row);
         var submission = Audit(row, me, setup, task, action.ActionKey, request.Remark, toElsa: true);
-        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkFlowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
@@ -174,7 +174,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
                 throw new DomainException(ErrorCode.ServiceUnavailable, "The workflow engine did not stop the run; nothing was changed. Try again later.");
             submission.ElsaSyncStatus = SyncStatus.Done;
         }
-        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkFlowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
+        if (!audits.UsesKafka) await audits.AddAsync(submission, row.WorkflowDefinitionId, row.AttributeConfigVersion, replaceIndex: false, ct);
         await instances.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex: false), ct);
@@ -295,7 +295,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     }
 
     private static WorkflowInstanceResponse ToResponse(WorkflowInstanceRecord row) => new(
-        row.InstanceNumber, row.WorkFlowDefinitionId, row.WorkflowVersion, row.AttributeConfigVersion, row.ElsaInstanceId, row.Status,
+        row.InstanceNumber, row.WorkflowDefinitionId, row.WorkflowVersion, row.AttributeConfigVersion, row.ElsaInstanceId, row.Status,
         row.CurrentStageKey, JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, Json) ?? [],
         row.DraftData is null ? null : JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.DraftData, Json),
         row.RowVersion, row.CreatedBy, row.CreatedAt, row.UpdatedAt);

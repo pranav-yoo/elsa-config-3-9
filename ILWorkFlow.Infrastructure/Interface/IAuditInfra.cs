@@ -44,7 +44,7 @@ public sealed record AuditMessage(
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static AuditMessage From(StageSubmission submission, WorkflowInstanceRecord row, bool replaceIndex) => new(
-        submission.InstanceNumber, submission.RowVersion ?? row.RowVersion, row.WorkFlowDefinitionId, row.AttributeConfigVersion,
+        submission.InstanceNumber, submission.RowVersion ?? row.RowVersion, row.WorkflowDefinitionId, row.AttributeConfigVersion,
         submission.SubmissionStageKey, submission.NextStageKeys, submission.SubmissionAction, submission.SubmissionRemark,
         submission.SubmittedBy, submission.SubmittedByGroup, submission.SubmittedPayload, submission.ElsaSyncStatus, submission.CreatedAt,
         replaceIndex);

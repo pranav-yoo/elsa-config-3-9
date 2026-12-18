@@ -14,11 +14,11 @@ public sealed class DevAttributeConfigurationSeed(WorkFlowDbContext db) : IDevAt
             throw Errors.Validation("work_flow_definition_id, attr_config_version_id (> 0) and configuration are required.");
 
         var row = await db.AttributeConfigurations.SingleOrDefaultAsync(
-            x => x.WorkFlowDefinitionId == request.WorkFlowDefinitionId && x.AttrConfigVersionId == request.AttrConfigVersionId, ct);
+            x => x.WorkflowDefinitionId == request.WorkFlowDefinitionId && x.AttrConfigVersionId == request.AttrConfigVersionId, ct);
         if (row is null)
             db.AttributeConfigurations.Add(row = new AttributeConfiguration
             {
-                WorkFlowDefinitionId = request.WorkFlowDefinitionId, AttrConfigVersionId = request.AttrConfigVersionId.Value,
+                WorkflowDefinitionId = request.WorkFlowDefinitionId, AttrConfigVersionId = request.AttrConfigVersionId.Value,
                 CreatedAt = DateTimeOffset.UtcNow, CreatedBy = by,
             });
         else

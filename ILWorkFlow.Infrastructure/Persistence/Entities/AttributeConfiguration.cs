@@ -4,7 +4,7 @@ namespace ILWorkFlow.Infrastructure.Persistence.Entities;
 public class AttributeConfiguration
 {
     public long Id { get; set; }
-    public string WorkFlowDefinitionId { get; set; } = default!;
+    public string WorkflowDefinitionId { get; set; } = default!;
     public int AttrConfigVersionId { get; set; }
     public string Status { get; set; } = "ACTIVE";
     public long Revision { get; set; } = 1;

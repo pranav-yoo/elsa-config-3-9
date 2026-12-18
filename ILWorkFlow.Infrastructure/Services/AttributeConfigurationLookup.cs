@@ -19,7 +19,7 @@ public sealed class AttributeConfigurationLookup(WorkFlowDbContext db) : IAttrib
     public async Task<AttributeConfigurationPayload?> FindPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct)
     {
         var json = await db.AttributeConfigurations.AsNoTracking()
-            .Where(x => x.WorkFlowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
+            .Where(x => x.WorkflowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
             .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
         return json is null ? null : JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, Json);
     }

@@ -42,8 +42,8 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
         modelBuilder.Entity<DashboardLayoutRecord>(row =>
         {
             row.ToTable("dashboard_layouts", Schema);
-            row.HasKey(x => new { x.WorkFlowDefinitionId, x.AttrConfigVersionId }).HasName("pk_dashboard_layouts");
-            row.Property(x => x.WorkFlowDefinitionId).HasColumnName("workflow_definition_id");
+            row.HasKey(x => new { x.WorkflowDefinitionId, x.AttrConfigVersionId }).HasName("pk_dashboard_layouts");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
             row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
             row.Property(x => x.AttributeKeys).HasColumnName("attribute_keys");
             row.Property(x => x.UpdatedBy).HasColumnName("updated_by");
@@ -103,7 +103,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.ToTable("attribute_configuration", Schema);
             row.HasKey(x => x.Id).HasName("pk_attribute_configuration");
             row.Property(x => x.Id).HasColumnName("id");
-            row.Property(x => x.WorkFlowDefinitionId).HasColumnName("workflow_definition_id").HasMaxLength(200);
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id").HasMaxLength(200);
             row.Property(x => x.AttrConfigVersionId).HasColumnName("attr_config_version_id");
             row.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
             row.Property(x => x.Frozen).HasColumnName("frozen");
@@ -122,7 +122,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.Property(x => x.InstanceNumber).HasColumnName("instance_number").ValueGeneratedNever();
             row.Property(x => x.TenantId).HasColumnName("tenant_id");
             row.Property(x => x.ElsaInstanceId).HasColumnName("elsa_instance_id");
-            row.Property(x => x.WorkFlowDefinitionId).HasColumnName("workflow_definition_id");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
             row.Property(x => x.WorkflowVersion).HasColumnName("workflow_version");
             row.Property(x => x.DefinitionVersionId).HasColumnName("definition_version_id");
             row.Property(x => x.AttributeConfigVersion).HasColumnName("attribute_config_version");
@@ -164,7 +164,7 @@ public sealed class WorkFlowDbContext(DbContextOptions<WorkFlowDbContext> option
             row.ToTable("instance_search_index", Schema);
             row.HasKey(x => new { x.InstanceNumber, x.AttrKey }).HasName("pk_instance_search_index");
             row.Property(x => x.InstanceNumber).HasColumnName("instance_number");
-            row.Property(x => x.WorkFlowDefinitionId).HasColumnName("workflow_definition_id");
+            row.Property(x => x.WorkflowDefinitionId).HasColumnName("workflow_definition_id");
             row.Property(x => x.AttrKey).HasColumnName("attr_key");
             row.Property(x => x.ValText).HasColumnName("val_text");
             row.Property(x => x.ValNum).HasColumnName("val_num");

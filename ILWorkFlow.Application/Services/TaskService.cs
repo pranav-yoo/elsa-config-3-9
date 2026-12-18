@@ -147,7 +147,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
                 result.Add(new TaskListItem(task));
                 continue;
             }
-            var key = (row.WorkFlowDefinitionId, row.AttributeConfigVersion);
+            var key = (row.WorkflowDefinitionId, row.AttributeConfigVersion);
             if (!columns.TryGetValue(key, out var layout))
                 columns[key] = layout = await attributeConfigurations.FindPayloadAsync(key.Item1, key.Item2, ct) is { } payload
                     ? DashboardLayout.Columns(payload, await layouts.FindKeysAsync(key.Item1, key.Item2, ct))
