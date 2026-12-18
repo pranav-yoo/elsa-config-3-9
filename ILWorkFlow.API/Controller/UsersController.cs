@@ -28,6 +28,6 @@ public sealed class UsersController(UserService users) : ControllerBase
     [HttpPost("get")]
     [ProducesResponseType(typeof(Result<Page<UserSummary>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> List([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] GetUsersRequest? request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await users.GetAsync(request?.Id, request?.Role, request?.Search, request?.IncludeGroups ?? false,
+        ApiResultHelper.Ok(await users.GetAsync(User, request?.Id, request?.Role, request?.Search, request?.IncludeGroups ?? false,
             request?.PageNo ?? 1, request?.PageSize ?? Paging.DefaultSize, ct));
 }
