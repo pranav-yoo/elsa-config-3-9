@@ -11,7 +11,7 @@ public sealed class WorkflowInstanceRecord
     public string TenantId { get; set; } = "";
     /// <summary>Null while DRAFT: the Elsa instance starts on the first submit.</summary>
     public string? ElsaInstanceId { get; set; }
-    public string WorkflowDefinitionId { get; set; } = "";
+    public string WorkFlowDefinitionId { get; set; } = "";
     public int WorkflowVersion { get; set; }
     /// <summary>The exact Elsa definition version the instance starts on, pinned when the instance is created.</summary>
     public string DefinitionVersionId { get; set; } = "";
@@ -58,7 +58,7 @@ public sealed class StageSubmission
 public sealed class InstanceSearchRow
 {
     public string InstanceNumber { get; set; } = "";
-    public string WorkflowDefinitionId { get; set; } = "";
+    public string WorkFlowDefinitionId { get; set; } = "";
     public string AttrKey { get; set; } = "";
     public string ValText { get; set; } = "";
     public decimal? ValNum { get; set; }

@@ -8,7 +8,7 @@ public class AuditMessageTests
 {
     private static readonly WorkflowInstanceRecord Row = new()
     {
-        InstanceNumber = "2612000001", WorkflowDefinitionId = "claims", AttributeConfigVersion = 3, RowVersion = 7
+        InstanceNumber = "2612000001", WorkFlowDefinitionId = "claims", AttributeConfigVersion = 3, RowVersion = 7
     };
 
     private static StageSubmission Step() => new()

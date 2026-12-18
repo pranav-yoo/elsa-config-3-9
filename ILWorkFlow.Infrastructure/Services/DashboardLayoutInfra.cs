@@ -18,13 +18,13 @@ public sealed class DashboardLayoutInfra(WorkFlowDbContext db) : IDashboardLayou
 
     public async Task<IReadOnlyList<string>?> FindKeysAsync(string workflowDefinitionId, int version, CancellationToken ct) =>
         await db.DashboardLayouts.AsNoTracking()
-            .Where(x => x.WorkflowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
+            .Where(x => x.WorkFlowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
             .Select(x => x.AttributeKeys).SingleOrDefaultAsync(ct);
 
     public async Task SaveAsync(string workflowDefinitionId, int version, IReadOnlyList<string> keys, string by, CancellationToken ct)
     {
         var row = await db.DashboardLayouts.FindAsync([workflowDefinitionId, version], ct);
-        if (row is null) db.DashboardLayouts.Add(row = new DashboardLayoutRecord { WorkflowDefinitionId = workflowDefinitionId, AttrConfigVersionId = version });
+        if (row is null) db.DashboardLayouts.Add(row = new DashboardLayoutRecord { WorkFlowDefinitionId = workflowDefinitionId, AttrConfigVersionId = version });
         row.AttributeKeys = [.. keys];
         row.UpdatedBy = by;
         row.UpdatedAt = DateTimeOffset.UtcNow;

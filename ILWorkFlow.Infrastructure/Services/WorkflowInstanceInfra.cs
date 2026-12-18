@@ -49,7 +49,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         var now = DateTimeOffset.UtcNow;
         var row = new WorkflowInstanceRecord
         {
-            InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkflowDefinitionId = workflowDefinitionId,
+            InstanceNumber = await NextNumberAsync(now, ct), TenantId = me.Tenant, WorkFlowDefinitionId = workflowDefinitionId,
             WorkflowVersion = pinned.DefinitionVersion, DefinitionVersionId = definitionVersionId,
             AttributeConfigVersion = pinned.AttrConfigVersionId ?? throw new DomainException(ErrorCode.Conflict, "This workflow has no attribute configuration version (attr_config_version_id)."),
             Status = InstanceStatus.Draft, CreatedBy = me.Id!, CreatedAt = now
@@ -73,9 +73,9 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         else if (!WorkflowAccess.CanListAll(me))
         {
             var monitored = await MonitoredDefinitionsAsync(me, ct);
-            query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkflowDefinitionId));
+            query = query.Where(x => x.CreatedBy == me.Id || monitored.Contains(x.WorkFlowDefinitionId));
         }
-        if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == request.WorkflowDefinitionId);
+        if (!string.IsNullOrWhiteSpace(request.WorkflowDefinitionId)) query = query.Where(x => x.WorkFlowDefinitionId == request.WorkflowDefinitionId);
         if (request.Status?.ToUpperInvariant() is { Length: > 0 } status) query = query.Where(x => x.Status == status);
         foreach (var filter in request.Filters ?? [])
         {
@@ -85,7 +85,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
         var total = await query.LongCountAsync(ct);
         var items = await query.OrderByDescending(x => x.InstanceNumber).Skip(Paging.Skip(request.PageNo, request.PageSize)).Take(request.PageSize)
-            .Select(x => new InstanceSummary(x.InstanceNumber, x.WorkflowDefinitionId, x.Status, x.CurrentStageKey, x.CreatedBy, x.CreatedAt, x.UpdatedAt))
+            .Select(x => new InstanceSummary(x.InstanceNumber, x.WorkFlowDefinitionId, x.Status, x.CurrentStageKey, x.CreatedBy, x.CreatedAt, x.UpdatedAt))
             .ToListAsync(ct);
         return new(items, request.PageNo, request.PageSize, total);
     }
@@ -121,7 +121,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         IReadOnlyCollection<string>? definitions, CancellationToken ct)
     {
         var query = Started(tenantId, workflowDefinitionId);
-        if (definitions is not null) query = query.Where(x => definitions.Contains(x.WorkflowDefinitionId));
+        if (definitions is not null) query = query.Where(x => definitions.Contains(x.WorkFlowDefinitionId));
         return await CountByStatusAsync(query, [], ct);
     }
 
@@ -135,14 +135,14 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId
             && (x.Status == InstanceStatus.Open || x.Status == InstanceStatus.Completed));
-        return string.IsNullOrWhiteSpace(workflowDefinitionId) ? query : query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
+        return string.IsNullOrWhiteSpace(workflowDefinitionId) ? query : query.Where(x => x.WorkFlowDefinitionId == workflowDefinitionId);
     }
 
     // Running excludes the instances in notRunning (where the user holds an open task: those are pending).
     private static async Task<IReadOnlyList<(string Definition, int Running, int Completed)>> CountByStatusAsync(IQueryable<WorkflowInstanceRecord> query,
         IReadOnlyCollection<string> notRunning, CancellationToken ct)
     {
-        var rows = await query.GroupBy(x => x.WorkflowDefinitionId).Select(g => new
+        var rows = await query.GroupBy(x => x.WorkFlowDefinitionId).Select(g => new
         {
             g.Key,
             Running = g.Count(x => x.Status == InstanceStatus.Open && !notRunning.Contains(x.ElsaInstanceId!)),
@@ -166,7 +166,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             var end = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
             query = query.Where(x => x.CreatedAt < end);
         }
-        if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkflowDefinitionId == workflowDefinitionId);
+        if (!string.IsNullOrWhiteSpace(workflowDefinitionId)) query = query.Where(x => x.WorkFlowDefinitionId == workflowDefinitionId);
         if (!string.IsNullOrWhiteSpace(instanceNumber)) query = query.Where(x => x.InstanceNumber == instanceNumber);
         foreach (var filter in filters ?? [])
         {
@@ -236,7 +236,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         await db.InstanceSearchIndex.Where(x => x.InstanceNumber == instanceNumber).ExecuteDeleteAsync(ct);
         db.InstanceSearchIndex.AddRange(InstanceData.SearchValues(attributes, values).Select(v => new InstanceSearchRow
         {
-            InstanceNumber = instanceNumber, WorkflowDefinitionId = workflowDefinitionId, AttrKey = v.Key,
+            InstanceNumber = instanceNumber, WorkFlowDefinitionId = workflowDefinitionId, AttrKey = v.Key,
             ValText = v.Text, ValNum = v.Number, ValDateTime = v.DateTime, ValDate = v.Date, ValTime = v.Time
         }));
     }
