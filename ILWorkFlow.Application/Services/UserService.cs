@@ -49,14 +49,12 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
 
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
     /// and whose name, email or employee id contains <paramref name="search"/> (any case). <paramref name="includeGroups"/>
-    /// adds each user's groups (one extra query for the whole page; none when false). Never returns passwords.</summary>
-    public async Task<Page<UserSummary>> GetAsync(ClaimsPrincipal caller, string? id, string? role, string? search, bool includeGroups, int pageNo, int pageSize,
+    /// adds each user's groups (one extra query for the whole page; none when false). Never returns passwords.
+    /// Open to any caller, like saving users (UsersController is anonymous).</summary>
+    public async Task<Page<UserSummary>> GetAsync(string? id, string? role, string? search, bool includeGroups, int pageNo, int pageSize,
         CancellationToken ct)
     {
         Paging.Check(pageNo, pageSize);
-        var me = Caller.From(caller);
-        if (!me.IsConfigurator && !me.Can("user-tasks", "assign"))
-            throw new DomainException(ErrorCode.Forbidden, "Only configurators and users who may assign tasks can list users.");
 
         // shortcut: loads every user and filters in memory; page it in the store if the directory grows past a few thousand.
         var all = id is null ? (await users.ListAsync(ct)).ToArray() : new[] { await users.FindAsync(id, ct) }.OfType<User>().ToArray();
