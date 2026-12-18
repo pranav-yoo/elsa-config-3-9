@@ -84,7 +84,7 @@ The company gateway authenticates; this API only reads **who** is calling. Elsa'
 |---|---|
 | `Services/*` (`WorkflowConfigurationService`, `WorkflowInstanceService`, `TaskService`, `DashboardLayoutService`, `UserService`, `RoleService`, `GroupService`) | Copy. They don't clash with the office `AttributeService` or `WorkFlowService`. |
 | `Interface/IWorkflowConfigurationService.cs` | Copy |
-| `Validator/<Feature>/` | Copy. The office validators move here too, which you do yourself. |
+| `Validator/<Feature>/`, `Validator/ValidatorDependencyInjection.cs` | Copy. The office validators move here too, which you do yourself: register each in `AddValidatorDependencyInjection` (`AddApplication` calls it) and delete the old `API/Validator/ValidatorDependencyInjection.cs` and its `Program.cs` call. If the office relies on `AddFluentValidationAutoValidation()`, add it there too, but register validators one by one: scanning this assembly would make MVC try to build our validators, which take request data. |
 | `Common/ValidationPatterns.cs` | Copy |
 | `DependencyInjection.cs` | **Merge** (`AddApplication()`: our services plus `WorkflowConfigurationValidator`) |
 | `GlobalUsings.cs` | Merge |

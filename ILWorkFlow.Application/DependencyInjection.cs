@@ -1,3 +1,4 @@
+using ILWorkFlow.Application.Validator;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ILWorkFlow.Application;
@@ -11,7 +12,7 @@ public static class DependencyInjection
         // change; a failure raised with an explicit key (an attribute key such as claimAmount) keeps it.
         FluentValidation.ValidatorOptions.Global.PropertyNameResolver = (_, member, _) =>
             member is null ? null : System.Text.Json.JsonNamingPolicy.SnakeCaseLower.ConvertName(member.Name);
-        services.AddScoped<WorkflowConfigurationValidator>();
+        services.AddValidatorDependencyInjection();
         services.AddScoped<IWorkflowConfigurationService, WorkflowConfigurationService>();
         services.AddScoped<TaskService>();
         services.AddScoped<WorkflowInstanceService>();
