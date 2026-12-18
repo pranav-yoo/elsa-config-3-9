@@ -8,88 +8,142 @@ user tasks (inbox items with buttons such as Approve / Reject).
 
 | Project | What it contains |
 |---|---|
-| ilworkflow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
-| ilworkflow.Core | The business rules, one folder per feature: validators, `AssignmentResolver`, service interfaces. No Elsa, EF Core or ASP.NET. |
-| ilworkflow.Infrastructure | Everything Elsa and PostgreSQL: flowchart builder, custom activities, task service, EF Core, identity. |
-| ilworkflow.API | `Program.cs`, controllers, middleware, settings. |
-| ilworkflow.UnitTests | Fast tests (no server, no database): `dotnet test ilworkflow.UnitTests`. |
-| ilworkflow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
+| ILWorkFlow.Contracts | The public shape of the API: request/response records plus the workflow model inside them (`WorkflowSetup`, `StageDefinition`, `StageAction`, ...). No dependencies. |
+| ILWorkFlow.Application | One service per feature (`Services/`) and its validators (`Validator/<Feature>/`). Reaches storage and Elsa only through Infrastructure's `I*Infra` interfaces. |
+| ILWorkFlow.Infrastructure | Everything Elsa and PostgreSQL: the `*Infra` classes, flowchart builder, custom activities and the rules they run, EF Core, Elsa Identity (stores users and roles), the company-token authentication. |
+| ILWorkFlow.API | `Program.cs`, controllers, middleware, settings. |
+| ILWorkFlow.UnitTests | Fast tests (no server, no database): `dotnet test ILWorkFlow.UnitTests`. |
+| ILWorkFlow.Tests | Live API tests: configuration versions and every sample .http file, end to end (need a running API, PostgreSQL and the Authentication.http users). |
 
 ### Where things live
 
 ```
-ilworkflow.Contracts/
+ILWorkFlow.Contracts/
   WorkflowConfigurations/   Model/ (WorkflowSetup, StageDefinition, StageAction, ...), Requests/, Responses/
-  Tasks/Requests/
-  Common/                   Result<T>
-ilworkflow.Core/
-  WorkflowConfigurations/   Validators/, WorkflowConfiguration (database row), IWorkflowConfigurationService
-  Tasks/                    Validators/ (TaskDecisionValidator), AssignmentResolver, IApproverDirectory
-  Tickets/                  Validators/ (StartTicketRequestValidator)
-  Common/                   ApiException, ConfigurationJson
-  DependencyInjection.cs    AddCore()
-ilworkflow.Infrastructure/
-  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, TicketFormProvider, SiblingTaskFinalizer
-  Configuration/            WorkflowConfigurationService (save / validate / publish)
-  Persistence/              ApplicationDbContext (incl. table mapping; tables come from changelog/), UserTasks/ (PostgreSQL fixes)
-  Authentication/ Authorization/ Identity/
-  DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, task services, identity
-ilworkflow.API/
-  Controllers/ Middleware/ Extensions/ (AddApi)
+  WorkflowInstances/ Tasks/ Tickets/ Users/ Roles/ Groups/
+  SharedContracts/ Common/ Enums/ WorkFlow/   office files (Result, DomainException, ErrorCode, attribute contracts)
+ILWorkFlow.Application/
+  Services/                 WorkflowConfiguration-, WorkflowInstance-, Ticket-, Task-, User-, Role-, GroupService
+  Interface/                IWorkflowConfigurationService
+  Validator/<Feature>/      FluentValidation validators
+  DependencyInjection.cs    AddApplication()
+ILWorkFlow.Infrastructure/
+  Services/ + Interface/    the *Infra classes the services call (EF rows, Elsa calls), AttributeConfigurationLookup
+  Workflows/                WorkflowDefinitionBuilder (setup -> Elsa flowchart), Activities/, Rules/ (what Elsa runs), TicketFormProvider
+  Persistence/              WorkFlowDbContext, Entities/, UserTasks/ (PostgreSQL fixes); tables come from changelog-files/
+  Authentication/ Authorization/ Identity/ Groups/ Common/
+  DependencyInjection.cs    AddInfrastructure(): Elsa engine, database, Infras, identity
+ILWorkFlow.API/
+  Controller/ Common/ (ApiResultHelper) Middleware/ (error handling, AddApi, dev database)
 ```
 
-Dependencies: API → Infrastructure → Core → Contracts (API also references Core and Contracts). Contracts has no dependencies and Core only adds FluentValidation, so its rules are unit-tested without Elsa or a database;
-Infrastructure implements Core's interfaces (for example `IApproverDirectory`). Package versions live in `Directory.Packages.props`
+Dependencies: API → Application → Infrastructure → Contracts, as in the office solution (API also references Infrastructure and Contracts). Contracts has no dependencies; the rules Elsa runs live in Infrastructure/Workflows/Rules and are unit-tested without a database;
+Application services call Infrastructure through `Infrastructure/Interface`. Copying into the office solution: see [MIGRATION.md](MIGRATION.md). Package versions live in each `.csproj`
 (all Elsa packages on 3.10.3); shared project settings in `Directory.Build.props`.
-New here? Start with the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
+New here? Start with the [guided tour](docs/GUIDED-TOUR.md), then the [stage-by-stage code reference](docs/stages/README.md): it follows one ticket from configuration to the end and names
 the class and method behind every step. See also the [architecture notes](docs/ARCHITECTURE.md) and the [developer guide](docs/DEVELOPER-GUIDE.md).
 
 ## Start
 
 ```powershell
-dotnet build ilworkflow.slnx
+dotnet build ILWorkFlow.slnx
 # First setup only:
 pwsh -NoProfile -ExecutionPolicy Bypass -File ./Setup.ps1
-dotnet run --project ilworkflow.API --launch-profile http
+dotnet run --project ILWorkFlow.API --launch-profile http
 ```
 
 Open http://localhost:5000/swagger. Development uses PostgreSQL on localhost:5432, database `ilworkflow`, user `postgres`.
-Put the database password and `Identity:Tokens:SigningKey` (32+ characters) in user secrets (`UserSecretsId` `ilworkflow-elsa-local`).
+Create that database yourself and run `changelog-files/*.sql`: the API creates and migrates nothing except Elsa's own tables.
+Put the database password and `Identity:Admin:Password` in user secrets (`UserSecretsId` `ilworkflow-elsa-local`; `Setup.ps1` does it).
 
-Documentation only, without PostgreSQL: `dotnet run --project ilworkflow.API --launch-profile http -- --SwaggerPreview true` (business operations return 503).
+The API always needs PostgreSQL.
 
-## How a ticket flows
+**Audit through Kafka (optional).** By default (`"Kafka": { "Enabled": false }`) every step's audit row (`stage_submissions`)
+and a submit's search rows (`instance_search_index`) are written in the same transaction as the step. With `Enabled: true` the
+API publishes one message per step after Elsa answers (topic `Kafka:Topic`, key = instance number, so one instance's steps stay
+in order) and the background consumer `AuditConsumer` writes those rows; until it does, history and attribute filters may miss
+the newest step. When Kafka cannot be reached the API writes them itself (logged), so nothing is lost, and a message delivered
+twice is stored once (unique `instance_number`, `row_version`). Extra client settings (SASL and so on) go under `Kafka:Client`
+in `Confidential.json` or user secrets. An office that consumes the topic elsewhere can delete `AuditConsumer.cs` and its
+registration.
+
+## How a workflow instance flows
 
 ```
 1. Configurator  POST /api/v1/workflow-configurations                   save a draft (validated, compiled to an Elsa flowchart)
-2. Configurator  POST /api/v1/workflow-configurations/{id}/versions/{v}/publish
-3. Requester     POST /api/v1/tickets                                    { "workflow_definition_id": "...", "attributes": { ... } }
-4. Approver      GET  /api/v1/tasks?scope=assigned                       the task shows the stage's buttons
-5. Approver      POST /api/v1/tasks/{taskId}/complete                    { "action_key": "APPROVE", "data": { "comment": "ok" } }
-6. Participant   GET  /api/v1/tickets/{ticketId}                         status Finished; last_decision = the last action pressed
+2. Configurator  POST /api/v1/workflow-configurations/publish           { "workflow_definition_id": "...", "workflow_version": 1 }
+3. Requester     POST /api/v1/workflow-instances/save                    { "save_type": "SUBMIT", "workflow_definition_id": "...", "data": [...] }
+4. Approver      POST /api/v1/instance-management/tasks                  { "scope": "Available" }: tasks with instance_number and dashboard attributes
+5. Approver      POST /api/v1/instance-management/tasks/claim            { "task_id", ... }, then POST /api/v1/instance-management/actions
+                                                                         { "instance_number": "...", "action_key": "APPROVE", "row_version": n }
+6. Participant   POST /api/v1/workflow-instances/get | /history          status COMPLETED; the history lists every submit and action
 ```
 
+Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
+configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{workflow_definition_id}`, optional) counts
+one row per workflow with `available`, `pending` (tasks), `running` and `completed` (instances). The token picks the view: a
+configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+workflow they can raise or take part in (available: tasks they could claim, null when their role cannot claim; pending: tasks they
+hold; running: instances they raised or completed a task on, open, where they hold no task; completed: those finished). Drafts and
+cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, or `All` for everyone's)
+and `POST /api/v1/workflow-instances/search` with `status` `OPEN` or `COMPLETED` (`mine: true` for one's own). `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
+the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
+configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches the whole value (any case), a Dropdown its code
+(`domain_values` in task-filters, `[]` until the office fills them). `sort_by` is `created_at` or `updated_at` (the instance's) or
+a searchable attribute, `sort_order` `Asc` (default) or `Desc` (task-filters lists both); tasks without a value come last, newest
+task first breaks ties and is the order without `sort_by`. `created_from`/`created_to` are dates (inclusive, UTC) on the day the instance was raised
+(scope and status are enums: `Pending`, `Assigned`, ...; case is ignored on input). The task list's `scope` is `Available`,
+`Pending` (default) or `All`: each lists exactly the tasks the dashboard count of that name counts. `POST /api/v1/instance-management/cancel` ends a whole instance
+(configurators, and monitors whose role may cancel).
+
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
-shown on tasks. Only the attributes the configuration declares are accepted (see `attributes` below). Elsa's status `Finished` means the ticket ended; `last_decision`
+shown on tasks. Only the workflow's attributes (see `attributes` below) are sent to Elsa. Elsa's status `Finished` means the ticket ended; `last_decision`
 is the action key that ended it (for example `APPROVE` or `REJECT`).
 
-Elsa's own REST API (`/elsa/api`: login, users, engine admin) is mapped only when `ElsaApi:Enabled` is true. It is on in
-`appsettings.Development.json` for the local login and sample users, and off by default: in production callers use tokens
-from your own system (`UserToken`, identifying the user by `uid`, `name` or `email`) and only the `/api` endpoints above.
-Pickers read `GET /api/v1/users?role=Approver` and `GET /api/v1/groups` (configurators; supervisors may also list users).
+Elsa's own REST API (`/elsa/api`) is not offered: everything goes through `/api/v1`.
+
+## Authentication
+
+The company gateway checks every token; this API only finds out **who** is calling:
+
+```
+Authorization: Bearer <company token>  →  its "email" claim  →  the Elsa user whose name is that email  →  id, role, permissions, groups
+```
+
+- The claim name is `UserTokenAuthentication.EmailClaim` (`"email"`). If the company token names it differently, change
+  that one constant.
+- No user with that email: 401. Roles, permissions and groups always come from that user; other claims in the token
+  (roles, "admin") are ignored.
+- Elsa's own authentication is not used (no Elsa login tokens, no signing key).
+- The API does **not** check the token's signature (the gateway did), so it must only be reachable through the gateway.
+- Optional `UserToken` settings: `Issuer` and `Audience` (checked when set), `RequireExpiration` (default `true`).
+- Development only: `POST /api/v1/auth/token` with `{ "name": "<email>", "password": "..." }` returns a token of the same
+  shape (unsigned) for the samples and Swagger; it answers 404 elsewhere.
+- A user created before emails became logins gets 401 until re-saved once with `emp_id` and `email`.
+
+A user's login (the Elsa user name) is their email; `il_workflow.users` keeps their emp_id, display name, email, optional
+mobile_no (digits, optional leading `+`, 7-15) and role. User search matches name, email, emp_id or mobile_no.
+Pickers read `POST /api/v1/users/get` (`{role}`) and `POST /api/v1/groups/get` (configurators; supervisors may also list users).
 
 ## Groups and users
+
+Every read is a POST with a JSON body (company convention): `.../get` with the filters in the body; list reads
+accept an empty body. No endpoint uses GET, a query string or an id in the URL: every value travels in the body.
+
+**Paging** is the same on every paged list (tasks, task events, instance search, users, groups): the request takes
+`page_no` (from 1, default 1) and `page_size` (1-100, default 50); the response is `{items, page_no, page_size, total_count}`.
+Out of range is a 400. Roles, history and dashboard counts are short and return everything.
 
 Configurations name **member groups**, never single users. A group is a named set of Elsa users with a server-generated id.
 
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
-| `GET /api/v1/groups?id=` | One group, or every group without `id`, each with its users. |
-| `POST /api/v1/users` | No `id`: create (`name`, `password`, `role`: exactly one role id, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
-| `GET /api/v1/users?id=&role=` | One user or all (optionally by role). Never returns passwords. |
+| `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; paged; each with its users. |
+| `POST /api/v1/users` | No `id`: create (`emp_id`, `name`, `email`: the login, stored lowercase, `password`, `role`: exactly one role id, optional `mobile_no`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`emp_id` never changes; a new `email` changes the login; `groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
+| `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; paged, by name. Never returns passwords. |
 | `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
-| `GET /api/v1/roles?id=` | One role, or every role without `id`. |
+| `POST /api/v1/roles/get` | `{id}`: one role; empty body: every role. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:
 unknown users, users removed who are not in the group, a name already taken, an unknown id or role. A configurator is an
@@ -117,7 +171,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 3. [Ticket-Workflow.http](Ticket-Workflow.http): submit a ticket, approve, reject, correct and resubmit.
 4. [Parallel-Approvals.http](Parallel-Approvals.http).
 5. [Assignment-Policies.http](Assignment-Policies.http): every assignment policy, assignment rules and action rules.
-6. [Attribute-Rules.http](Attribute-Rules.http): declared attributes of every type, rules on them, and the 400s for bad tickets and bad rules.
+6. [Attribute-Rules.http](Attribute-Rules.http): attributes of every type (from the attribute configuration), rules on them, and the 400s for bad tickets and bad rules.
 6. [Fork-Join-Example.http](Fork-Join-Example.http): A, then B/C/D in parallel (wait all), E, then F/G in parallel (wait any), then S.
 
 ## The configuration request
@@ -127,8 +181,12 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 | Body contains | Result |
 |---|---|
 | `configuration` only | New definition with a generated `workflow_definition_id`, version 1. |
-| `workflow_definition_id` + `configuration` | Creates that definition (409 if it exists). |
+| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published, opens the next version (409 while a draft version exists). |
 | `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 409 if already published). |
+
+`attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
+`POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) takes the published version down and makes it an editable draft again, only while no
+instance runs on it and no newer version exists (else 409).
 
 ```json
 {
@@ -163,7 +221,8 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 ```
 
 Read a version with `POST /api/v1/workflow-configurations/get` and `{ "workflow_definition_id": "...", "workflow_version": 2 }`
-(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/{id}/versions/{version}/validate` and `.../publish`.
+(omit the version for the latest). Validate and publish: `POST /api/v1/workflow-configurations/validate` and `.../publish`, body
+`{workflow_definition_id, workflow_version}`.
 Published versions never change; running tickets keep the version they started with.
 
 ### Fields
@@ -178,10 +237,12 @@ Published versions never change; running tickets keep the version they started w
   - `End`, no stage keys: finish the ticket (the other open parallel tasks are cancelled).
 - **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
   rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
-- **`attributes`**: the ticket attributes the workflow accepts, `[{ "key": "claimAmount", "type": "Number", "required": true }]`.
-  `type`: `String`, `Number`, `Boolean`, `Date` (`"yyyy-MM-dd"`) or `Choice` (with `"choices": ["EU", "US"]`). A ticket, and a
-  resubmitted correction, may carry only declared keys, each of its type, with every required one present (otherwise 400).
-  Declared with the version, so a running ticket keeps the rules it started with.
+- **`attr_config_version_id`** (required, next to `workflow_definition_id`): the attribute configuration version this workflow
+  uses. Its `applicable_in_workflow` attributes become the workflow's `attributes` on save (they are not sent in the request):
+  `[{ "key": "claimAmount", "type": "Number", "required": true }]`, typed by `data_type` (Decimal and other numbers `Number`,
+  `Date`, `Boolean`, anything else `String`) and required when `is_mandatory`. A ticket, and a resubmitted correction, sends
+  these to Elsa, each of its type with every required one present (otherwise 400). Stored with the version, so a running
+  ticket keeps the rules it started with. (Setups saved earlier with the retired type `Choice` read it as `String`.)
 - **Conditions**: `{ "attribute": "claimAmount", "operator": "GreaterThan", "value": 5000, "or_group": 1 }`. Conditions without an
   `or_group` (or 0) must all match; conditions sharing an `or_group` of 1 or more match when any one of them does.
   Operators: `Equals`, `NotEquals`, `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual`. A condition must name a
@@ -203,15 +264,17 @@ Published versions never change; running tickets keep the version they started w
     - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`monitor_groups`** (workflow): members read every ticket and task of the workflow; their role decides what else (a role
-  with `user-tasks:assign`, such as Supervisor, may also assign, release and cancel; nobody completes through this list).
-- **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise tickets for this
+- **`monitor_groups`** (workflow): members whose role may view tasks read every instance and task of the workflow, see its
+  everyone numbers on the dashboard and list its tasks with `scope: All`. That is all monitoring gives: `allowed_actions` stays
+  empty (no claim: that needs a stage group) unless the role may also assign, release or cancel (Supervisor). Nobody completes
+  through this list.
+- **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise instances of this
   workflow; omitted, anyone whose role may submit. See `Monitors.http`.
-- **Ticket lists:** `POST /api/v1/tickets/search` with `{ "scope": "monitored" | "all", "attributes": {...}, "skip", "take" }`:
-  workflows you monitor, or every ticket (configurators), newest first with `total_count`; `attributes` keeps only tickets
-  with all those values (exact match, filtered in memory because Elsa stores them inside the workflow state); `GET /api/v1/tickets/{id}/tasks` lists a ticket's tasks for anyone who may read the ticket.
+- **Instance lists:** `POST /api/v1/workflow-instances/search` (filters on searchable attributes; monitors see the workflows
+  they monitor, configurators everything); a single instance's tasks: the task list with `instance_number`.
 - **Enums** (`policy`, `kind`, `join`, `operator`) take names, not numbers (Swagger lists the allowed names). A wrong value
-  returns 400 with the error under the field's path, for example `$.configuration.stages[0].assignment.policy`.
+  returns 400 in the Result envelope with the field's path, for example `configuration.stages[0].assignment.policy has an invalid value.`
+  Every 400 (also a missing required field or a body that is not JSON) uses that envelope, with code `validation_failed`.
 
 ### Parallel stages
 
@@ -225,16 +288,16 @@ Every list in a configuration holds group ids (from `POST /api/v1/groups`); the 
 ## Responses
 
 `/api/*` endpoints return `{ "trace_id", "status_code", "messages", "data" }`; errors put a `code` (and `errors[]` for validation) in `data`.
-Elsa's own `/elsa/api/*` endpoints keep Elsa's format. Task commands return 202 (accepted; the next task may take a moment to appear)
+Task commands return 202 (accepted; the next task may take a moment to appear)
 or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 422.
 
 ## Verify
 
-`dotnet test ilworkflow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
-`dotnet test ilworkflow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
+`dotnet test ILWorkFlow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
+`dotnet test ILWorkFlow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
 the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
-(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API needs
-`ElsaApi:Enabled` (on in Development), because the samples log in through Elsa's login endpoint.
+(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API must run in
+Development, because the samples log in through `POST /api/v1/auth/token`.
 
 ## Not included yet
 

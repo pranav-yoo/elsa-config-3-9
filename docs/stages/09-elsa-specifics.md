@@ -1,21 +1,21 @@
 # Stage 9: Elsa specifics
 
-All Elsa wiring is in `ilworkflow.Infrastructure/DependencyInjection.cs` (`AddElsaEngine`, `AddTaskServices`). Packages: Elsa **3.10.3**.
+All Elsa wiring is in `ILWorkFlow.Infrastructure/DependencyInjection.cs` (`AddElsaEngine`, `AddTaskServices`). Packages: Elsa **3.10.3**.
 
 ## Elsa features used
 
 | Feature | Call | Storage |
 |---|---|---|
-| Identity (users, roles, login tokens) | `UseIdentity`, `UseDefaultAuthentication` | PostgreSQL |
+| Identity (users, password hashes, roles; not authentication) | `UseIdentity` | PostgreSQL |
 | Workflow definitions and versions | `UseWorkflowManagement` | PostgreSQL |
 | Running workflows, bookmarks | `UseWorkflowRuntime` | PostgreSQL |
-| REST API `/elsa/api/*` | `UseWorkflowsApi` | – |
+| REST API `/elsa/api/*` | `UseWorkflowsApi` | Not used: everything goes through `/api/v1` |
 | User tasks (inbox, claim, complete, audit) | `UseUserTasks` | PostgreSQL schema `UserTasks` |
 | Flowchart execution | `UseFlowchart(UseTokenBasedExecution)` | – |
 | HTTP feature | `UseHttp` | – |
 | Our activities | `AddActivitiesFrom<TicketReview>()` (InitializeTicket, TicketReview, ParallelReview) | – |
 
-Our own data (configurations) lives in schema `Application` (`ApplicationDbContext`).
+Our own data (configurations) lives in schema `Application` (`WorkFlowDbContext`).
 
 ## Workarounds still needed on 3.10.3
 
