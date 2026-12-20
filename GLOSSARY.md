@@ -22,8 +22,7 @@ Domain terms used in code and docs. Keep names in code matching these.
 - **Monitor groups**: a workflow's groups whose members may watch it: read every ticket and task. What else they may do comes from their role.
 - **Requester groups**: a workflow's groups whose members may raise tickets for it; when none are given, anyone whose role may submit.
 - **Role**: what a user may do, as Elsa permissions; each user has exactly one. The groups a workflow names decide where it applies.
-- **Requester (role)**: raises tickets and corrects their own.
-- **Viewer (role)**: reads the tasks of their stages and of the workflows they monitor; never claims.
-- **Agent (role)**: a Requester who also claims and completes the tasks of their stages.
-- **Supervisor (role)**: in workflows they monitor, reads, assigns, releases and cancels tasks; never completes. No access elsewhere.
-- **Configurator (role)**: the administrator; everything, in every workflow.
+- **Actor (role)**: almost every user. Raises tickets (a "requester" is an Actor in the workflow's requester groups),
+  claims and completes the tasks of their stages; in a workflow's monitor groups only reads.
+- **Supervisor (role)**: an Actor who, in workflows they monitor, also assigns, releases, cancels and reschedules tasks.
+- **Configurator (role)**: almost admin (`*`): everything in every workflow, the supervisor of all of them.
