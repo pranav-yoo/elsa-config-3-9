@@ -29,7 +29,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment)
     {
         var connectionString = configuration.GetConnectionString("Elsa")!;
-        services.AddElsaEngine(configuration, environment, connectionString);
+        services.AddElsaEngine(configuration, connectionString);
         services.AddApplicationDatabase(connectionString);
         services.AddTaskServices();
         services.AddIdentityAdapters();
@@ -54,8 +54,7 @@ public static class DependencyInjection
     }
 
     /// <summary>The Elsa modules we use. Each Use* call switches on one Elsa feature; storage goes to PostgreSQL.</summary>
-    private static void AddElsaEngine(this IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
-        string connectionString)
+    private static void AddElsaEngine(this IServiceCollection services, IConfiguration configuration, string connectionString)
     {
         services.AddElsa(elsa =>
         {
@@ -64,11 +63,15 @@ public static class DependencyInjection
                     // Elsa Identity only stores users (password hashes) and roles; it does not authenticate requests:
                     // CallerAuthentication (the company token's email via IILAuthNUser) does. User Tasks has its own storage below.
                     identity.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
-                    // A local admin account exists in Development only; production callers come with the company token.
-                    if (environment.IsDevelopment()) identity.UseDefaultAdmin(admin => admin
+                    // ---- BOOTSTRAP ADMIN (every environment) -------------------------------------------------------------
+                    // Creates the user Identity:Admin:UserName (your email, lowercase) with the "admin" role ("*", a
+                    // configurator) when Identity:Admin:Password is set and the user does not exist yet. Once a real
+                    // Configurator user exists, comment out the 4 lines below (or remove the password setting).
+                    if (!string.IsNullOrWhiteSpace(configuration["Identity:Admin:Password"])) identity.UseDefaultAdmin(admin => admin
                         .WithAdminUserName(configuration["Identity:Admin:UserName"] ?? "admin")
                         .WithAdminRoleName("admin")
                         .WithAdminPassword(configuration["Identity:Admin:Password"]!));
+                    // ---- END BOOTSTRAP ADMIN --------------------------------------------------------------------------
                 })
                 .UseWorkflowManagement(management => management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 .UseWorkflowRuntime(runtime => runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
