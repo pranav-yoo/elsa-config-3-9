@@ -10,7 +10,8 @@ may do, but Elsa roles are global: Elsa's `user-tasks:supervise` makes a user a 
 
 ## Decision
 
-- Five roles, exactly one per user: Requester, Viewer, Agent, Supervisor, Configurator (`*`, the administrator). Roles stay
+- Three roles, exactly one per user (since 2026-12-20; earlier five: Requester, Viewer and Agent merged into Actor):
+  Actor (raise, claim, complete), Supervisor (Actor's + assign, cancel, update), Configurator (`*`, almost admin). Roles stay
   editable through `/api/v1/roles`; the code checks permissions, never role names.
 - A workflow names groups for scope: stage `groups`, `monitor_groups` (watch the workflow) and `requester_groups` (raise
   tickets). A monitor may do on that workflow's tasks what their role's `user-tasks:*` permissions allow (view, assign,

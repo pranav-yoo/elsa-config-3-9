@@ -38,7 +38,7 @@ Content-Type: application/json
   "email": "Sample.User.{{$guid}}@Example.com",
   "mobile_no": "+919800000001",
   "password": "{{samplePassword}}",
-  "role": "{{agentRoleId}}",
+  "role": "{{actorRoleId}}",
   "groups": ["{{aliceGroupId}}", "{{bobGroupId}}", "{{aliceGroupId}}"]
 }
 
@@ -110,7 +110,7 @@ Content-Type: application/json
   "name": "Sample User",
   "email": "sample-{{$guid}}@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{agentRoleId}}",
+  "role": "{{actorRoleId}}",
   "groups": ["no-such-group"]
 }
 
@@ -129,7 +129,7 @@ POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "search": "{{createUser.response.body.$.data.emp_id}}", "role": "{{agentRoleId}}" }
+{ "search": "{{createUser.response.body.$.data.emp_id}}", "role": "{{actorRoleId}}" }
 
 
 ### 2f. Search by email
@@ -141,7 +141,7 @@ Content-Type: application/json
 { "search": "{{createUser.response.body.$.data.email}}" }
 
 
-### 3. Edit (with id): new display name, role Requester. Omit emp_id, email, mobile_no and password to keep them.
+### 3. Edit (with id): new display name, role Supervisor. Omit emp_id, email, mobile_no and password to keep them.
 # @name editUser
 # @assert $.data.name == Sample User Renamed
 # @assert $.data.email == {{createUser.response.body.$.data.email}}
@@ -153,7 +153,7 @@ Content-Type: application/json
 {
   "id": "{{createUser.response.body.$.data.id}}",
   "name": "Sample User Renamed",
-  "role": "{{requesterRoleId}}"
+  "role": "{{supervisorRoleId}}"
 }
 
 
@@ -201,7 +201,7 @@ Content-Type: application/json
   "name": "Sample User",
   "email": "not-an-email",
   "password": "{{samplePassword}}",
-  "role": "{{agentRoleId}}"
+  "role": "{{actorRoleId}}"
 }
 
 

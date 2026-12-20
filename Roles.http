@@ -1,13 +1,11 @@
 # Elsa roles (a role is a named list of permissions; users get roles), managed through our API (Elsa stores them).
 # One POST: no id = create (the server generates the id), with id = edit name and permissions. GET returns one role
 # (?id=) or all. Configurators only. Run Authentication.http first.
-# The current workflow configuration needs exactly five roles (a user has exactly one); sections R1-R5 set each one's
+# The current workflow configuration needs exactly three roles (a user has exactly one); sections R1-R3 set each one's
 # permissions by id. On a database without them, drop the "id" line to create the role instead.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
-@requesterRoleId = PASTE_REQUESTER_ROLE_ID
-@viewerRoleId = PASTE_VIEWER_ROLE_ID
-@agentRoleId = PASTE_AGENT_ROLE_ID
+@actorRoleId = PASTE_ACTOR_ROLE_ID
 @supervisorRoleId = PASTE_SUPERVISOR_ROLE_ID
 @configuratorRoleId = PASTE_CONFIGURATOR_ROLE_ID
 
@@ -22,47 +20,14 @@ Content-Type: application/json
 }
 
 
-### R1. Role Requester: Raise tickets and correct their own.
+### R1. Role Actor: Raise tickets; claim and complete tasks of their stages. As a monitor: read only.
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
-  "id": "{{requesterRoleId}}",
-  "name": "Requester",
-  "permissions": [
-    "workflows/definitions:view",
-    "workflows/definitions:execute",
-    "workflows/instances:view",
-    "user-tasks:view",
-    "user-tasks:complete"
-  ]
-}
-
-
-### R2. Role Viewer: Read tasks of their stages and of the workflows they monitor; never claim.
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{
-  "id": "{{viewerRoleId}}",
-  "name": "Viewer",
-  "permissions": [
-    "workflows/instances:view",
-    "user-tasks:view"
-  ]
-}
-
-
-### R3. Role Agent: Requester rights plus claim and complete tasks of their stages.
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{
-  "id": "{{agentRoleId}}",
-  "name": "Agent",
+  "id": "{{actorRoleId}}",
+  "name": "Actor",
   "permissions": [
     "workflows/definitions:view",
     "workflows/definitions:execute",
@@ -74,7 +39,7 @@ Content-Type: application/json
 }
 
 
-### R4. Role Supervisor: In workflows they monitor: read, assign, release and cancel tasks (never complete).
+### R2. Role Supervisor: An Actor who, in workflows they monitor, also assigns, releases, cancels and reschedules tasks.
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -83,8 +48,12 @@ Content-Type: application/json
   "id": "{{supervisorRoleId}}",
   "name": "Supervisor",
   "permissions": [
+    "workflows/definitions:view",
+    "workflows/definitions:execute",
     "workflows/instances:view",
     "user-tasks:view",
+    "user-tasks:claim",
+    "user-tasks:complete",
     "user-tasks:assign",
     "user-tasks:cancel",
     "user-tasks:update"
@@ -92,7 +61,7 @@ Content-Type: application/json
 }
 
 
-### R5. Role Configurator: Administrator: everything, in every workflow.
+### R3. Role Configurator: Almost admin: everything, in every workflow.
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -147,7 +116,7 @@ Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
-  "name": "Agent",
+  "name": "Actor",
   "permissions": ["not a permission"]
 }
 

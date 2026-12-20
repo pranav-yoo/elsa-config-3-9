@@ -193,7 +193,7 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}", "attribute_version_id": 9 }
 
 
-### 6. A monitor group with the supervisor and alice (an Agent: monitoring lets her see everything of the workflow, act on nothing)
+### 6. A monitor group with the supervisor and alice (an Actor: monitoring lets her see everything of the workflow, act on nothing)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
@@ -233,10 +233,10 @@ Content-Type: application/json
 { "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
 
-### 7c. The requester's dashboard before any ticket: the workflow they can raise, with their own numbers. available is null
+### 7c. The requester's dashboard before any ticket: the workflow they can raise, with their own numbers. available is 0 (an Actor may claim, but nothing waits for them)
 # (their role cannot claim).
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
-# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].running_count == 0
 # @assert $.data.workflows[0].completed_count == 0
@@ -645,7 +645,7 @@ Content-Type: application/json
 
 ### 11a. The requester's count: their big claim still runs, the small one completed; tickets are never pending
 # @name requesterCount
-# @assert $.data.workflows[0].available_count == null
+# @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].running_count == 1
 # @assert $.data.workflows[0].completed_count == 1
@@ -726,8 +726,8 @@ Content-Type: application/json
 { "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
-### 12c. Someone who monitors nothing and is not a configurator gets their own numbers: a requester's available stays null
-# @assert $.data.workflows[0].available_count == null
+### 12c. Someone who monitors nothing and is not a configurator gets their own numbers: the requester (an Actor) has nothing available: 0
+# @assert $.data.workflows[0].available_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 

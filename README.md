@@ -152,15 +152,13 @@ administrator. See `Groups.http`, `Users.http` and `Roles.http`.
 ### Roles: what someone may do (one role per user)
 
 A **role** decides *what* a user may do (its Elsa permissions); the workflow's **group lists** decide *where*. The code checks
-permissions, never role names, so an edited role behaves predictably. `Authentication.http` creates these five:
+permissions, never role names, so an edited role behaves predictably. `Authentication.http` creates these three:
 
 | Role | Elsa permissions | In a stage's `groups` | In `monitor_groups` |
 |---|---|---|---|
-| `Requester` | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/complete` | — | read the workflow's tickets and tasks |
-| `Viewer` | `workflows/instances:view`, `user-tasks:view` | read that stage's tasks | read the workflow's tickets and tasks |
-| `Agent` | Requester's + `user-tasks:claim` | claim and complete | read the workflow's tickets and tasks |
-| `Supervisor` | `workflows/instances:view`, `user-tasks:view/assign/cancel/update` (never `supervise`) | read that stage's tasks | read + assign, release, cancel (never complete) |
-| `Configurator` | `*` (administrator) | everything, in every workflow | everything |
+| `Actor` (almost every user) | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/claim/complete` | claim and complete | read the workflow's tickets and tasks; no task actions |
+| `Supervisor` | Actor's + `user-tasks:assign/cancel/update` (never `supervise`) | claim and complete (an Actor there) | read + assign, release, cancel, reschedule (never complete) |
+| `Configurator` (almost admin) | `*` | everything, in every workflow | everything: the supervisor of every workflow |
 
 ## Requests to try, in order
 

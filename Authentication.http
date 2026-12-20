@@ -1,5 +1,5 @@
 # Run requests ONE AT A TIME in VS Code REST Client, not Send All. Run once on a fresh database.
-# Creates the five roles (a user has exactly ONE role), the sample users and one group per sample agent.
+# Creates the three roles Actor, Supervisor, Configurator (a user has exactly ONE role), the sample users and one group per sample agent.
 # Roles decide WHAT someone may do; a workflow's group lists (stage groups, monitor_groups, requester_groups) decide WHERE.
 # Named responses work within this file. Copy the required IDs between files.
 # A database whose users were made before employee details existed: edit each one once (POST /api/v1/users with its id,
@@ -19,50 +19,16 @@ Content-Type: application/json
 }
 
 
-### Create role Requester IF MISSING
-# Raise tickets and correct their own.
-# @name createRoleRequester
+### Create role Actor IF MISSING
+# Almost every user: raises tickets (where the workflow's requester_groups allow), claims and completes the tasks of
+# their stages. In a workflow's monitor_groups an Actor only sees: no task actions.
+# @name createRoleActor
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
-  "name": "Requester",
-  "permissions": [
-    "workflows/definitions:view",
-    "workflows/definitions:execute",
-    "workflows/instances:view",
-    "user-tasks:view",
-    "user-tasks:complete"
-  ]
-}
-
-
-### Create role Viewer IF MISSING
-# Read tasks of their stages and of the workflows they monitor; never claim.
-# @name createRoleViewer
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{
-  "name": "Viewer",
-  "permissions": [
-    "workflows/instances:view",
-    "user-tasks:view"
-  ]
-}
-
-
-### Create role Agent IF MISSING
-# Requester rights plus claim and complete tasks of their stages.
-# @name createRoleAgent
-POST {{baseUrl}}/api/v1/roles
-Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{
-  "name": "Agent",
+  "name": "Actor",
   "permissions": [
     "workflows/definitions:view",
     "workflows/definitions:execute",
@@ -75,7 +41,8 @@ Content-Type: application/json
 
 
 ### Create role Supervisor IF MISSING
-# In workflows they monitor: read, assign, release and cancel tasks (never complete). No access elsewhere.
+# An Actor (in the stages whose groups name them) who also, in workflows they monitor, reads, assigns, releases,
+# cancels and reschedules tasks. Monitoring never lets them complete someone else's task. No access elsewhere.
 # @name createRoleSupervisor
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -84,8 +51,12 @@ Content-Type: application/json
 {
   "name": "Supervisor",
   "permissions": [
+    "workflows/definitions:view",
+    "workflows/definitions:execute",
     "workflows/instances:view",
     "user-tasks:view",
+    "user-tasks:claim",
+    "user-tasks:complete",
     "user-tasks:assign",
     "user-tasks:cancel",
     "user-tasks:update"
@@ -94,7 +65,7 @@ Content-Type: application/json
 
 
 ### Create role Configurator IF MISSING
-# Administrator: everything, in every workflow.
+# Almost admin: everything, in every workflow; sees every task as the supervisor of all workflows.
 # @name createRoleConfigurator
 POST {{baseUrl}}/api/v1/roles
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -108,7 +79,7 @@ Content-Type: application/json
 }
 
 
-### Create configured-requester (Requester) IF MISSING
+### Create configured-requester (Actor) IF MISSING
 # @name createUserRequester
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -119,11 +90,11 @@ Content-Type: application/json
   "name": "configured-requester",
   "email": "configured-requester@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleRequester.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-alice (Agent) IF MISSING
+### Create configured-alice (Actor) IF MISSING
 # @name createUserAlice
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -134,11 +105,11 @@ Content-Type: application/json
   "name": "configured-alice",
   "email": "configured-alice@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-amy (Agent) IF MISSING
+### Create configured-amy (Actor) IF MISSING
 # @name createUserAmy
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -149,11 +120,11 @@ Content-Type: application/json
   "name": "configured-amy",
   "email": "configured-amy@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-bella (Agent) IF MISSING
+### Create configured-bella (Actor) IF MISSING
 # @name createUserBella
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -164,11 +135,11 @@ Content-Type: application/json
   "name": "configured-bella",
   "email": "configured-bella@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-bob (Agent) IF MISSING
+### Create configured-bob (Actor) IF MISSING
 # @name createUserBob
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -179,11 +150,11 @@ Content-Type: application/json
   "name": "configured-bob",
   "email": "configured-bob@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-clara (Agent) IF MISSING
+### Create configured-clara (Actor) IF MISSING
 # @name createUserClara
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -194,11 +165,11 @@ Content-Type: application/json
   "name": "configured-clara",
   "email": "configured-clara@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-dan (Agent) IF MISSING
+### Create configured-dan (Actor) IF MISSING
 # @name createUserDan
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -209,7 +180,7 @@ Content-Type: application/json
   "name": "configured-dan",
   "email": "configured-dan@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleAgent.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
@@ -243,7 +214,7 @@ Content-Type: application/json
 }
 
 
-### Create configured-viewer (Viewer) IF MISSING
+### Create configured-viewer (Actor) IF MISSING
 # @name createUserViewer
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -254,11 +225,11 @@ Content-Type: application/json
   "name": "configured-viewer",
   "email": "configured-viewer@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleViewer.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 
-### Create configured-outsider (Requester) IF MISSING
+### Create configured-outsider (Actor) IF MISSING
 # @name createUserOutsider
 POST {{baseUrl}}/api/v1/users
 Authorization: Bearer {{adminLogin.response.body.$.data.access_token}}
@@ -269,7 +240,7 @@ Content-Type: application/json
   "name": "configured-outsider",
   "email": "configured-outsider@example.com",
   "password": "{{samplePassword}}",
-  "role": "{{createRoleRequester.response.body.$.data.id}}"
+  "role": "{{createRoleActor.response.body.$.data.id}}"
 }
 
 

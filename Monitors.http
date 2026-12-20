@@ -42,7 +42,7 @@ Content-Type: application/json
 
 { "name": "configured-viewer@example.com", "password": "{{samplePassword}}" }
 
-### Log in: configured-clara (an Agent in neither stage group: here she only monitors)
+### Log in: configured-clara (an Actor in neither stage group: here she only monitors)
 # @name claraLogin
 POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
@@ -63,7 +63,7 @@ Content-Type: application/json
 
 { "name": "configured-outsider@example.com", "password": "{{samplePassword}}" }
 
-### Create the group "Claim monitors" (a Viewer, an Agent and a Supervisor: the same list, different rights)
+### Create the group "Claim monitors" (two Actors and a Supervisor: the same list, different rights)
 # @name monitors
 POST {{baseUrl}}/api/v1/groups
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
@@ -121,7 +121,7 @@ Content-Type: application/json
 
 { "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
-### 3. EXPECTED 403: the outsider is a Requester but not in "Claim requesters"
+### 3. EXPECTED 403: the outsider is an Actor but not in "Claim requesters"
 # @expect 403
 POST {{baseUrl}}/api/v1/workflow-instances/save
 Authorization: Bearer {{outsiderLogin.response.body.$.data.access_token}}
@@ -171,14 +171,14 @@ Content-Type: application/json
 
 { "scope": "All", "instance_number": "{{startTicket.response.body.$.data.instance_number}}" }
 
-### 7. The Viewer reads the instance
+### 7. configured-viewer (an Actor) reads the instance
 POST {{baseUrl}}/api/v1/workflow-instances/get
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"instance_number": "{{startTicket.response.body.$.data.instance_number}}"}
 
-### 8. The Viewer reads task A, and may do nothing with it: monitoring only lets a role read
+### 8. configured-viewer reads task A, and may do nothing with it: an Actor who monitors only reads
 # @assert $.data.allowed_actions == []
 POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
@@ -186,7 +186,7 @@ Content-Type: application/json
 
 { "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}" }
 
-### 8b. clara is an Agent (her role may claim and complete), but only a monitor here: she reads task A and may do nothing
+### 8b. clara is an Actor (her role may claim and complete), but only a monitor here: she reads task A and may do nothing
 # with it either; claiming needs a stage group
 # @assert $.data.allowed_actions == []
 POST {{baseUrl}}/api/v1/instance-management/tasks/get
@@ -203,7 +203,7 @@ Content-Type: application/json
 
 { "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
 
-### 8d. The Viewer lists the monitored workflow's tasks (scope All: any monitor whose role may view; read-only)
+### 8d. configured-viewer lists the monitored workflow's tasks (scope All: any monitor whose role may view; read-only)
 # @assert $.data.total_count == 1
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
@@ -211,7 +211,7 @@ Content-Type: application/json
 
 { "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
-### 8e. The Viewer's dashboard: everyone's numbers for the monitored workflow (task A waits unclaimed; the ticket runs)
+### 8e. configured-viewer's dashboard: everyone's numbers for the monitored workflow (task A waits unclaimed; the ticket runs)
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
 # @assert $.data.workflows[0].available_count == 1
 # @assert $.data.workflows[0].pending_count == 0
@@ -223,7 +223,7 @@ Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}" }
 
-### 9. EXPECTED 403: the Viewer may not assign (their role has no user-tasks:assign)
+### 9. EXPECTED 403: configured-viewer (an Actor) may not assign (their role has no user-tasks:assign)
 # @expect 403
 POST {{baseUrl}}/api/v1/instance-management/tasks/assign
 Authorization: Bearer {{viewerLogin.response.body.$.data.access_token}}
@@ -231,7 +231,7 @@ Content-Type: application/json
 
 { "task_id": "{{ticketTasks.response.body.$.data.items[0].id}}", "expected_revision": {{ticketTasks.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}", "user_id": "{{aliceId}}", "reason": "try" }
 
-### 9b. Task A as the Supervisor sees it: allowed_actions are exactly what the Supervisor role grants (no claim, no complete)
+### 9b. Task A as the Supervisor sees it: allowed_actions are exactly what the Supervisor role grants (no claim, no complete: monitoring never grants those)
 # @name taskA
 # @assert $.data.allowed_actions == ["release","assign","update-scheduling","cancel"]
 POST {{baseUrl}}/api/v1/instance-management/tasks/get

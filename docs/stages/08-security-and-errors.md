@@ -19,11 +19,9 @@ The sample roles are created by [Authentication.http](../../Authentication.http)
 
 | Role | Elsa permissions | In a stage's `groups` | In `monitor_groups` |
 |---|---|---|---|
-| `Requester` | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/complete` | — | read the workflow's tickets and tasks |
-| `Viewer` | `workflows/instances:view`, `user-tasks:view` | read that stage's tasks | read the workflow's tickets and tasks |
-| `Agent` | Requester's + `user-tasks:claim` | claim and complete | read the workflow's tickets and tasks |
-| `Supervisor` | `workflows/instances:view`, `user-tasks:view/assign/cancel/update` (never `supervise`) | read that stage's tasks | read + assign, release, cancel (never complete) |
-| `Configurator` | `*` (administrator) | everything, in every workflow | everything |
+| `Actor` (almost every user) | `workflows/definitions:view/execute`, `workflows/instances:view`, `user-tasks:view/claim/complete` | claim and complete | read the workflow's tickets and tasks; no task actions |
+| `Supervisor` | Actor's + `user-tasks:assign/cancel/update` (never `supervise`) | claim and complete (an Actor there) | read + assign, release, cancel, reschedule (never complete) |
+| `Configurator` (almost admin) | `*` | everything, in every workflow | everything: the supervisor of every workflow |
 
 One role per user. The code checks permissions, never role names (`TaskPermissions`, `TaskAccessPolicy`). Elsa's own
 `user-tasks:supervise` (all workflows) belongs to no role but the Configurator's `*`.
