@@ -9,6 +9,7 @@ using Elsa.UserTasks.Persistence.EFCore.Extensions;
 using Elsa.UserTasks.Persistence.EFCore.PostgreSql.Extensions;
 using Elsa.UserTasks.Services;
 using Elsa.Workflows.Activities.Flowchart.Extensions;
+using Medallion.Threading.Postgres;
 using ILWorkFlow.Infrastructure.Authentication;
 using ILWorkFlow.Infrastructure.Groups;
 using ILWorkFlow.Infrastructure.Identity;
@@ -74,7 +75,13 @@ public static class DependencyInjection
                     // ---- END BOOTSTRAP ADMIN --------------------------------------------------------------------------
                 })
                 .UseWorkflowManagement(management => management.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
-                .UseWorkflowRuntime(runtime => runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
+                .UseWorkflowRuntime(runtime =>
+                {
+                    runtime.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString));
+                    // Locks as PostgreSQL advisory locks instead of Elsa's default files under App_Data/locks: a container's
+                    // /app is not writable, and file locks would not reach the other pods anyway.
+                    runtime.DistributedLockProvider = _ => new PostgresDistributedSynchronizationProvider(connectionString);
+                })
                 // Tasks, candidate lists, revisions and audit events survive a restart.
                 .UseUserTasks(tasks => tasks.UseEntityFrameworkCore(ef => ef.UsePostgreSql(connectionString)))
                 .UseFlowchart(flowchart => flowchart.UseTokenBasedExecution())
