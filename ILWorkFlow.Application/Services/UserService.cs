@@ -42,9 +42,10 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
 
         // A new user can be put in groups in the same call (the groups were checked above). This is a second save: if it
         // fails, the user exists in no group and can be added later.
-        if (request.Groups is null) return ToSummary(user, details);
+        var summary = ToSummary(user, details, user.Roles.FirstOrDefault() is { } roleId ? (await roles.FindAsync(roleId, ct))?.Name : null);
+        if (request.Groups is null) return summary;
         await users.AddToGroupsAsync(user.Id, request.Groups, ct);
-        return ToSummary(user, details) with { Groups = (await users.GroupsOfAsync([user.Id], ct)).GetValueOrDefault(user.Id, []) };
+        return summary with { Groups = (await users.GroupsOfAsync([user.Id], ct)).GetValueOrDefault(user.Id, []) };
     }
 
     /// <summary>One user (with <paramref name="id"/>) or all users, optionally only those with <paramref name="role"/>
@@ -62,9 +63,10 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
         var all = id is null ? (await users.ListAsync(ct)).ToArray() : new[] { await users.FindAsync(id, ct) }.OfType<User>().ToArray();
         if (id is not null && all.Length == 0) throw new DomainException(ErrorCode.NotFound, $"User '{id}' does not exist.");
         var details = await users.DetailsAsync(all.Select(user => user.Id).ToArray(), ct);
+        var roleNames = (await roles.ListAsync(ct)).ToDictionary(r => r.Id, r => r.Name); // one query for the whole list
         var text = search?.Trim();
         var found = all.Where(user => string.IsNullOrEmpty(role) || user.Roles.Contains(role))
-            .Select(user => ToSummary(user, details.GetValueOrDefault(user.Id)))
+            .Select(user => ToSummary(user, details.GetValueOrDefault(user.Id), user.Roles.FirstOrDefault() is { } roleId ? roleNames.GetValueOrDefault(roleId) : null))
             .Where(user => string.IsNullOrEmpty(text) || new[] { user.Name, user.Email, user.EmpId, user.MobileNo }
                 .Any(value => value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true))
             .OrderBy(user => user.Name)
@@ -77,6 +79,6 @@ public sealed class UserService(IUserInfra users, IRoleInfra roles)
     }
 
     /// <summary>A user saved before employee details existed shows the Elsa user name and no employee id or email.</summary>
-    private static UserSummary ToSummary(User user, UserRecord? details) =>
-        new(user.Id, details?.EmpId, details?.Name ?? user.Name, details?.Email, user.Roles.FirstOrDefault(), MobileNo: details?.MobileNo);
+    private static UserSummary ToSummary(User user, UserRecord? details, string? roleName) =>
+        new(user.Id, details?.EmpId, details?.Name ?? user.Name, details?.Email, user.Roles.FirstOrDefault(), roleName, MobileNo: details?.MobileNo);
 }

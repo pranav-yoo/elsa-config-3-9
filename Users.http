@@ -123,8 +123,9 @@ Content-Type: application/json
 { "id": "{{createUser.response.body.$.data.id}}", "include_groups": true }
 
 
-### 2e. Search by emp_id (any case), together with the role filter
+### 2e. Search by emp_id (any case), together with the role filter; role_name gives the role's name
 # @assert $.data.items[0].id == {{createUser.response.body.$.data.id}}
+# @assert $.data.items[0].role_name == Actor
 POST {{baseUrl}}/api/v1/users/get
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
