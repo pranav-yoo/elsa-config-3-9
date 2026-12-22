@@ -138,7 +138,7 @@ Configurations name **member groups**, never single users. A group is a named se
 
 | Request | What it does |
 | --- | --- |
-| `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete. |
+| `POST /api/v1/groups` | No `id`: create. With `id`: edit `name`/`description` and `add_users`/`remove_users`. `"deleted": true`: soft delete; 400 while a workflow still uses the group (its latest published version, or one with open or draft tickets). |
 | `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; paged; each with its users. |
 | `POST /api/v1/users` | No `id`: create (`emp_id`, `name`, `email`: the login, stored lowercase, `password`, `role`: exactly one role id, optional `mobile_no`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`emp_id` never changes; a new `email` changes the login; `groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; paged, by name. Never returns passwords. |

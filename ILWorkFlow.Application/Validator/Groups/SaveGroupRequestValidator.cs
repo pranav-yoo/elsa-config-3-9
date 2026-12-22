@@ -22,6 +22,7 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
             RuleFor(x => x.Id).NotEmpty().WithMessage("id is required to delete a group.");
             RuleFor(x => x).Must(x => x.AddUsers is not { Length: > 0 } && x.RemoveUsers is not { Length: > 0 })
                 .WithMessage("A group that is being deleted takes no add_users or remove_users.");
+            RuleFor(x => x).CustomAsync(CheckNotInUseAsync).When(x => !string.IsNullOrWhiteSpace(x.Id));
         }).Otherwise(() =>
         {
             RuleFor(x => x.Name).NotEmpty().WithMessage("name is required.").MaximumLength(200).WithMessage("name can have at most 200 characters.");
@@ -37,6 +38,15 @@ public sealed class SaveGroupRequestValidator : AbstractValidator<SaveGroupReque
     {
         if (!await _groups.ExistsAsync(_tenant, request.Id!, ct))
             context.AddFailure($"Group '{request.Id}' does not exist.");
+    }
+
+    /// <summary>A group a running workflow still names cannot be deleted: its tasks would wait for a group no one is in.</summary>
+    private async Task CheckNotInUseAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)
+    {
+        var usedBy = await _groups.UsedByAsync(_tenant, request.Id!, ct);
+        if (usedBy.Count == 0) return;
+        var named = string.Join(", ", usedBy.Take(5)) + (usedBy.Count > 5 ? $" and {usedBy.Count - 5} more" : "");
+        context.AddFailure($"Group '{request.Id}' is used by {named} (the latest published version, or one with open tickets). Publish a version without it and let those tickets finish first.");
     }
 
     private async Task CheckNameIsFreeAsync(SaveGroupRequest request, ValidationContext<SaveGroupRequest> context, CancellationToken ct)

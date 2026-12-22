@@ -1,6 +1,6 @@
 # Member groups: the sets of users a workflow configuration names (never single users).
 # One POST does everything: no id = create; with id = edit name/description and add or remove users;
-# "deleted": true = soft delete. GET returns one group (?id=) or all (?search= keeps names containing the text, any case), each with its users.
+# "deleted": true = soft delete (400 while a workflow still uses it: its latest published version or one with open tickets). GET returns one group (?id=) or all (?search= keeps names containing the text, any case), each with its users.
 # Configurators only. Run Authentication.http first; paste user ids from POST /api/v1/users/get.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!

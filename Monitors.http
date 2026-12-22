@@ -121,6 +121,14 @@ Content-Type: application/json
 
 { "workflow_definition_id": "{{draft.response.body.$.data.workflow_definition_id}}", "workflow_version": {{draft.response.body.$.data.workflow_version}} }
 
+### 2b. EXPECTED 400: "Claim monitors" cannot be deleted while the published workflow names it
+# @expect 400
+POST {{baseUrl}}/api/v1/groups
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{monitors.response.body.$.data.id}}", "deleted": true }
+
 ### 3. EXPECTED 403: the outsider is an Actor but not in "Claim requesters"
 # @expect 403
 POST {{baseUrl}}/api/v1/workflow-instances/save
