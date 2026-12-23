@@ -177,6 +177,7 @@ Content-Type: application/json
 
 ### 5d. EXPECTED 403: only configurators save layouts
 # @expect 403
+# @assert $.data.code == forbidden
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json

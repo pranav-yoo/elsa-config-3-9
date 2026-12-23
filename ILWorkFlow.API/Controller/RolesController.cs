@@ -11,12 +11,12 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/roles")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize(Policy = "WorkflowConfigurator")] // configurators only: denied callers get a plain 403
+[Authorize(Policy = "WorkflowConfigurator")] // configurators only
 public sealed class RolesController(RoleService roles) : ControllerBase
 {
     /// <summary>Create a role (no id) or edit one (with id). Configurators only.</summary>

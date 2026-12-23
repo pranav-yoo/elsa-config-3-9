@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 
 namespace ILWorkFlow.API.Middleware;
@@ -50,6 +51,7 @@ public static class ApiServiceCollectionExtensions
 
         services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
             policy.RequireAuthenticatedUser().RequireAssertion(context => Caller.From(context.User).IsConfigurator)));
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuthorizationResultHandler>(); // 401/403 in our Result body
         return services;
     }
 }

@@ -100,7 +100,7 @@ provider runs them, and Infrastructure cannot reference Application.
 | `Controller/*` | Copy (no clash with the office `AttributesController` or `WorkFlowController`), **except** `DevController.cs` and `AuthController.cs`: Skip (the office gateway issues tokens; see "Authentication" for the files that go with `AuthController`). It exists only so the local samples can create attribute configurations, which the office API does. If an earlier copy brought `TasksController.cs` or `TicketsController.cs`, delete them. |
 | `Common/ApiResultHelper.cs` | Copy, **replacing** the office one |
 | `Common/TaskOutcomes.cs` | Copy |
-| `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`, includes `AddSwaggerGen`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`). If an earlier copy brought `SwaggerSnakeCase.cs`, delete it. |
+| `Middleware/ExceptionHandlingMiddleware.cs`, `WorkflowRequestGuard.cs`, `AuthorizationResultHandler.cs`, `ApiServiceCollectionExtensions.cs` (`AddApi`, includes `AddSwaggerGen`), `DevelopmentDatabaseExtensions.cs` | Copy (next to the office `ApiHealthCheck` and `CustomServices`). If an earlier copy brought `SwaggerSnakeCase.cs`, delete it. |
 | `Program.cs` | **Merge**: |
 | | • registrations: `AddApplication()`, `AddInfrastructure(...)`, `AddApi()`; |
 | | • pipeline order: `ExceptionHandlingMiddleware`, `UseRouting`, `UseAuthentication`, `UseAuthorization`, `WorkflowRequestGuard`, `UseWorkflows`, `UseSwagger`/`UseSwaggerUI` (Development), `MapControllers`. No `MapWorkflowsApi`; |

@@ -11,7 +11,7 @@ namespace ILWorkFlow.API.Controller;
 [Route("api/v{version:apiVersion}/dashboard-layouts")]
 [Produces("application/json")]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status400BadRequest)]
-[ProducesResponseType(StatusCodes.Status401Unauthorized)] // written by the token check before any controller runs: no Result body
+[ProducesResponseType(typeof(Result<object>), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
