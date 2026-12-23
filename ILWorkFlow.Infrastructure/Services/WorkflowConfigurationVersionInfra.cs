@@ -94,6 +94,7 @@ public sealed class WorkflowConfigurationVersionInfra(
         // Elsa keeps one published version per definition: the one it replaced can take no new tickets.
         await db.WorkflowConfigurations.Where(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId && x.Id != row.Id && x.Ready)
             .ExecuteUpdateAsync(set => set.SetProperty(x => x.Ready, false), ct);
+        await SetAttributeStatusAsync(row, "ACTIVE", ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return row;
@@ -129,10 +130,20 @@ public sealed class WorkflowConfigurationVersionInfra(
         row.Frozen = false;
         row.Ready = false;
         row.Revision++;
+        // An older published version on the same attribute configuration may still have running tickets: then it stays ACTIVE.
+        if (!await db.WorkflowConfigurations.AnyAsync(x => x.TenantId == row.TenantId && x.DefinitionId == row.DefinitionId && x.Id != row.Id
+                && x.Frozen && x.AttrConfigVersionId == row.AttrConfigVersionId, ct))
+            await SetAttributeStatusAsync(row, "INACTIVE", ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return row;
     }
+
+    /// <summary>Sets the status of the row's attribute configuration version. The revision grows, so an office save that read the
+    /// old row conflicts instead of writing the old status back.</summary>
+    private Task SetAttributeStatusAsync(WorkflowConfiguration row, string status, CancellationToken ct) =>
+        db.AttributeConfigurations.Where(x => x.WorkflowDefinitionId == row.DefinitionId && x.AttrConfigVersionId == row.AttrConfigVersionId && x.Status != status)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Status, status).SetProperty(x => x.Revision, x => x.Revision + 1), ct);
 
     public async Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct)
     {
