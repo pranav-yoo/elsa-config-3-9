@@ -15,7 +15,9 @@ public static class DashboardLayout
     public static IReadOnlyList<DashboardColumn> Columns(AttributeConfigurationPayload configuration, IReadOnlyList<string>? saved)
     {
         var attributes = Attributes(configuration);
-        var ordered = saved is null ? attributes : saved.Select(key => attributes.Single(a => a.AttributeKey == key)).ToList();
+        // The configuration can be edited after the layout was saved: skip keys it no longer has, put its new ones last.
+        var ordered = (saved ?? []).Select(key => attributes.FirstOrDefault(a => a.AttributeKey == key))
+            .OfType<AttributeConfigurationAttribute>().Union(attributes);
         return ordered.Select((a, i) => new DashboardColumn(i + 1, a.AttributeKey, a.DisplayName)).ToList();
     }
 }

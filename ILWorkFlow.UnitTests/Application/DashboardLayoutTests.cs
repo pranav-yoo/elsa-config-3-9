@@ -47,6 +47,12 @@ public class DashboardLayoutTests
         Assert.Equal([new DashboardColumn(1, "region", "Region"), new DashboardColumn(2, "claimAmount", "Claim amount")],
             DashboardLayout.Columns(Sample, saved: ["region", "claimAmount"]));
 
+    // The attribute configuration was edited after the layout was saved: "note" left the dashboard, "claimAmount" joined it.
+    [Fact]
+    public void A_saved_order_that_drifted_skips_gone_attributes_and_puts_new_ones_last() =>
+        Assert.Equal([new DashboardColumn(1, "region", "Region"), new DashboardColumn(2, "claimAmount", "Claim amount")],
+            DashboardLayout.Columns(Sample, saved: ["note", "region"]));
+
     [Theory]
     [InlineData("DRAFT")]
     [InlineData("Active")] // the office stores upper case; anything else is not active
