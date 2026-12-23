@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.DashboardLayouts;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -16,13 +15,13 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
+[SignedIn]
 public sealed class DashboardLayoutController(DashboardLayoutService layouts) : ControllerBase
 {
     /// <summary>Save a new order of the version's dashboard attributes. Configurators only; only once the attribute
     /// configuration is ACTIVE.</summary>
     [HttpPost("save")]
-    [Authorize(Policy = "WorkflowConfigurator")]
+    [ConfiguratorOnly]
     [ProducesResponseType(typeof(Result<IReadOnlyList<DashboardColumn>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveDashboardLayoutRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await layouts.SaveAsync(User, request, ct));

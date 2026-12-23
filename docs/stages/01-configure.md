@@ -3,7 +3,7 @@
 A configurator describes the stages in JSON. The API validates it and **compiles** it into a normal Elsa flowchart.
 Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 
-## Endpoints (`WorkflowConfigurationController`, policy `WorkflowConfigurator`)
+## Endpoints (`WorkflowConfigurationController`, `[ConfiguratorOnly]`)
 
 | Request | Code path | Notes |
 |---|---|---|

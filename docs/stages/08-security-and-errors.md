@@ -55,4 +55,4 @@ Under `/api/*` the body is the `Result` envelope (`ApiResultHelper.WriteErrorAsy
 Requests ASP.NET cannot read (missing required fields, unknown enum names, wrong JSON types, a body that is not JSON) get
 the same envelope with code `validation_failed` and one `{field, message}` per problem (`ApiResultHelper.InvalidRequest`, set as
 `InvalidModelStateResponseFactory`). Every 400 has this shape.
-Requests refused by `[Authorize]` get it too: 403 `forbidden` or 401 `unauthorized` (`AuthorizationResultHandler`).
+Requests refused by `[SignedIn]` (401 `unauthorized`) or `[ConfiguratorOnly]` (403 `forbidden`) get it too (`SignedInAttribute`).

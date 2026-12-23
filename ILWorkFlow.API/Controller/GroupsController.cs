@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ILWorkFlow.Infrastructure.Groups;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -16,7 +15,7 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize(Policy = "WorkflowConfigurator")] // configurators only
+[ConfiguratorOnly]
 public sealed class GroupsController(GroupService groups) : ControllerBase
 {
     /// <summary>Create a group (no id), or edit, add/remove users, or soft-delete one (with id). Configurators only.</summary>

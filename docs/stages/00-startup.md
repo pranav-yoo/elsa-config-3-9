@@ -31,7 +31,7 @@ builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCo
 |---|---|
 | `AddCore` | `WorkflowConfigurationValidator`, `AssignmentResolver` |
 | `AddInfrastructure` | The Elsa engine (identity, management, runtime, workflows API, user tasks, flowchart, HTTP), the `WorkFlowDbContext`, task services (`TicketFormProvider`, `SiblingTaskFinalizer`), identity adapters (`ApproverDirectory`, user-token scheme), `WorkflowConfigurationService`, `WorkflowDefinitionBuilder`, `WorkflowAccessService` |
-| `AddApi` | MVC controllers with snake_case JSON and string enums; the `WorkflowConfigurator` authorization policy |
+| `AddApi` | MVC controllers with snake_case JSON and string enums, API versions, Swagger |
 
 ## 4. Database
 
@@ -46,7 +46,6 @@ builder.Services.AddApi();             // ILWorkFlow.API/Middleware/ApiServiceCo
 ExceptionHandlingMiddleware   turns thrown exceptions into 4xx responses          → stage 8
 UseRouting
 UseAuthentication             the company token (its email claim)                  → stage 8
-UseAuthorization
 WorkflowRequestGuard          tenant rule                                          → stages 3, 7, 8
 UseWorkflows                  Elsa's HTTP workflow middleware
 UseSwagger + UseSwaggerUI + "/" redirect   (Development; Swashbuckle, snake_case from our JSON options)

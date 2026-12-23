@@ -1,5 +1,4 @@
 using FluentValidation;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -15,7 +14,7 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize(Policy = "WorkflowConfigurator")]
+[ConfiguratorOnly]
 public sealed class WorkflowConfigurationController(IWorkflowConfigurationService service) : ControllerBase
 {
     /// <summary>

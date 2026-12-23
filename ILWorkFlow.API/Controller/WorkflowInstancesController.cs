@@ -1,5 +1,4 @@
 using ILWorkFlow.Contracts.WorkflowInstances;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -16,7 +15,7 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
+[SignedIn]
 public sealed class WorkflowInstancesController(WorkflowInstanceService instances) : ControllerBase
 {
     /// <summary>save_type DRAFT keeps unsubmitted changes (no checks); SUBMIT commits them (mandatory attributes checked): the

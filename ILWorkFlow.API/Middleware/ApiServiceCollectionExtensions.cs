@@ -1,13 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
 
 namespace ILWorkFlow.API.Middleware;
 
 public static class ApiServiceCollectionExtensions
 {
-    /// <summary>Registers what only the HTTP layer needs: controllers, JSON format and the authorization policy.</summary>
+    /// <summary>Registers what only the HTTP layer needs: controllers, JSON format, API versions and Swagger.</summary>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         services.AddControllers(options =>
@@ -48,10 +47,6 @@ public static class ApiServiceCollectionExtensions
             });
             options.AddSecurityRequirement(document => new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] });
         });
-
-        services.AddAuthorization(options => options.AddPolicy("WorkflowConfigurator", policy =>
-            policy.RequireAuthenticatedUser().RequireAssertion(context => Caller.From(context.User).IsConfigurator)));
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuthorizationResultHandler>(); // 401/403 in our Result body
         return services;
     }
 }

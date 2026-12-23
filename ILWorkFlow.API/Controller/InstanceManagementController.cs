@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Infrastructure.Persistence.UserTasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -22,7 +21,7 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
-[Authorize]
+[SignedIn]
 public sealed class InstanceManagementController(TaskService service, WorkflowInstanceService instances) : ControllerBase
 {
     /// <summary>Press one of the current stage's buttons (the approver holding its task) on the submitted data.</summary>

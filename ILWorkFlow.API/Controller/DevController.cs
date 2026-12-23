@@ -1,6 +1,5 @@
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Infrastructure.Authorization;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ILWorkFlow.API.Controller;
@@ -11,7 +10,7 @@ namespace ILWorkFlow.API.Controller;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/dev")]
 [Produces("application/json")]
-[Authorize(Policy = "WorkflowConfigurator")]
+[ConfiguratorOnly]
 public sealed class DevController(IDevAttributeConfigurationSeed seed, IWebHostEnvironment environment) : ControllerBase
 {
     /// <summary>Insert or replace one attribute configuration version (status defaults to ACTIVE), as the office API would.</summary>
