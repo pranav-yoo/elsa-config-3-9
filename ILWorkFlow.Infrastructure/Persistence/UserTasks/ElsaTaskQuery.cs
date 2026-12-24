@@ -15,7 +15,8 @@ public sealed record TaskFilter(
     bool Unowned = false,
     string? ExceptTaskType = null,
     ParticipantReference? CompletedBy = null,
-    bool LastCompletedOnly = false)
+    bool LastCompletedOnly = false,
+    IReadOnlyCollection<string>? OrDefinitionIds = null)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
     {
@@ -61,7 +62,14 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct)
     {
         await using var db = await CreateDbContextAsync(ct);
-        var records = ApplyOrdering(filter.Apply(BuildQuery(db, query), db), query);
+        var tasks = BuildQuery(db, query);
+        if (filter.OrDefinitionIds is { } definitions)
+        {
+            // A monitor: every task of these workflows, plus what the scope finds (their own tasks) in the others.
+            var scoped = tasks;
+            tasks = BuildQuery(db, query with { Scope = null }).Where(x => definitions.Contains(x.WorkflowDefinitionId) || scoped.Any(own => own.Id == x.Id));
+        }
+        var records = ApplyOrdering(filter.Apply(tasks, db), query);
         if (reorder is null)
         {
             var total = await records.CountAsync(ct);

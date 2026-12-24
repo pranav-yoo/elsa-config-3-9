@@ -547,7 +547,7 @@ Content-Type: application/json
   "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 42 } ] } ] }
 
 
-### 9e6. Alice sees its task ...
+### 9e6. Alice sees its task: she does not monitor this workflow, but her own work is always listed ...
 # @assert $.data.total_count == 1
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -678,13 +678,23 @@ Content-Type: application/json
 { "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 11a4. The supervisor monitors the workflow but took part in nothing: Completed is one's own work, so it is empty
-# @assert $.data.total_count == 0
+### 11a4. The supervisor took part in nothing but monitors the workflow: Completed lists everyone's, as their count (12) says
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 11a5. ... and with mine only their own: none
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Completed", "workflow_definition_id": "{{definitionId}}", "mine": true }
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
@@ -727,6 +737,7 @@ Content-Type: application/json
 
 
 ### 12. The supervisor's count is everyone's (decided from the token) for the monitored workflow, whoever holds the tasks
+# @name supervisorCount
 # @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 1
 # @assert $.data.workflows[0].running_count == 1
@@ -736,6 +747,34 @@ Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{definitionId}}" }
+
+
+### 12a. Each number's list agrees: Pending holds alice's task ...
+# @assert $.data.total_count == {{supervisorCount.response.body.$.data.workflows[0].pending_count}}
+# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 12a2. ... Available is empty: everything is claimed ...
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 12a3. ... and with mine the supervisor holds nothing
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}", "mine": true }
 
 
 ### 12b. A workflow the supervisor does not monitor (and cannot raise) gives no row

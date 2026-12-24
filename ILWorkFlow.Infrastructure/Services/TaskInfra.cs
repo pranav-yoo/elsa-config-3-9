@@ -17,13 +17,15 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
 
     /// <summary>What Elsa's manager does for a list (scope from the access policy, then each task mapped for the caller), with
     /// our filter added inside Elsa's query. The scope means exactly what the dashboard count of the same name counts
-    /// (<see cref="ViewAsync"/>); a status in <paramref name="query"/> replaces the scope's own.</summary>
+    /// (<see cref="ViewAsync"/>, <see cref="EveryoneViewAsync"/>); a status in <paramref name="query"/> replaces the scope's own.</summary>
     public async Task<(IReadOnlyList<UserTaskSummary> Items, int TotalCount)> ListAsync(ClaimsPrincipal user, UserTaskQuery query,
-        TaskListScope scope, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, int pageNo, int pageSize,
+        TaskListScope scope, TaskFilter filter, IReadOnlyList<string>? everyones, int pageNo, int pageSize,
         Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>? reorder, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
-        var (elsaScope, statuses, scoped) = await ViewAsync(actor, scope, filter, monitoredDefinitions, ct)
+        var (elsaScope, statuses, scoped) = await (everyones is null || scope == TaskListScope.All
+                ? EveryoneViewAsync(actor, scope, filter, everyones ?? [], ct)
+                : ViewAsync(actor, scope, everyones.Count == 0 ? filter : filter with { OrDefinitionIds = everyones, Unowned = scope == TaskListScope.Available }, ct))
             ?? throw new DomainException(ErrorCode.Forbidden, scope == TaskListScope.All
                 ? "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow."
                 : "This task list is not available to you.");
@@ -45,7 +47,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return Join(available, pending);
 
         async Task<IReadOnlyDictionary<string, int>> CountViewAsync(TaskListScope view) =>
-            await ViewAsync(actor, view, new TaskFilter(), [], ct) is var (scope, statuses, filter)
+            await ViewAsync(actor, view, new TaskFilter(), ct) is var (scope, statuses, filter)
                 ? await elsaQuery.CountByDefinitionAsync(query with { Scope = scope, Statuses = statuses }, filter, ct)
                 : new Dictionary<string, int>(); // a role that may not view tasks has none
     }
@@ -54,12 +56,21 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         ClaimsPrincipal user, string? workflowDefinitionId, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
-        if (await AllScopeAsync(actor, new TaskFilter(), monitoredDefinitions, ct) is not var (scope, filter)) return null;
-        var query = new UserTaskQuery { TenantId = actor.Subject.TenantId, Scope = scope, WorkflowDefinitionId = workflowDefinitionId };
-        var available = await elsaQuery.CountByDefinitionAsync(query with { Statuses = Open }, filter with { Unowned = true }, ct);
-        var pending = await elsaQuery.CountByDefinitionAsync(query with { Statuses = Held }, filter, ct);
-        return (Join(available, pending), filter.DefinitionIds?.ToList()); // DefinitionIds: a supervisor's monitored workflows
+        if (await AllScopeAsync(actor, new TaskFilter(), monitoredDefinitions, ct) is not var (_, all)) return null;
+        // The task list's Available and Pending, so a count and its list always agree.
+        return (Join(await CountViewAsync(TaskListScope.Available), await CountViewAsync(TaskListScope.Pending)),
+            all.DefinitionIds?.ToList()); // DefinitionIds: a supervisor's monitored workflows
+
+        async Task<IReadOnlyDictionary<string, int>> CountViewAsync(TaskListScope view)
+        {
+            var (scope, statuses, filter) = (await EveryoneViewAsync(actor, view, new TaskFilter(), monitoredDefinitions, ct))!.Value;
+            return await elsaQuery.CountByDefinitionAsync(new UserTaskQuery
+                { TenantId = actor.Subject.TenantId, Scope = scope, Statuses = statuses, WorkflowDefinitionId = workflowDefinitionId }, filter, ct);
+        }
     }
+
+    public async Task<IReadOnlyList<string>?> EveryonesDefinitionsAsync(ClaimsPrincipal user, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct) =>
+        await AllScopeAsync(await ActorAsync(user, ct), new TaskFilter(), monitoredDefinitions, ct) is var (_, filter) ? filter.DefinitionIds?.ToList() : [];
 
     public async Task<(IReadOnlyList<string> WorkedOn, IReadOnlyList<string> Holding)> MyInstancesAsync(ClaimsPrincipal user, CancellationToken ct)
     {
@@ -69,7 +80,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         // A task I asked to complete that did complete (a refused completion leaves the task open for someone else).
         var workedOn = await elsaQuery.InstanceIdsAsync(query with { Statuses = [UserTaskStatus.Completed, UserTaskStatus.Completing] },
             new TaskFilter(CompletedBy: actor.Subject), ct);
-        var holding = await ViewAsync(actor, TaskListScope.Pending, new TaskFilter(), [], ct) is var (scope, statuses, filter)
+        var holding = await ViewAsync(actor, TaskListScope.Pending, new TaskFilter(), ct) is var (scope, statuses, filter)
             ? await elsaQuery.InstanceIdsAsync(query with { Scope = scope, Statuses = statuses }, filter, ct)
             : [];
         return (workedOn, holding);
@@ -81,11 +92,11 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
             .Select(d => (d, available.GetValueOrDefault(d), pending.GetValueOrDefault(d))).ToList();
 
     /// <summary>
-    /// What a task-list scope (and the dashboard count of the same name) holds: Elsa's scope, the default statuses and our
-    /// filter. Null when the user may not see it (no user-tasks:view, or All without being a configurator or a monitor).
+    /// What a task-list scope (and the dashboard count of the same name) holds of the user's own work: Elsa's scope, the default
+    /// statuses and our filter. Null when the user may not see it (no user-tasks:view).
     /// </summary>
     private async Task<(UserTaskQueryScope? Scope, UserTaskStatus[] Statuses, TaskFilter Filter)?> ViewAsync(UserTaskActor actor,
-        TaskListScope view, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
+        TaskListScope view, TaskFilter filter, CancellationToken ct)
     {
         switch (view)
         {
@@ -95,10 +106,24 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 return await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) is { } held ? (held, Held, filter) : null;
             case TaskListScope.Completed: // the caller names the finished instances; without them this would list everyone's
                 return filter.ElsaInstanceIds is not null && actor.HasPermission("user-tasks", "view")
-                    ? (null, [UserTaskStatus.Completed], filter with { LastCompletedOnly = true }) : null;
+                    ? (null, [UserTaskStatus.Completed], filter with { LastCompletedOnly = true, OrDefinitionIds = null }) : null;
             default:
-                return await AllScopeAsync(actor, filter, monitoredDefinitions, ct) is var (scope, all) ? (scope, [], all) : null;
+                throw new ArgumentOutOfRangeException(nameof(view), view, "Scope All is everyone's: see EveryoneViewAsync.");
         }
+    }
+
+    /// <summary>The same for everyone's work. Null for anyone who may see only their own (<see cref="AllScopeAsync"/>).</summary>
+    private async Task<(UserTaskQueryScope? Scope, UserTaskStatus[] Statuses, TaskFilter Filter)?> EveryoneViewAsync(UserTaskActor actor,
+        TaskListScope view, TaskFilter filter, IReadOnlyList<string> monitoredDefinitions, CancellationToken ct)
+    {
+        if (await AllScopeAsync(actor, filter, monitoredDefinitions, ct) is not var (scope, all)) return null;
+        return view switch
+        {
+            TaskListScope.Available => (scope, Open, all with { Unowned = true }),
+            TaskListScope.Pending => (scope, Held, all),
+            TaskListScope.Completed => (scope, [UserTaskStatus.Completed], all with { LastCompletedOnly = true }),
+            _ => (scope, [], all),
+        };
     }
 
     /// <summary>Scope All: an Elsa manager (configurator) sees every task; one grant of ours, a monitor whose role may view tasks

@@ -17,7 +17,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     IWorkflowConfigurationVersionInfra configurations)
 {
 
-    /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes.</summary>
+    /// <summary>The tasks of a scope (the caller's own, or everyone's as their dashboard count), newest first, each with its workflow instance number and dashboard attributes.</summary>
     public async Task<Page<TaskListItem>> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
     {
         Paging.Check(request.PageNo, request.PageSize);
@@ -29,16 +29,21 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
 
         var me = Caller.From(user);
         var filter = new TaskFilter();
-        (Caller, IReadOnlyCollection<string>)? completedFor = scope == TaskListScope.Completed ? (me, (await tasks.MyInstancesAsync(user, ct)).WorkedOn) : null;
+        // The dashboard count's rule: whose work is shown depends on the caller, unless they ask for mine. A monitor also keeps
+        // their own work in the workflows they do not monitor, so no task of theirs is hidden.
+        var everyones = request.Mine && scope != TaskListScope.All ? []
+            : await tasks.EveryonesDefinitionsAsync(user, await instances.MonitoredDefinitionsAsync(me, ct), ct);
+        var completed = scope == TaskListScope.Completed;
+        (Caller, IReadOnlyCollection<string>, IReadOnlyCollection<string>)? involving = completed && everyones is not null
+            ? (me, (await tasks.MyInstancesAsync(user, ct)).WorkedOn, everyones) : null;
         // Conditions on the instance (its number, attributes, the day it was raised) are answered by our table.
         if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null
-            || completedFor is not null)
+            || completed)
             filter = filter with
             {
                 ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
-                    request.CreatedFrom, request.CreatedTo, completedFor, ct)
+                    request.CreatedFrom, request.CreatedTo, completed, involving, ct)
             };
-        var monitored = scope == TaskListScope.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery
         {
             Statuses = status is { } s ? [s] : [],
@@ -48,7 +53,7 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var reorder = request.SortBy?.Trim() is { Length: > 0 } sortBy
             ? (keys, token) => SortAsync(me, keys, sortBy, request.SortOrder == SortOrder.Desc, token)
             : (Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>?)null;
-        var (items, total) = await tasks.ListAsync(user, query, scope, filter, monitored, request.PageNo, request.PageSize, reorder, ct);
+        var (items, total) = await tasks.ListAsync(user, query, scope, filter, everyones, request.PageNo, request.PageSize, reorder, ct);
         return new(await WithInstanceDataAsync(me, items, ct), request.PageNo, request.PageSize, total);
     }
 

@@ -14,6 +14,8 @@ public sealed record AssignTaskRequest(
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Completed (one row per instance) | All, the same work the
 /// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a monitor whose role may view tasks; read-only
 /// unless the role may assign or cancel).
+/// mine: only my own Available, Pending or Completed, for someone whose dashboard counts everyone's (a configurator or monitor);
+/// no effect on All or for anyone else.
 /// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available; Completed: Completed). Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
 /// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
@@ -30,7 +32,8 @@ public sealed record TaskListRequest(
     DateOnly? CreatedTo = null,
     IReadOnlyList<ILWorkFlow.Contracts.WorkflowInstances.InstanceSearchFilter>? Filters = null,
     string? SortBy = null,
-    SortOrder? SortOrder = null);
+    SortOrder? SortOrder = null,
+    bool Mine = false);
 
 /// <summary>One dashboard attribute of a task's workflow instance: its place, name and submitted value (null when empty).</summary>
 public sealed record TaskAttribute(int Sequence, string? AttributeKey, string? DisplayName, string? Value);
