@@ -250,7 +250,7 @@ Content-Type: application/json
 
 ### 7d. Filters for the task list: the published version's searchable attributes (note is not searchable). sort_by lists
 # what the task list can sort by (the instance's dates, then those attributes); sort_orders the directions. A Dropdown gets domain_values (name and code pairs; empty until the office fills them)
-# @assert $.data.scopes == ["Available","Pending","All"]
+# @assert $.data.scopes == ["Available","Pending","Completed","All"]
 # @assert $.data.statuses == ["Unassigned","Available","Assigned","Completing","TimingOut","Cancelling","Completed","TimedOut","Cancelled"]
 # @assert $.data.sort_by == ["created_at","updated_at","claimAmount","region","category"]
 # @assert $.data.sort_orders == ["Asc","Desc"]
@@ -657,14 +657,34 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}" }
 
 
-### 11a2. EXPECTED 400: the task list has no Completed scope (completed work is counted and listed per instance)
-# @expect 400
-# @assert $.messages[0] == scope has an invalid value.
+### 11a2. Scope Completed: the finished instances alice took part in, one row each, as many as the count
+# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].completed_count}}
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+# @assert $.data.items[0].attributes[0].attribute_key == region
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Completed" }
+{ "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 11a3. The requester completed no task but raised the claim, so it is in their Completed list too, as their count says
+# @assert $.data.total_count == {{requesterCount.response.body.$.data.workflows[0].completed_count}}
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 11a4. The supervisor monitors the workflow but took part in nothing: Completed is one's own work, so it is empty
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow

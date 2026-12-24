@@ -386,3 +386,12 @@ Authorization: Bearer {{admin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {"instance_number": "{{run.response.body.$.data.instance_number}}"}
+
+
+### 22. Alice completed several of its tasks, but scope Completed lists the instance once
+# @assert $.data.total_count == 1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Completed", "instance_number": "{{run.response.body.$.data.instance_number}}" }

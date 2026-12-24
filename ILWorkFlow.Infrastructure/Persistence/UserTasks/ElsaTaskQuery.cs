@@ -14,7 +14,8 @@ public sealed record TaskFilter(
     IReadOnlyCollection<string>? DefinitionIds = null,
     bool Unowned = false,
     string? ExceptTaskType = null,
-    ParticipantReference? CompletedBy = null)
+    ParticipantReference? CompletedBy = null,
+    bool LastCompletedOnly = false)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
     {
@@ -22,6 +23,10 @@ public sealed record TaskFilter(
         if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
         if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
         if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
+        if (LastCompletedOnly) // one task per workflow instance: the one completed last
+            tasks = tasks.Where(x => x.CompletedAt != null && !db.UserTasks.Any(later => later.TenantId == x.TenantId
+                && later.WorkflowInstanceId == x.WorkflowInstanceId && later.Status == x.Status
+                && (later.CompletedAt > x.CompletedAt || (later.CompletedAt == x.CompletedAt && later.Id.CompareTo(x.Id) > 0))));
         if (CompletedBy is { } actor)
         {
             // Tasks this participant asked to complete (Elsa records CompletionRequested before the task finishes).

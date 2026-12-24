@@ -29,12 +29,14 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
 
         var me = Caller.From(user);
         var filter = new TaskFilter();
+        (Caller, IReadOnlyCollection<string>)? completedFor = scope == TaskListScope.Completed ? (me, (await tasks.MyInstancesAsync(user, ct)).WorkedOn) : null;
         // Conditions on the instance (its number, attributes, the day it was raised) are answered by our table.
-        if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null)
+        if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null
+            || completedFor is not null)
             filter = filter with
             {
                 ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
-                    request.CreatedFrom, request.CreatedTo, ct)
+                    request.CreatedFrom, request.CreatedTo, completedFor, ct)
             };
         var monitored = scope == TaskListScope.All ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
         var query = new UserTaskQuery

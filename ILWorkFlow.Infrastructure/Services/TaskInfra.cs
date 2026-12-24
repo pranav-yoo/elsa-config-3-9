@@ -93,6 +93,9 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 return await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Available, ct) is { } available ? (available, Open, filter) : null;
             case TaskListScope.Pending:
                 return await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) is { } held ? (held, Held, filter) : null;
+            case TaskListScope.Completed: // the caller names the finished instances; without them this would list everyone's
+                return filter.ElsaInstanceIds is not null && actor.HasPermission("user-tasks", "view")
+                    ? (null, [UserTaskStatus.Completed], filter with { LastCompletedOnly = true }) : null;
             default:
                 return await AllScopeAsync(actor, filter, monitoredDefinitions, ct) is var (scope, all) ? (scope, [], all) : null;
         }

@@ -11,10 +11,10 @@ public sealed record TaskCommandRequest([Required] string TaskId, [Required] int
 public sealed record AssignTaskRequest(
     [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
-/// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | All, the same tasks the
+/// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Completed (one row per instance) | All, the same work the
 /// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a monitor whose role may view tasks; read-only
 /// unless the role may assign or cancel).
-/// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available). Filters
+/// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available; Completed: Completed). Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
 /// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
 /// (task-filters lists them), sort_order Asc (default) or Desc; tasks without a value come last, ties newest first. Without
