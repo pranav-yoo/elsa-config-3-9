@@ -15,7 +15,7 @@ public sealed record TaskFilter(
     bool Unowned = false,
     string? ExceptTaskType = null,
     ParticipantReference? CompletedBy = null,
-    bool LastCompletedOnly = false,
+    IReadOnlyCollection<UserTaskStatus>? OnePerInstance = null,
     IReadOnlyCollection<string>? OrDefinitionIds = null)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
@@ -24,10 +24,11 @@ public sealed record TaskFilter(
         if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
         if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
         if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
-        if (LastCompletedOnly) // one task per workflow instance: the one completed last
-            tasks = tasks.Where(x => x.CompletedAt != null && !db.UserTasks.Any(later => later.TenantId == x.TenantId
-                && later.WorkflowInstanceId == x.WorkflowInstanceId && later.Status == x.Status
-                && (later.CompletedAt > x.CompletedAt || (later.CompletedAt == x.CompletedAt && later.Id.CompareTo(x.Id) > 0))));
+        if (OnePerInstance is { } statuses) // of an instance's tasks in these statuses, only the last (completed, or created while open)
+            tasks = tasks.Where(x => !db.UserTasks.Any(later => later.TenantId == x.TenantId
+                && later.WorkflowInstanceId == x.WorkflowInstanceId && statuses.Contains(later.Status)
+                && ((later.CompletedAt ?? later.CreatedAt) > (x.CompletedAt ?? x.CreatedAt)
+                    || ((later.CompletedAt ?? later.CreatedAt) == (x.CompletedAt ?? x.CreatedAt) && later.Id.CompareTo(x.Id) > 0))));
         if (CompletedBy is { } actor)
         {
             // Tasks this participant asked to complete (Elsa records CompletionRequested before the task finishes).

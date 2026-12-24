@@ -42,7 +42,7 @@ Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Re
 
 | Request | Purpose |
 |---|---|
-| `POST /api/v1/instance-management/tasks` | Lists (`scope` Available = tasks I could claim, Pending = tasks I hold, Completed = finished instances I took part in, one row each, All), matching the dashboard counts, so everyone's for a configurator or monitor unless `mine: true` (running work is per instance: the instance search), with filters, `instance_number` and dashboard attributes |
+| `POST /api/v1/instance-management/tasks` | Lists (`scope` Available = tasks I could claim, Pending = tasks I hold, Running and Completed = open and finished instances I took part in, one row each, All), matching the dashboard counts, so everyone's for a configurator or monitor unless `mine: true`, with filters, `instance_number` and dashboard attributes |
 | `POST /api/v1/instance-management/tasks/get` (`{task_id}`) | Detail: `actions`, `allowed_actions`, `revision`, data |
 | `POST /api/v1/instance-management/tasks/claim` / `release` (`{task_id, expected_revision, operation_id}`) | Take or give back a bucket task |
 | `POST /api/v1/instance-management/tasks/assign` (adds `user_id`, `reason`) | Reassign (owner or supervisor) |

@@ -33,16 +33,21 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         // their own work in the workflows they do not monitor, so no task of theirs is hidden.
         var everyones = request.Mine && scope != TaskListScope.All ? []
             : await tasks.EveryonesDefinitionsAsync(user, await instances.MonitoredDefinitionsAsync(me, ct), ct);
-        var completed = scope == TaskListScope.Completed;
-        (Caller, IReadOnlyCollection<string>, IReadOnlyCollection<string>)? involving = completed && everyones is not null
-            ? (me, (await tasks.MyInstancesAsync(user, ct)).WorkedOn, everyones) : null;
+        // Running and Completed are about instances: ours says which, one task of each is listed.
+        var instanceStatus = scope switch { TaskListScope.Running => InstanceStatus.Open, TaskListScope.Completed => InstanceStatus.Completed, _ => null };
+        (Caller, IReadOnlyCollection<string>, IReadOnlyCollection<string>, IReadOnlyCollection<string>)? involving = null;
+        if (instanceStatus is not null && everyones is not null)
+        {
+            var (workedOn, holding) = await tasks.MyInstancesAsync(user, ct);
+            involving = (me, workedOn, holding, everyones);
+        }
         // Conditions on the instance (its number, attributes, the day it was raised) are answered by our table.
         if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null
-            || completed)
+            || instanceStatus is not null)
             filter = filter with
             {
                 ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
-                    request.CreatedFrom, request.CreatedTo, completed, involving, ct)
+                    request.CreatedFrom, request.CreatedTo, instanceStatus, involving, ct)
             };
         var query = new UserTaskQuery
         {

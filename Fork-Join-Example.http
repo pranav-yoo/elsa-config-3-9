@@ -214,6 +214,14 @@ Content-Type: application/json
 
 {"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act1.response.body.$.data.row_version}}}
 
+### 8b. C and D are both open, but scope Running lists the ticket once (Bob did his part and holds nothing)
+# @assert $.data.total_count == 1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{bobLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Running", "instance_number": "{{run.response.body.$.data.instance_number}}" }
+
 ### 9. Clara finds C
 # @name cTask
 POST {{baseUrl}}/api/v1/instance-management/tasks

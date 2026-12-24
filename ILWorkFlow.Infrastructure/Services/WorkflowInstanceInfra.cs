@@ -153,12 +153,13 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
         IReadOnlyList<InstanceSearchFilter>? filters, DateOnly? createdFrom, DateOnly? createdTo,
-        bool completedOnly, (Caller Me, IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Everyones)? involving, CancellationToken ct)
+        string? status, (Caller Me, IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Holding, IReadOnlyCollection<string> Everyones)? involving, CancellationToken ct)
     {
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && x.ElsaInstanceId != null);
-        if (completedOnly) query = query.Where(x => x.Status == InstanceStatus.Completed);
-        if (involving is var (me, workedOn, everyones))
-            query = query.Where(x => x.CreatedBy == me.Id || workedOn.Contains(x.ElsaInstanceId!) || everyones.Contains(x.WorkflowDefinitionId));
+        if (status is not null) query = query.Where(x => x.Status == status);
+        if (involving is var (me, workedOn, holding, everyones))
+            query = query.Where(x => everyones.Contains(x.WorkflowDefinitionId)
+                || ((x.CreatedBy == me.Id || workedOn.Contains(x.ElsaInstanceId!)) && !holding.Contains(x.ElsaInstanceId!)));
         // Whole days in UTC: from the start of created_from to the end of created_to.
         if (createdFrom is { } from)
         {

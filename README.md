@@ -85,7 +85,7 @@ one row per workflow with `available`, `pending` (tasks), `running` and `complet
 configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
 workflow they can raise or take part in (available: tasks they could claim, null when their role cannot claim; pending: tasks they
 hold; running: instances they raised or completed a task on, open, where they hold no task; completed: those finished). Drafts and
-cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Completed`, or `All` for every task)
+cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Running`, `Completed`, or `All` for every task)
 and `POST /api/v1/workflow-instances/search` with `status` `OPEN` or `COMPLETED` (`mine: true` for one's own). `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
 configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches the whole value (any case), a Dropdown its code
@@ -93,7 +93,7 @@ configuration). A filter is `{attribute_key, value}`: a number matches exactly, 
 a searchable attribute, `sort_order` `Asc` (default) or `Desc` (task-filters lists both); tasks without a value come last, newest
 task first breaks ties and is the order without `sort_by`. `created_from`/`created_to` are dates (inclusive, UTC) on the day the instance was raised
 (scope and status are enums: `Pending`, `Assigned`, ...; case is ignored on input). The task list's `scope` is `Available`,
-`Pending` (default), `Completed` or `All`: each lists exactly what the caller's dashboard count of that name counts, so a configurator gets everyone's, and a monitor everyone's in the workflows they monitor plus their own elsewhere; `mine: true` lists only their own (`Completed`: one row per finished instance, its last completed task). `POST /api/v1/instance-management/cancel` ends a whole instance
+`Pending` (default), `Running`, `Completed` or `All`: each lists exactly what the caller's dashboard count of that name counts, so a configurator gets everyone's, and a monitor everyone's in the workflows they monitor plus their own elsewhere; `mine: true` lists only their own (`Running` and `Completed`: one row per instance, its newest open or last completed task). `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and

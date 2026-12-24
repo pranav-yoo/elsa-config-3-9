@@ -139,7 +139,7 @@ A button with `kind: Correction` sends the ticket back to the requester. They ge
 with `RESUBMIT`). Details: `docs/stages/05-correction.md`.
 
 ### 4.8 Task list, filters, sorting, dashboard count
-- `TaskService.ListAsync`: scope `Available` (I could claim), `Pending` (I hold), `Completed` (finished instances I took part in), `All` (configurator, or a monitor's
+- `TaskService.ListAsync`: scope `Available` (I could claim), `Pending` (I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (configurator, or a monitor's
   workflows). Filters on attributes and the created date are answered from our tables
   (`WorkflowInstanceInfra.ElsaInstanceIdsAsync`), sorting by an attribute from the search index (`TaskService.SortAsync`).
 - `TaskInfra.ViewAsync` (own work) and `EveryoneViewAsync` (a configurator's or monitor's, unless `mine`) say what each scope means; the dashboard count uses the same methods, so a number and its list

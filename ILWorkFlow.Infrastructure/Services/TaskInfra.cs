@@ -13,7 +13,8 @@ namespace ILWorkFlow.Infrastructure.Services;
 public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolver identities, IUserTaskParticipantDirectory people,
     IUserTaskAccessPolicy access, ElsaTaskQuery elsaQuery) : ITaskInfra
 {
-    private static readonly UserTaskStatus[] Open = [UserTaskStatus.Unassigned, UserTaskStatus.Available], Held = [UserTaskStatus.Assigned];
+    private static readonly UserTaskStatus[] Open = [UserTaskStatus.Unassigned, UserTaskStatus.Available], Held = [UserTaskStatus.Assigned],
+        Unfinished = [.. Open, .. Held], Finished = [UserTaskStatus.Completed];
 
     /// <summary>What Elsa's manager does for a list (scope from the access policy, then each task mapped for the caller), with
     /// our filter added inside Elsa's query. The scope means exactly what the dashboard count of the same name counts
@@ -30,6 +31,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 ? "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow."
                 : "This task list is not available to you.");
         query = query with { TenantId = actor.Subject.TenantId, Scope = elsaScope, Statuses = query.Statuses.Count > 0 ? query.Statuses : statuses };
+        if (scoped.OnePerInstance is not null) scoped = scoped with { OnePerInstance = query.Statuses };
         var page = await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct);
         var items = new List<UserTaskSummary>();
         foreach (var task in page.Items) items.Add(await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct));
@@ -104,9 +106,10 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
                 return await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Available, ct) is { } available ? (available, Open, filter) : null;
             case TaskListScope.Pending:
                 return await access.CreateScopeAsync(actor, UserTaskQueryScopeKind.Assigned, ct) is { } held ? (held, Held, filter) : null;
-            case TaskListScope.Completed: // the caller names the finished instances; without them this would list everyone's
+            case TaskListScope.Running or TaskListScope.Completed: // the caller names the instances; without them this would list everyone's
+                var tasksOf = view == TaskListScope.Running ? Unfinished : Finished;
                 return filter.ElsaInstanceIds is not null && actor.HasPermission("user-tasks", "view")
-                    ? (null, [UserTaskStatus.Completed], filter with { LastCompletedOnly = true, OrDefinitionIds = null }) : null;
+                    ? (null, tasksOf, filter with { OnePerInstance = tasksOf, OrDefinitionIds = null }) : null;
             default:
                 throw new ArgumentOutOfRangeException(nameof(view), view, "Scope All is everyone's: see EveryoneViewAsync.");
         }
@@ -121,7 +124,8 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         {
             TaskListScope.Available => (scope, Open, all with { Unowned = true }),
             TaskListScope.Pending => (scope, Held, all),
-            TaskListScope.Completed => (scope, [UserTaskStatus.Completed], all with { LastCompletedOnly = true }),
+            TaskListScope.Running => (scope, Unfinished, all with { OnePerInstance = Unfinished }),
+            TaskListScope.Completed => (scope, Finished, all with { OnePerInstance = Finished }),
             _ => (scope, [], all),
         };
     }
