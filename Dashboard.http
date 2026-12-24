@@ -678,14 +678,29 @@ Content-Type: application/json
 { "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 11a4. The supervisor took part in nothing but monitors the workflow: Completed lists everyone's, as their count (12) says
+### 11a4. The supervisor took part in nothing but monitors the workflow: Completed lists everyone's, as their count (12) says; a finished task offers no actions
+# @name supervisorCompleted
 # @assert $.data.total_count == 1
+# @assert $.data.items[0].allowed_actions == []
 # @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "Completed", "workflow_definition_id": "{{definitionId}}" }
+
+
+### 11a4b. ... nor does its detail: only the outcome is left
+# @assert $.data.status == Completed
+# @assert $.data.outcome == APPROVE
+# @assert $.data.actions == []
+# @assert $.data.allowed_actions == []
+# @assert $.data.form.actions == []
+POST {{baseUrl}}/api/v1/instance-management/tasks/get
+Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{supervisorCompleted.response.body.$.data.items[0].id}}" }
 
 
 ### 11a5. ... and with mine only their own: none

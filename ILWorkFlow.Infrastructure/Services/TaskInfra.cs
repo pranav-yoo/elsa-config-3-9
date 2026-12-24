@@ -16,6 +16,9 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
     private static readonly UserTaskStatus[] Open = [UserTaskStatus.Unassigned, UserTaskStatus.Available], Held = [UserTaskStatus.Assigned],
         Unfinished = [.. Open, .. Held], Finished = [UserTaskStatus.Completed];
 
+    /// <summary>Tasks in these statuses offer no actions: Elsa lists them from the stage and the caller's permissions, whatever the status.</summary>
+    private static readonly string[] Ended = [nameof(UserTaskStatus.Completed), nameof(UserTaskStatus.Cancelled), nameof(UserTaskStatus.TimedOut)];
+
     /// <summary>What Elsa's manager does for a list (scope from the access policy, then each task mapped for the caller), with
     /// our filter added inside Elsa's query. The scope means exactly what the dashboard count of the same name counts
     /// (<see cref="ViewAsync"/>, <see cref="EveryoneViewAsync"/>); a status in <paramref name="query"/> replaces the scope's own.</summary>
@@ -34,7 +37,11 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         if (scoped.OnePerInstance is not null) scoped = scoped with { OnePerInstance = query.Statuses };
         var page = await elsaQuery.PageAsync(query, scoped, pageNo, pageSize, reorder, ct);
         var items = new List<UserTaskSummary>();
-        foreach (var task in page.Items) items.Add(await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct));
+        foreach (var task in page.Items)
+        {
+            var item = await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct);
+            items.Add(Ended.Contains(item.Status) ? item with { AllowedActions = [] } : item);
+        }
         return (items, page.Total);
     }
 
@@ -141,8 +148,13 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return (null, filter with { DefinitionIds = filter.DefinitionIds is { } asked ? [.. asked.Intersect(monitoredDefinitions)] : monitoredDefinitions });
     }
 
-    public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct) =>
-        await manager.GetAsync("", taskId, await ActorAsync(user, ct), ct);
+    public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct)
+    {
+        var task = await manager.GetAsync("", taskId, await ActorAsync(user, ct), ct);
+        return task is not null && Ended.Contains(task.Status)
+            ? task with { AllowedActions = [], Actions = [], Form = task.Form is { } form ? form with { Actions = [] } : null }
+            : task;
+    }
 
     public async Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct) =>
         await manager.ClaimAsync("", taskId, new(expectedRevision, operationId), await ActorAsync(user, ct), ct);
