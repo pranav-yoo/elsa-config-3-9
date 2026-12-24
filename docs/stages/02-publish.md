@@ -10,9 +10,7 @@
 3. Re-run `WorkflowConfigurationValidator`: an approver may have lost a role since the draft was saved.
 4. Load the Elsa draft and compare its hash with `DefinitionHash`: different → **409** "changed outside this API".
 5. `publisher.PublishAsync` (Elsa). If Elsa rejects the definition → **400** with Elsa's messages.
-6. Update the row: new hash, `Frozen = true`, `Ready = true`, `Revision++`.
-7. Set its attribute configuration version's `status` to `ACTIVE`. Commit. Unpublishing sets it to `INACTIVE`, unless another
-   version published earlier uses the same one (its tickets may still run).
+6. Update the row: new hash, `Frozen = true`, `Ready = true`, `Revision++`. Commit.
 
 ## What the flags mean
 

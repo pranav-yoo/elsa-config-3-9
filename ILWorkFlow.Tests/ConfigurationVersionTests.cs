@@ -65,7 +65,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         var definitionId = "versions-" + Hex()[..12];
         await api.PostAsync("/api/v1/dev/attribute-configurations", Node(new
         {
-            workFlowDefinitionId = definitionId, attrConfigVersionId = 1, status = "DRAFT",
+            workFlowDefinitionId = definitionId, attrConfigVersionId = 1, status = "ACTIVE",
             configuration = new { section = new[] { new { sectionSequence = 1, sectionCode = "MAIN", sectionTitle = "Main", attributes = new[]
             {
                 new { sequence = 1, attributeKey = "amount", displayName = "Amount", dataType = "Decimal", isMandatory = true, applicableInWorkflow = true },
@@ -111,11 +111,6 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         }
         await api.PostAsync("/api/v1/workflow-configurations", new JsonObject { ["workflowDefinitionId"] = definitionId }, "admin", 400); // configuration required
 
-        // Its attribute configuration's status, seen through the layout save: only ACTIVE takes one (else 409).
-        Task<JsonNode> SaveLayout(params int[] expected) => api.PostAsync("/api/v1/dashboard-layouts/save",
-            new { workflowDefinitionId = definitionId, attributeVersionId = 1, dashboardConfig = Array.Empty<object>() }, "admin", expected);
-        await SaveLayout(409); // still DRAFT
-
         // 6. Validate, then publish. Publish is idempotent; revision appends once per transition.
         Assert.True((bool)(await Act("validate", v1c))["valid"]!);
         var published = await Act("publish", v1c);
@@ -126,13 +121,6 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // 7. A published version is immutable.
         await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 409);
 
-        // Publishing made the attribute configuration ACTIVE; unpublishing makes it INACTIVE; publishing again, ACTIVE.
-        await SaveLayout();
-        await Act("unpublish", v1c);
-        await SaveLayout(409);
-        await Act("publish", v1c);
-        await SaveLayout();
-
         // 8. Definition ID only, once the latest version is published: the next version opens as a draft. One draft at a time.
         var v2 = await Save(definitionId, null, "Second version");
         Assert.Equal((2, false), ((int)v2["workflowVersion"]!, (bool)v2["isPublished"]!));
@@ -140,10 +128,6 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await Save(definitionId, null, "x", "admin", 409);
         // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
         await Act("unpublish", v1c, 409);
-        // Unpublishing version 2 leaves the attribute configuration ACTIVE: version 1 uses it too and may have running tickets.
-        await Act("publish", v2);
-        await Act("unpublish", v2);
-        await SaveLayout();
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");

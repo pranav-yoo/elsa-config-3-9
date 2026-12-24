@@ -184,8 +184,7 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 
 `attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
 `POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) takes the published version down and makes it an editable draft again, only while no
-instance runs on it and no newer version exists (else 409). Publishing sets the attribute configuration version's `status` to `ACTIVE`; unpublishing sets
-it to `INACTIVE`, unless an earlier published version uses it too.
+instance runs on it and no newer version exists (else 409).
 
 ```json
 {
