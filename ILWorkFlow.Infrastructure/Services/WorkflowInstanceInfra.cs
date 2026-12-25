@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
@@ -90,21 +91,43 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return new(items, request.PageNo, request.PageSize, total);
     }
 
-    // shortcut: reads every configuration row of the tenant; index monitor groups if that grows.
     public async Task<IReadOnlyList<string>> MonitoredDefinitionsAsync(Caller me, CancellationToken ct) =>
-        (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant)
-            .Select(x => new { x.DefinitionId, x.ConfigurationJson }).ToListAsync(ct))
-        .Where(x => WorkflowAccess.IsMonitor(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
+        (await GroupsAsync(db.WorkflowConfigurations.Where(x => x.TenantId == me.Tenant), ct))
+        .Where(x => WorkflowAccess.IsMonitor(me, x.Groups))
         .Select(x => x.DefinitionId).Distinct().ToList();
 
-    // shortcut: reads every published configuration row of the tenant, as MonitoredDefinitionsAsync does.
     public async Task<IReadOnlyList<string>> RaisableDefinitionsAsync(Caller me, CancellationToken ct) =>
-        (await db.WorkflowConfigurations.AsNoTracking().Where(x => x.TenantId == me.Tenant && x.Ready && x.Frozen)
-            .Select(x => new { x.DefinitionId, x.DefinitionVersion, x.ConfigurationJson }).ToListAsync(ct))
+        (await GroupsAsync(db.WorkflowConfigurations.Where(x => x.TenantId == me.Tenant && x.Ready && x.Frozen), ct))
         .GroupBy(x => x.DefinitionId)
-        .Select(g => g.MaxBy(x => x.DefinitionVersion)!) // the newest published version is the one tickets start on
-        .Where(x => WorkflowAccess.CanRaise(me, ConfigurationJson.Read<WorkflowSetup>(x.ConfigurationJson)))
+        .Select(g => g.MaxBy(x => x.DefinitionVersion)) // the newest published version is the one tickets start on
+        .Where(x => WorkflowAccess.CanRaise(me, x.Groups))
         .Select(x => x.DefinitionId).ToList();
+
+    /// <summary>Setups holding only their monitor and requester groups, by workflow version. Every save raises the revision, so an
+    /// entry of an older one is never used (on any pod) and is replaced: at most one small entry per workflow version.</summary>
+    private static readonly ConcurrentDictionary<string, (long Revision, WorkflowSetup Groups)> CachedGroups = new();
+
+    /// <summary>These configurations with their groups. Runs on every task list and count, so it reads the (large) configuration JSON
+    /// only of a revision it has not seen, one row at a time.</summary>
+    private async Task<IReadOnlyList<(string DefinitionId, int DefinitionVersion, WorkflowSetup Groups)>> GroupsAsync(
+        IQueryable<WorkflowConfiguration> configurations, CancellationToken ct)
+    {
+        var versions = await configurations.Select(x => new { x.DefinitionVersionId, x.Revision, x.DefinitionId, x.DefinitionVersion }).ToListAsync(ct);
+        var groups = versions.Where(x => CachedGroups.TryGetValue(x.DefinitionVersionId, out var cached) && cached.Revision == x.Revision)
+            .ToDictionary(x => x.DefinitionVersionId, x => CachedGroups[x.DefinitionVersionId].Groups);
+        var missing = versions.Select(x => x.DefinitionVersionId).Where(id => !groups.ContainsKey(id)).ToList();
+        if (missing.Count > 0)
+            // The revision is read again with the JSON: a save may have come in between.
+            await foreach (var row in db.WorkflowConfigurations.Where(x => missing.Contains(x.DefinitionVersionId))
+                .Select(x => new { x.DefinitionVersionId, x.Revision, x.ConfigurationJson }).AsAsyncEnumerable().WithCancellation(ct))
+            {
+                var setup = ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson);
+                groups[row.DefinitionVersionId] = new WorkflowSetup("", [], setup.MonitorGroups, setup.RequesterGroups);
+                CachedGroups[row.DefinitionVersionId] = (row.Revision, groups[row.DefinitionVersionId]);
+            }
+        return versions.Where(x => groups.ContainsKey(x.DefinitionVersionId))
+            .Select(x => (x.DefinitionId, x.DefinitionVersion, groups[x.DefinitionVersionId])).ToList();
+    }
 
     public async Task<IReadOnlyDictionary<string, InstanceSearchRow>> SortValuesAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds,
         string attributeKey, CancellationToken ct) =>
@@ -184,6 +207,11 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     public async Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
         await db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!)).ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<string, (DateTimeOffset Created, DateTimeOffset Updated)>> DatesAsync(string tenantId,
+        IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
+        await db.WorkflowInstances.Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!))
+            .Select(x => new { x.ElsaInstanceId, x.CreatedAt, x.UpdatedAt }).ToDictionaryAsync(x => x.ElsaInstanceId!, x => (x.CreatedAt, x.UpdatedAt), ct);
 
     public async Task<IReadOnlyList<StageSubmission>> HistoryAsync(string instanceNumber, CancellationToken ct) =>
         await db.StageSubmissions.AsNoTracking().Where(x => x.InstanceNumber == instanceNumber).OrderBy(x => x.Id).ToListAsync(ct);

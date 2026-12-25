@@ -73,10 +73,10 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var instanceIds = keys.Select(k => k.InstanceId).OfType<string>().Distinct().ToList();
         if (SortDates.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
         {
-            var rows = (await instances.ByElsaInstanceIdsAsync(me.Tenant, instanceIds, ct)).ToDictionary(r => r.ElsaInstanceId!);
+            var dates = await instances.DatesAsync(me.Tenant, instanceIds, ct);
             var created = string.Equals(sortBy, "created_at", StringComparison.OrdinalIgnoreCase);
             DateTimeOffset? Date((string Id, string? InstanceId) key) =>
-                key.InstanceId is { } id && rows.TryGetValue(id, out var row) ? created ? row.CreatedAt : row.UpdatedAt : null;
+                key.InstanceId is { } id && dates.TryGetValue(id, out var date) ? created ? date.Created : date.Updated : null;
             return Then(keys.OrderBy(k => Date(k) is null), Date, descending).Select(key => key.Id).ToList();
         }
         var values = await instances.SortValuesAsync(me.Tenant, instanceIds, sortBy, ct);

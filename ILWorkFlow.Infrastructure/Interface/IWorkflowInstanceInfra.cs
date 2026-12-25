@@ -41,6 +41,10 @@ public interface IWorkflowInstanceInfra
         string? status, (Caller Me, IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Holding, IReadOnlyCollection<string> Everyones)? involving, CancellationToken ct);
     /// <summary>The tenant's instances behind these Elsa instance ids.</summary>
     Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct);
+
+    /// <summary>When each of these instances was raised and last updated, by Elsa instance id: for sorting, without their form data.</summary>
+    Task<IReadOnlyDictionary<string, (DateTimeOffset Created, DateTimeOffset Updated)>> DatesAsync(string tenantId,
+        IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct);
     /// <summary>The instance's audit rows, oldest first.</summary>
     Task<IReadOnlyList<StageSubmission>> HistoryAsync(string instanceNumber, CancellationToken ct);
     /// <summary>Cancels the instance's Elsa run (and its open tasks); false when Elsa did not.</summary>

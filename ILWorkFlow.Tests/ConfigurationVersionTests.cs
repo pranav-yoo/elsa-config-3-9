@@ -140,6 +140,58 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         output.WriteLine("PASS configuration versions: generated and named definitions, update by version, new version by omission, revision appends, publish rules");
     }
 
+    /// <summary>Who monitors and who may raise is cached per saved revision: an edit must show on the very next read.</summary>
+    [Fact]
+    public async Task EditingGroups_ShowsOnTheNextDashboardCount()
+    {
+        LiveSettings.Require();
+        using var api = new LiveApi(TimeSpan.FromSeconds(60));
+        await api.LoginAsync("admin", "admin", "password");
+        var groupId = await EnsureApproverGroupAsync(api);
+        await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");
+        var otherGroup = (string)(await api.PostAsync("/api/v1/groups", new { name = "config-version-others-" + Hex()[..8] }))["id"]!;
+        var definitionId = "groups-" + Hex()[..12];
+        await api.PostAsync("/api/v1/dev/attribute-configurations", Node(new
+        {
+            workFlowDefinitionId = definitionId, attrConfigVersionId = 1, status = "ACTIVE",
+            configuration = new { section = new[] { new { sectionSequence = 1, sectionCode = "MAIN", sectionTitle = "Main", attributes = new[]
+            {
+                new { sequence = 1, attributeKey = "amount", displayName = "Amount", dataType = "Decimal", isMandatory = true, applicableInWorkflow = true },
+            } } } },
+        }));
+
+        Task<JsonNode> Save(int? version, string[] monitors, string[] requesters)
+        {
+            var body = new JsonObject
+            {
+                ["workflowDefinitionId"] = definitionId, ["attrConfigVersionId"] = 1,
+                ["configuration"] = Node(new
+                {
+                    startStage = "A", monitorGroups = monitors, requesterGroups = requesters,
+                    stages = new[] { new { stageKey = "A", stageTitle = "A", assignment = new { policy = "Bucket", groups = new[] { groupId } },
+                        actions = new[] { new { actionKey = "APPROVE", actionLabel = "Approve", kind = "End" } } } },
+                }),
+            };
+            if (version is not null) body["workflowVersion"] = version;
+            return api.PostAsync("/api/v1/workflow-configurations", body);
+        }
+        async Task<bool> Counted() => (await api.PostAsync("/api/v1/instance-management/dashboard-count", new { workflowDefinitionId = definitionId }, "approver"))
+            ["workflows"]!.AsArray().Count > 0;
+        Task<JsonNode> Act(string verb) => api.PostAsync($"/api/v1/workflow-configurations/{verb}", new { workflowDefinitionId = definitionId, workflowVersion = 1 });
+
+        await Save(null, [groupId], [otherGroup]);
+        Assert.True(await Counted());   // a monitor
+        await Save(1, [otherGroup], [otherGroup]);
+        Assert.False(await Counted());  // no longer
+        await Save(1, [groupId], [otherGroup]);
+        Assert.True(await Counted());   // and back
+        await Act("publish");
+        Assert.True(await Counted());
+        await Act("unpublish");
+        await Save(1, [otherGroup], [otherGroup]);
+        Assert.False(await Counted());
+    }
+
     /// <summary>A local Approver without configuration rights: eligible as a member and used for the 403 checks.</summary>
     /// <summary>A group with one approver in it (configurations name groups, never users).</summary>
     private static async Task<string> EnsureApproverGroupAsync(LiveApi api)
