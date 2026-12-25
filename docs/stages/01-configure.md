@@ -3,13 +3,13 @@
 A configurator describes the stages in JSON. The API validates it and **compiles** it into a normal Elsa flowchart.
 Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 
-## Endpoints (`WorkflowConfigurationController`, policy `WorkflowConfigurator`)
+## Endpoints (`WorkflowConfigurationController`, `[ConfiguratorOnly]`)
 
 | Request | Code path | Notes |
 |---|---|---|
 | `POST /api/v1/workflow-configurations` | `SaveAsync` | Create or update a draft (see the table below) |
 | `POST /api/v1/workflow-configurations/get` | `GetAsync` | Body `{ workflow_definition_id, workflow_version? }`. Without a version you get the latest. |
-| `POST /api/v1/workflow-configurations/{id}/versions/{v}/validate` | `ValidateAsync` | Re-runs the validator (users and roles may have changed) |
+| `POST /api/v1/workflow-configurations/validate` (`{workflow_definition_id, workflow_version}`) | `ValidateAsync` | Re-runs the validator (users and roles may have changed) |
 
 | Body contains | Result |
 |---|---|
@@ -19,7 +19,7 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 
 The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
 
-## The setup JSON (`ilworkflow.Contracts/WorkflowConfigurations/Model`)
+## The setup JSON (`ILWorkFlow.Contracts/WorkflowConfigurations/Model`)
 
 ```json
 {
@@ -54,7 +54,8 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 2. `WorkflowConfigurationValidator`: the business rules (below). Runs **before** touching Elsa, so a bad request leaves nothing behind.
 3. Opens a database transaction.
 4. Either `OpenDraftAsync` (version given: advisory-lock the definition, re-read the row, refuse if `Frozen` or published in Elsa, `Revision++`)
-   or `CreateDefinitionAsync` (lock the ID, 409 if it exists, `publisher.NewAsync()`).
+   or `CreateDefinitionAsync` (lock the ID; a new ID gets `publisher.NewAsync()`, an existing one `NextVersionAsync`:
+   409 while the latest version is a draft, else `publisher.GetDraftAsync` opens the next version).
 5. Fills the Elsa definition: name (= the definition ID), `MaterializerName = "Json"`, `StringData = WorkflowDefinitionBuilder.Build(setup)`, inputs (`attributes`, `requesterId`) and outputs (see stage 7).
 6. `publisher.SaveDraftAsync`: Elsa stores the draft.
 7. Updates our row (`WorkflowConfiguration`): Elsa IDs/version, the setup JSON, the SHA-256 `DefinitionHash` of the stored Elsa JSON, `Ready = false`.
@@ -69,9 +70,9 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 | Method | Checks |
 |---|---|
 | (constructor) | At least one stage; no null stages |
-| `CheckAttributes` | Unique attribute keys (stage-key format); a known `type`; `choices` only, and always, for `Choice` |
+| `CheckAttributes` | The derived attributes (from `attr_config_version_id`): unique keys in stage-key format and a known `type` |
 | `CheckStageKeys` | Key pattern `^[A-Za-z][A-Za-z0-9_]{0,63}$`, a title, no duplicates, start stage exists |
-| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name declared attributes with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
+| `CheckActions` | ≥1 action; unique keys (case-insensitive); key pattern `^[A-Z][A-Z0-9_]{0,39}$`; `RESUBMIT` reserved; a valid route for the action and each rule (`Stage` 1+ existing stages, `Correction` exactly 1, `End` none); rule conditions name the workflow's attributes (applicable_in_workflow) with values of their type, ordered operators only on Number/Date; enum values listed by name when wrong |
 | `CheckForks` | See stage 6 |
 | `CheckAssignments` | A known policy; at least one group, none twice; rules only with `Specific`, each with conditions and an `assign_to` user |
 | `CheckGroupsExistAsync` | Every group the setup names (stage groups, observer and supervisor groups) exists and is not deleted |

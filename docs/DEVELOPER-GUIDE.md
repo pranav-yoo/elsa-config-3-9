@@ -16,8 +16,8 @@ Configurator token
   -> native Elsa draft / publish services
 
 Requester token
-  -> POST /api/v1/tickets
-  -> TicketService: authenticate, validate, pin version, requester from the token
+  -> POST /api/v1/workflow-instances/save (SUBMIT)
+  -> WorkflowInstanceService: authenticate, validate the data, pin version, requester from the token
   -> Elsa's IWorkflowStarter creates an instance
   -> InitializeTicket
   -> generated flowchart
@@ -37,21 +37,21 @@ Approver token
 
 | File | Entry points | Why this code exists |
 |---|---|---|
-| ilworkflow.API/Controllers/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
-| ilworkflow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
-| ilworkflow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
-| ilworkflow.Core/*/Validators/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
-| ilworkflow.Infrastructure/Persistence/ApplicationDbContext.cs, changelog/ | model mapping; Liquibase changesets create and alter the tables | Store version-linked JSONB configuration in the shared il_workflow schema. |
-| ilworkflow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
-| ilworkflow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
-| ilworkflow.Core/Tasks/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
-| ilworkflow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
-| ilworkflow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
-| ilworkflow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
-| ilworkflow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
-| ilworkflow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
-| ilworkflow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
+| ILWorkFlow.API/Controller/WorkflowConfigurationController.cs | Save, Get, Validate, Publish | Conventional controller; HTTP binding, authorization and responses only. POST implements create/update. |
+| ILWorkFlow.Infrastructure/Configuration/WorkflowConfigurationService.cs | SaveAsync (create or update draft), PublishAsync, ApplySetup | Coordinate our schema snapshot with native Elsa version lifecycle; never manage task claims. |
+| ILWorkFlow.Contracts/WorkflowConfigurations/Model | records, enums and the configuration entity | Define the supported configuration vocabulary; reject unknown enum values rather than accept arbitrary strings or script source. |
+| ILWorkFlow.Application/Validator/*/ | WorkflowConfigurationValidator, TaskDecisionValidator, ExecuteRequestValidator | Configuration consistency, approver eligibility and task completion rules using FluentValidation. |
+| ILWorkFlow.Infrastructure/Persistence/WorkFlowDbContext.cs, changelog-files/ | model mapping; Liquibase changesets create and alter the tables | Store version-linked JSONB configuration in the shared il_workflow schema. |
+| ILWorkFlow.Infrastructure/Workflows/WorkflowDefinitionBuilder.cs | Build | Compile configuration into a native flowchart; native FlowDecision nodes read persisted typed comparison results. |
+| ILWorkFlow.Infrastructure/Workflows/Activities/ | InitializeTicket, TicketReview, ParallelReview, TicketState | Thin typed integration activities around native human tasks; own no task table or claim state. |
+| ILWorkFlow.Application/Services/AssignmentResolver.cs | ResolveAsync | Select eligible candidates/initial owner from supported policies; Elsa owns the resulting assignment. |
+| ILWorkFlow.Infrastructure/Workflows/TicketFormProvider.cs | ResolveAsync, ValidateAndNormalizeAsync | Make validation unavoidable even when a client calls native Elsa complete directly. |
+| ILWorkFlow.API/Middleware/WorkflowRequestGuard.cs | InvokeAsync | Protect existing Elsa routes; it is middleware, not an endpoint/controller. |
+| ILWorkFlow.Infrastructure/Persistence/UserTasks/ | UserTaskPostgreSqlModel (model handler) and UserTaskNullableJsonRepository (repository decorator) | Correct a verified provider edge case (tags column) without replacing Elsa task operations. |
+| ILWorkFlow.Infrastructure/Authorization/WorkflowAccessService.cs | CanReadInstanceAsync | Restrict ticket reads to the requester, task participants, configurators and the workflow's monitor groups. |
+| ILWorkFlow.Infrastructure/Authorization/Caller.cs | Caller.From, Can, IsConfigurator | The signed-in user read once from the claims; matches Elsa permission grants, including wildcards. |
+| ILWorkFlow.Infrastructure/Authorization/WorkflowAccess.cs | CanSubmit, CanRaise, CanRead, IsMonitor, CanListAll | Who may raise, read and list tickets, from the caller and the workflow setup. |
+| ILWorkFlow.Infrastructure/Identity/TaskPermissions.cs | CanReviewTasksAsync | Whether a user's Elsa role grants user-tasks:claim and complete (round robin, rule users). |
 | Program.cs | DI and middleware order | Compose native stores and register our small integration pieces. |
 
 ## Identifiers are different things
@@ -59,7 +59,7 @@ Approver token
 - Application `id`: numeric configuration record ID. Omitted/null/zero creates; positive updates a draft.
 - `definitionId`: stable Elsa workflow family ID; use this in native execute URLs.
 - `definitionVersionId`: exact native definition version linked to a configuration snapshot.
-- `definitionVersion`: native numeric version that `POST /api/v1/tickets` starts.
+- `definitionVersion`: native numeric version that a workflow instance's first submit starts.
 - `workflowState.id`: the submitted ticket/workflow instance ID.
 - Task `id`: one stage visit's human task. Returning to A creates another task, not a reset of the old task.
 - `operationId`: one native task command UUID. Reuse the original command body for a retry.
@@ -72,7 +72,7 @@ Approver token
 
 `PublishAsync` takes a PostgreSQL advisory transaction lock per workflow family. This serializes saves, new versions and publishes across application processes. It does not serialize unrelated workflows.
 
-Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. `POST /api/v1/tickets` refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through `/api/v1/tickets`. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
+Elsa uses separate EF contexts, so this is **not** a single transaction spanning every native write. We therefore commit `Ready=true` only after native publication succeeds. A workflow instance's submit refuses a version without a ready, frozen matching configuration and generated-definition hash. A partial failure can leave native work to retry/reconcile; it cannot admit incomplete configuration through a workflow instance submit. An initial-save failure may leave an orphan native draft that an administrator can inspect/delete.
 
 Elsa normalizes serialized drafts. Hash the representation read back from its native store, not the pre-save JSON text. The hash is an integrity check against accidental raw edits, not an authorization secret. Trusted administrators/SDK callers must still follow the configuration boundary.
 
@@ -96,13 +96,11 @@ Correction creates an assigned task for the original requester. Resubmit supplie
 
 Middleware runs after authentication/authorization and before native Elsa handlers. The configuration controller does not own native execute URLs; therefore endpoint validation alone would be bypassable if placed only there.
 
-`SwaggerPreview=true` is Development-only documentation mode. Elsa's migrations are skipped. The guard returns 503 for every write; login remains available for browsing authorized endpoints.
-
-`TicketService.StartAsync` validates before an instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not mapped unless `ElsaApi:Enabled`. Start is synchronous; no HTTP identity is read from a later background workflow callback.
+`WorkflowInstanceService.SaveAsync` validates before an Elsa instance is created, takes the requester from the token, and starts the pinned published version with no other inputs. Elsa's own REST API (dispatch, import, administration) is not offered. Start is synchronous; no HTTP identity is read from a later background workflow callback.
 
 Native `workflows/instances:view` is broader than ticket ownership. Individual instance/journal reads have an additional requester/participant check. Participation is queried through Elsa's scoped task repository, not by fetching all work and filtering after pagination. Broad instance listing/export/administration remains supervisor-only. API IDs do not themselves grant access.
 
-Request and action keys use the documented casing. Keep `ElsaApi:Enabled` off in production: Elsa's endpoints carry none of the ticket rules. Configuration/directory tenancy is limited to the default organization in this version.
+Request and action keys use the documented casing. Configuration/directory tenancy is limited to the default organization in this version.
 
 Native User Tasks still enforce candidate claim rights, current owner completion, manager permissions, task revisions and operation idempotency. Do not replace these with application booleans or state columns.
 
@@ -127,9 +125,9 @@ Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDef
 
 ## Verification and remaining boundaries
 
-`ilworkflow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
+`ILWorkFlow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
-`ilworkflow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
+`ILWorkFlow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
 
 Pending-task restart recovery must be tested after changes to activity types, callback method names, serialization, storage drivers or provider configuration. Keep legacy registered activity types while persisted instances can reference them.
 

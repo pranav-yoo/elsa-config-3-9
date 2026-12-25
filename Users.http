@@ -1,8 +1,11 @@
-# Elsa users, managed through our API (Elsa stores them). One POST does everything: no id = create (with optional groups);
-# with id = edit name, password or role; "deleted": true = delete (also removes the user from every group).
-# A user has exactly ONE role (a role id from GET /api/v1/roles). GET returns one user (?id=) or all (?role= and ?search=
-# filter; search matches part of the name, any case; include_groups=true adds each user's groups), never passwords.
-# Creating a user with "groups" returns the groups they were put in. Configurators only; run Authentication.http first.
+# Users, managed through our API. Elsa keeps the login (its user name is the email, plus password and role); our
+# il_workflow.users table keeps the employee details (emp_id, display name, email, a copy of the role).
+# One POST does everything: no id = create (with optional groups); with id = edit name, email, password or role;
+# "deleted": true = delete (the login and group memberships go; the details stay so history keeps the name).
+# emp_id is set on create and never changes; emp_id and email are unique; email is stored lowercase.
+# A user has exactly ONE role (a role id from POST /api/v1/roles/get). POST /api/v1/users/get returns one user ({id}) or all
+# (role and search filter; search matches part of the name, email or emp_id, any case; include_groups adds each user's groups),
+# never passwords. Configurators only; run Authentication.http first.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @agentRoleId = PASTE_AGENT_ROLE_ID
@@ -10,47 +13,83 @@
 @aliceGroupId = PASTE_ALICE_GROUP_ID
 @bobGroupId = PASTE_BOB_GROUP_ID
 
-### Login: configured-configurator
+### Login: configured-configurator (POST /api/v1/auth/token, Development only; the name is the email)
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-configurator",
+  "name": "configured-configurator@example.com",
   "password": "{{samplePassword}}"
 }
 
 
 ### 1. Create a user (no id = new user; the server generates the id) and put them in two groups at once
 # "groups" is only for creating: each listed group gets the new user. Omit it (or []) for a user in no group.
+# The email is sent in mixed case and stored lowercase.
 # @name createUser
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
-  "name": "sample-user-{{$guid}}",
+  "emp_id": "EMP-{{$guid}}",
+  "name": "Sample User",
+  "email": "Sample.User.{{$guid}}@Example.com",
+  "mobile_no": "+919800000001",
   "password": "{{samplePassword}}",
-  "role": "{{agentRoleId}}",
+  "role": "{{actorRoleId}}",
   "groups": ["{{aliceGroupId}}", "{{bobGroupId}}", "{{aliceGroupId}}"]
 }
 
 
 ### 2. Read it back
 # @name readUser
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].name == Sample User
+# @assert $.data.items[0].emp_id == {{createUser.response.body.$.data.emp_id}}
+# @assert $.data.items[0].mobile_no == +919800000001
+POST {{baseUrl}}/api/v1/users/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}" }
+
+
+### 2a. The new user logs in with their email, in any case
+# @name newUserLogin
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{
+  "name": "{{createUser.response.body.$.data.email}}",
+  "password": "{{samplePassword}}"
+}
+
+
+### 2a2. EXPECTED 401: a wrong password (the same answer as an unknown email)
+# @expect 401
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{
+  "name": "{{createUser.response.body.$.data.email}}",
+  "password": "wrong"
+}
 
 
 ### 2b. The new user is in alice's group (and bob's)
-GET {{baseUrl}}/api/v1/groups?id={{aliceGroupId}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/groups/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{aliceGroupId}}" }
 
 
 ### 2c. EXPECTED 400: groups only when creating (change membership with POST /api/v1/groups)
 # @expect 400
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -63,56 +102,114 @@ Content-Type: application/json
 ### 2d. EXPECTED 400: a new user with a group that does not exist (nothing is created)
 # @expect 400
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
-  "name": "sample-user-{{$guid}}",
+  "emp_id": "EMP-{{$guid}}",
+  "name": "Sample User",
+  "email": "sample-{{$guid}}@example.com",
   "password": "{{samplePassword}}",
+  "role": "{{actorRoleId}}",
   "groups": ["no-such-group"]
 }
 
 
 ### 2d2. With include_groups=true each user also lists their groups (one extra query for the whole list)
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}&include_groups=true
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/users/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}", "include_groups": true }
 
 
-### 2e. Search: users whose name contains "ALICE" (any case)
-GET {{baseUrl}}/api/v1/users?search=ALICE&role={{agentRoleId}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+### 2e. Search by emp_id (any case), together with the role filter; role_name gives the role's name
+# @assert $.data.items[0].id == {{createUser.response.body.$.data.id}}
+# @assert $.data.items[0].role_name == Actor
+POST {{baseUrl}}/api/v1/users/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "search": "{{createUser.response.body.$.data.emp_id}}", "role": "{{actorRoleId}}" }
 
 
-### 3. Edit (with id): change the role to Requester. Omit password to keep it.
+### 2f. Search by email
+# @assert $.data.items[0].id == {{createUser.response.body.$.data.id}}
+POST {{baseUrl}}/api/v1/users/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "search": "{{createUser.response.body.$.data.email}}" }
+
+
+### 3. Edit (with id): new display name, role Supervisor. Omit emp_id, email, mobile_no and password to keep them.
 # @name editUser
+# @assert $.data.name == Sample User Renamed
+# @assert $.data.email == {{createUser.response.body.$.data.email}}
+# @assert $.data.mobile_no == +919800000001
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
   "id": "{{createUser.response.body.$.data.id}}",
-  "name": "{{createUser.response.body.$.data.name}}",
-  "role": "{{requesterRoleId}}"
+  "name": "Sample User Renamed",
+  "role": "{{supervisorRoleId}}"
 }
 
 
-### 4. EXPECTED 400: every problem at once (name taken, unknown role)
+### 3b. mobile_no "" clears the number
+# @assert $.data.mobile_no == null
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}", "name": "Sample User Renamed", "mobile_no": "" }
+
+
+### 3c. EXPECTED 400: mobile_no is digits only (7 to 15), optionally starting with +
+# @expect 400
+# @assert $.data.errors[0].field == mobile_no
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}", "name": "Sample User Renamed", "mobile_no": "98-000 00001" }
+
+
+### 4. EXPECTED 400: every problem at once (emp_id cannot change, email taken, unknown role)
 # @expect 400
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
   "id": "{{createUser.response.body.$.data.id}}",
-  "name": "configured-alice",
+  "emp_id": "SOMETHING-ELSE",
+  "name": "Sample User",
+  "email": "configured-alice@example.com",
   "role": "NoSuchRole"
+}
+
+
+### 5. EXPECTED 400: a new user needs emp_id and email, and the email must look like one
+# @expect 400
+POST {{baseUrl}}/api/v1/users
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{
+  "name": "Sample User",
+  "email": "not-an-email",
+  "password": "{{samplePassword}}",
+  "role": "{{actorRoleId}}"
 }
 
 
 ### 7. Delete the sample user (and its group memberships)
 # @name deleteUser
 POST {{baseUrl}}/api/v1/users
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -123,5 +220,19 @@ Content-Type: application/json
 
 ### 8. EXPECTED 404: the deleted user is gone
 # @expect 404
-GET {{baseUrl}}/api/v1/users?id={{createUser.response.body.$.data.id}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/users/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createUser.response.body.$.data.id}}" }
+
+
+### 9. EXPECTED 401: the deleted user can no longer log in
+# @expect 401
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{
+  "name": "{{createUser.response.body.$.data.email}}",
+  "password": "{{samplePassword}}"
+}

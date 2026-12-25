@@ -1,7 +1,7 @@
 # Member groups: the sets of users a workflow configuration names (never single users).
 # One POST does everything: no id = create; with id = edit name/description and add or remove users;
-# "deleted": true = soft delete. GET returns one group (?id=) or all, each with its users.
-# Configurators only. Run Authentication.http first; paste user ids from GET /api/v1/users.
+# "deleted": true = soft delete (400 while a workflow still uses it: its latest published version or one with open tickets). GET returns one group (?id=) or all (?search= keeps names containing the text, any case), each with its users.
+# Configurators only. Run Authentication.http first; paste user ids from POST /api/v1/users/get.
 @baseUrl = http://localhost:5000
 @samplePassword = Password123!
 @aliceId = PASTE_ALICE_USER_ID
@@ -9,11 +9,11 @@
 
 ### Login: configured-configurator
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-configurator",
+  "name": "configured-configurator@example.com",
   "password": "{{samplePassword}}"
 }
 
@@ -21,7 +21,7 @@ Content-Type: application/json
 ### 1. Create a group (no id = new group; the server generates the id)
 # @name createGroup
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -33,14 +33,25 @@ Content-Type: application/json
 
 ### 2. Read it back: the group with its users (id and name)
 # @name readGroup
-GET {{baseUrl}}/api/v1/groups?id={{createGroup.response.body.$.data.id}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/groups/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createGroup.response.body.$.data.id}}" }
+
+
+### 2b. Search: groups whose name contains "finance" (any case)
+POST {{baseUrl}}/api/v1/groups/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "search": "finance" }
 
 
 ### 3. Edit (with id): new description, remove bob. Adding someone who is already in the group changes nothing.
 # @name editGroup
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -56,7 +67,7 @@ Content-Type: application/json
 # messages: the name is taken, the user does not exist, bob is no longer in the group.
 # @expect 400
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -70,7 +81,7 @@ Content-Type: application/json
 ### 5. EXPECTED 400: an id that is not a group
 # @expect 400
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -82,7 +93,7 @@ Content-Type: application/json
 ### 6. Soft delete: the group stops granting anything at once and disappears from GET
 # @name deleteGroup
 POST {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -93,11 +104,14 @@ Content-Type: application/json
 
 ### 7. EXPECTED 404: a deleted group is gone
 # @expect 404
-GET {{baseUrl}}/api/v1/groups?id={{createGroup.response.body.$.data.id}}
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/groups/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createGroup.response.body.$.data.id}}" }
 
 
 ### 8. All groups, each with its users
 # @name allGroups
-GET {{baseUrl}}/api/v1/groups
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/groups/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}

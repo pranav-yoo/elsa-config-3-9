@@ -1,0 +1,18 @@
+global using ILWorkFlow.Infrastructure.Authorization;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.AspNetCore.Http;
+global using ILWorkFlow.Contracts.Common;
+global using ILWorkFlow.Contracts.SharedContracts;
+global using static ILWorkFlow.Contracts.Enums.WorkFlowEnum;
+global using ILWorkFlow.Contracts.Tasks.Requests;
+global using ILWorkFlow.Contracts.Tickets;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Model;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
+global using ILWorkFlow.Contracts.WorkflowConfigurations.Responses;
+global using ILWorkFlow.Contracts.Groups;
+global using ILWorkFlow.Infrastructure.Persistence.Entities;
+global using ILWorkFlow.Infrastructure.Common;
+global using ILWorkFlow.Infrastructure.Interface;
+global using ILWorkFlow.Infrastructure.Workflows.Rules;
+global using ILWorkFlow.Contracts.WorkflowInstances;

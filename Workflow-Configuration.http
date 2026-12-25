@@ -15,32 +15,55 @@
 @danGroupId = PASTE_DAN_GROUP_ID
 
 ### Login: configured-configurator
-# Use accessToken in Swagger without adding Bearer. Tokens expire; sign in again when needed.
+# Use data.access_token in Swagger (Authorize). Tokens expire; sign in again when needed.
 # @name configuratorLogin
-POST {{baseUrl}}/elsa/api/identity/login
+POST {{baseUrl}}/api/v1/auth/token
 Content-Type: application/json
 
 {
-  "username": "configured-configurator",
+  "name": "configured-configurator@example.com",
   "password": "{{samplePassword}}"
 }
 
 
+### Attribute configuration version 1 (Development only: in the office, its attribute configuration API saves this)
+# The workflow configuration below pairs with it: its applicable_in_workflow attributes become the workflow's attributes.
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{
+  "work_flow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "status": "ACTIVE",
+  "configuration": {
+    "section": [
+      {
+        "section_sequence": 1, "section_code": "CLAIM", "section_title": "Claim details",
+        "attributes": [
+          { "sequence": 1, "attribute_key": "claimAmount", "display_name": "Claim amount", "data_type": "Decimal",
+            "is_mandatory": true, "is_searchable": true, "for_dashboard": true, "applicable_in_workflow": true, "only_for_system": false }
+        ]
+      }
+    ]
+  }
+}
+
+
 ### Create configuration + Elsa draft
-# No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one. Attributes are not configurable for now: the API stores an empty attributes list.
+# attr_config_version_id (required) pairs the attribute configuration version saved above (in the office: its attribute configuration
+# API): its applicable_in_workflow attributes become the workflow's attributes.
+# No workflow_version, so this creates the definition and its first version. Omit workflow_definition_id too to get a generated one.
 # @name createConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
   "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
   "configuration": {
     "start_stage": "A",
-    "attr_config_version_id": 1,
-    "attributes": [
-      { "key": "claimAmount", "type": "Number", "required": true }
-    ],
     "stages": [
       {
         "stage_key": "A",
@@ -113,7 +136,7 @@ Content-Type: application/json
 # POST so both keys travel in the body. workflow_version is optional: omit it to read the latest version.
 # @name readConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations/get
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
@@ -126,16 +149,15 @@ Content-Type: application/json
 # Same endpoint as create. Pass BOTH workflow_definition_id and workflow_version to update that draft; the response revision grows on every save and is never sent. An unknown version number returns 404; editing a published version returns 409. Object references are intentionally unquoted JSON.
 # @name updateConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 {
   "workflow_definition_id": "{{readConfiguration.response.body.$.data.workflow_definition_id}}",
   "workflow_version": {{readConfiguration.response.body.$.data.workflow_version}},
+  "attr_config_version_id": {{readConfiguration.response.body.$.data.attr_config_version_id}},
   "configuration": {
     "start_stage": "{{readConfiguration.response.body.$.data.configuration.start_stage}}",
-    "attr_config_version_id": {{readConfiguration.response.body.$.data.configuration.attr_config_version_id}},
-    "attributes": {{readConfiguration.response.body.$.data.configuration.attributes}},
     "stages": {{readConfiguration.response.body.$.data.configuration.stages}}
   }
 }
@@ -144,24 +166,68 @@ Content-Type: application/json
 ### Validate without publishing
 # 200 valid=true; FluentValidation failures return 400 with field/message errors.
 # @name validateConfiguration
-POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/validate
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/workflow-configurations/validate
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
+
+
+### EXPECTED 400: publish needs workflow_definition_id and workflow_version (a missing field is a 400 in the Result envelope)
+# @expect 400
+# @assert $.data.code == validation_failed
+# @assert $.status_code == 400
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{}
 
 
 ### Publish exact Elsa version
 # Copy workflow_definition_id into Ticket-Workflow.http. This version is now immutable.
 # @name publishConfiguration
-POST {{baseUrl}}/api/v1/workflow-configurations/{{createConfiguration.response.body.$.data.workflow_definition_id}}/versions/{{createConfiguration.response.body.$.data.workflow_version}}/publish
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
 
 
 ### List the definition's versions with their status
 # Oldest first, without the configuration: [{ "workflow_version": 1, "status": "Published", "revision": ..., "attr_config_version_id": 1 }].
-# Status is Draft, Published (the newest published version) or Retired. Add "workflow_version" for just that version.
+# Status is Draft (also an unpublished version), Published (the newest published version) or Retired. Add "workflow_version" for just that version.
 POST {{baseUrl}}/api/v1/workflow-configurations/get-version
-Authorization: Bearer {{configuratorLogin.response.body.$.accessToken}}
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}" }
 
 # END MAIN SEQUENCE
+# The requests below are examples; the sample runner stops above (Ticket-Workflow.http needs version 1 published).
+
+
+### Create the next version (a published definition is never edited: its changes go into a new version)
+# workflow_definition_id WITHOUT workflow_version: once the latest version is published this opens version 2 as a draft,
+# with whatever configuration you send. 409 while a draft version exists: update that one with workflow_version instead.
+# Then validate and publish version 2 as above; publishing it retires version 1 (running instances keep version 1).
+# @name createNextVersion
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{readConfiguration.response.body.$.data.workflow_definition_id}}",
+  "attr_config_version_id": {{readConfiguration.response.body.$.data.attr_config_version_id}},
+  "configuration": {{readConfiguration.response.body.$.data.configuration}}
+}
+
+
+### Unpublish the published version
+# Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 409, with the counts).
+# The version becomes an editable draft again (status Draft): update it with workflow_version, then publish it again.
+POST {{baseUrl}}/api/v1/workflow-configurations/unpublish
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
