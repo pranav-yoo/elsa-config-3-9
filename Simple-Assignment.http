@@ -205,7 +205,7 @@ Content-Type: application/json
 
 { "instance_number": "{{aliceTurn.response.body.$.data.items[0].instance_number}}" }
 
-### 17. Alice's open tasks in ALL workflows: note total_count, minus 1 because the next step finishes one
+### 17. Alice's open tasks in ALL workflows: note total_count (the one approved in step 19 still counts)
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{alice.response.body.$.data.access_token}}
 Content-Type: application/json
