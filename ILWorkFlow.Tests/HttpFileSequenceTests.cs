@@ -23,6 +23,7 @@ public sealed class HttpFileSequenceTests(ITestOutputHelper output) : IDisposabl
     /// <param name="files">One sample, or several that run in sequence separated by "+" (the second uses the first's workflow).</param>
     [Theory]
     [InlineData("Workflow-Configuration.http+Ticket-Workflow.http")]
+    [InlineData("Simple-Assignment.http")]
     [InlineData("Assignment-Policies.http")]
     [InlineData("Attribute-Rules.http")]
     [InlineData("Fork-Join-Example.http")]

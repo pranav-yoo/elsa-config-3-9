@@ -1,0 +1,237 @@
+# ONE simple workflow that tries the three assignment policies, one per stage:
+#
+#   BUCKET (bob or clara claims it)  ->  ROUND_ROBIN (alice and amy take turns)  ->  BEST_AVAILABLE (alice or amy, whoever has fewer open tasks)  ->  End
+#
+# Run Authentication.http once first (it creates the people and groups), then run these requests one at a time, top to bottom.
+# Paste the four group ids below (POST /api/v1/groups/get lists them). To run it again, change definitionId.
+@baseUrl = http://localhost:5000
+@samplePassword = Password123!
+@definitionId = simple-assignment-v1
+@aliceGroupId = PASTE_ALICE_GROUP_ID
+@amyGroupId = PASTE_AMY_GROUP_ID
+@bobGroupId = PASTE_BOB_GROUP_ID
+@claraGroupId = PASTE_CLARA_GROUP_ID
+
+### Log in: admin
+# @name admin
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "admin", "password": "password" }
+
+### Log in: bob
+# @name bob
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "configured-bob@example.com", "password": "{{samplePassword}}" }
+
+### Log in: clara
+# @name clara
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "configured-clara@example.com", "password": "{{samplePassword}}" }
+
+### Log in: alice
+# @name alice
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "configured-alice@example.com", "password": "{{samplePassword}}" }
+
+### Log in: amy
+# @name amy
+POST {{baseUrl}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "name": "configured-amy@example.com", "password": "{{samplePassword}}" }
+
+### 1. Attribute configuration version 1, without attributes (Development only; in the office its own API saves it)
+POST {{baseUrl}}/api/v1/dev/attribute-configurations
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "work_flow_definition_id": "{{definitionId}}", "attr_config_version_id": 1, "status": "ACTIVE", "configuration": { "section": [] } }
+
+### 2. The workflow configuration
+# @name config
+POST {{baseUrl}}/api/v1/workflow-configurations
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{
+  "workflow_definition_id": "{{definitionId}}",
+  "attr_config_version_id": 1,
+  "configuration": {
+    "start_stage": "BUCKET",
+    "stages": [
+      {
+        "stage_key": "BUCKET", "stage_title": "Bucket review",
+        "assignment": { "policy": "Bucket", "groups": ["{{bobGroupId}}", "{{claraGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["ROUND_ROBIN"] } ]
+      },
+      {
+        "stage_key": "ROUND_ROBIN", "stage_title": "Round robin review",
+        "assignment": { "policy": "RoundRobin", "groups": ["{{aliceGroupId}}", "{{amyGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "action_label": "Approve", "kind": "Stage", "stage_keys": ["BEST_AVAILABLE"] } ]
+      },
+      {
+        "stage_key": "BEST_AVAILABLE", "stage_title": "Best available review",
+        "assignment": { "policy": "BestAvailable", "groups": ["{{aliceGroupId}}", "{{amyGroupId}}"] },
+        "actions": [ { "action_key": "APPROVE", "action_label": "Approve", "kind": "End" } ]
+      }
+    ]
+  }
+}
+
+### 3. Publish
+POST {{baseUrl}}/api/v1/workflow-configurations/publish
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{definitionId}}", "workflow_version": {{config.response.body.$.data.workflow_version}} }
+
+### 4.1 Raise ticket 1
+# @name ticket1
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [] }
+
+### 4.2 Raise ticket 2
+# @name ticket2
+POST {{baseUrl}}/api/v1/workflow-instances/save
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}", "data": [] }
+
+### 5. BUCKET: bob sees both tickets, and nobody owns them
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "mine": true }
+
+### 6. BUCKET: clara sees the same two
+# @assert $.data.total_count == 2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{clara.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "mine": true }
+
+### 7. Ticket 1, as bob sees it
+# @name bobTask1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "instance_number": "{{ticket1.response.body.$.data.instance_number}}" }
+
+### 8. Bob claims ticket 1
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{bobTask1.response.body.$.data.items[0].id}}", "expected_revision": {{bobTask1.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### 9. BUCKET works: ticket 1 left clara's list, only ticket 2 is still up for grabs
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{ticket2.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{clara.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}", "mine": true }
+
+### 10. Bob approves ticket 1: it moves to ROUND_ROBIN
+POST {{baseUrl}}/api/v1/instance-management/actions
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "instance_number": "{{ticket1.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{ticket1.response.body.$.data.row_version}} }
+
+### 11. Ticket 2, as bob sees it
+# @name bobTask2
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "instance_number": "{{ticket2.response.body.$.data.instance_number}}" }
+
+### 12. Bob claims ticket 2
+POST {{baseUrl}}/api/v1/instance-management/tasks/claim
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "task_id": "{{bobTask2.response.body.$.data.items[0].id}}", "expected_revision": {{bobTask2.response.body.$.data.items[0].revision}}, "operation_id": "{{$guid}}" }
+
+### 13. Bob approves ticket 2
+POST {{baseUrl}}/api/v1/instance-management/actions
+Authorization: Bearer {{bob.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "instance_number": "{{ticket2.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{ticket2.response.body.$.data.row_version}} }
+
+### 14. ROUND_ROBIN works: two tickets, two people, so alice has exactly one (no claim needed)
+# @name aliceTurn
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].title == Round robin review
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{alice.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}", "mine": true }
+
+### 15. ROUND_ROBIN ... and amy has the other (no claim needed)
+# @name amyTurn
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].title == Round robin review
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{amy.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}", "mine": true }
+
+### 16. Alice's ticket (its row_version is needed to approve)
+# @name aliceTicket
+POST {{baseUrl}}/api/v1/workflow-instances/get
+Authorization: Bearer {{alice.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "instance_number": "{{aliceTurn.response.body.$.data.items[0].instance_number}}" }
+
+### 17. Alice's open tasks in ALL workflows: note total_count, minus 1 because the next step finishes one
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{alice.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "mine": true, "page_size": 1 }
+
+### 18. Amy's open tasks in ALL workflows: note total_count
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{amy.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Pending", "mine": true, "page_size": 1 }
+
+### 19. Alice approves: the ticket moves to BEST_AVAILABLE
+POST {{baseUrl}}/api/v1/instance-management/actions
+Authorization: Bearer {{alice.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "instance_number": "{{aliceTicket.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{aliceTicket.response.body.$.data.row_version}} }
+
+### 20. BEST_AVAILABLE: assignee is whoever had the lower number in 17 and 18 (a tie goes to the lower user id)
+# @name bestTask
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].title == Best available review
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All", "status": "Assigned", "instance_number": "{{aliceTicket.response.body.$.data.instance_number}}" }
