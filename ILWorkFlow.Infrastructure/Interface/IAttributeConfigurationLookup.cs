@@ -12,4 +12,7 @@ public interface IAttributeConfigurationLookup
 
     /// <summary>One version's attributes, or null when the version does not exist.</summary>
     Task<AttributeConfigurationPayload?> FindPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct);
+
+    /// <summary>The attributes of each of these versions that exists, in one query.</summary>
+    Task<IReadOnlyDictionary<(string, int), AttributeConfigurationPayload>> PayloadsAsync(IReadOnlyCollection<(string DefinitionId, int Version)> versions, CancellationToken ct);
 }

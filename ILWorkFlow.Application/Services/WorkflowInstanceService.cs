@@ -1,3 +1,4 @@
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using System.Security.Claims;
 using System.Text.Json;
 using Elsa.UserTasks.Models;
@@ -6,7 +7,6 @@ using FluentValidation.Results;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using ILWorkFlow.Infrastructure.Services;
 using ILWorkFlow.Infrastructure.Workflows;
-using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
 
 namespace ILWorkFlow.Application.Services;
 
@@ -36,7 +36,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         var me = Me(user);
         WorkflowInstanceRecord row;
         WorkflowSetup setup;
-        ElsaUserTask? task = null;
+        OpenTask? task = null;
         await using var transaction = await instances.BeginTransactionAsync(ct);
 
         if (string.IsNullOrEmpty(request.InstanceNumber))
@@ -190,7 +190,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         if (row is null || !(row.CreatedBy == me.Id || me.IsConfigurator
                 || row.ElsaInstanceId is { } elsaId && await access.CanReadInstanceAsync(elsaId, user, ct)))
             throw new DomainException(ErrorCode.NotFound, "Workflow instance not found.");
-        if (row.Status == InstanceStatus.Open && await instances.FollowElsaAsync(row, user, ct) is not null) await instances.SaveChangesAsync(ct);
+        if (row.Status == InstanceStatus.Open && await instances.FollowElsaAsync(row, ct) is not null) await instances.SaveChangesAsync(ct);
         return ToResponse(row);
     }
 
@@ -202,8 +202,14 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     {
         Paging.Check(request.PageNo, request.PageSize);
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(request, ct);
-        var mine = request.Mine ? await tasks.MyInstancesAsync(user, ct) : ((IReadOnlyList<string>, IReadOnlyList<string>)?)null;
-        return await instances.SearchAsync(Me(user), request, mine, ct);
+        var me = Me(user);
+        InstanceInvolvement? mine = null;
+        if (request.Mine)
+        {
+            var my = await tasks.MyInstancesAsync(user, ct);
+            mine = new(me, my.WorkedOn, my.Waiting, []);
+        }
+        return await instances.SearchAsync(me, request, mine, ct);
     }
 
     // ---- loading and access
@@ -225,13 +231,13 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
 
     /// <summary>Who may save: a DRAFT's creator; on an OPEN instance, whoever holds (has claimed) one of its open tasks.
     /// Returns that task (null for a draft).</summary>
-    private async Task<ElsaUserTask?> HolderTaskAsync(ClaimsPrincipal user, Caller me, WorkflowInstanceRecord row, CancellationToken ct)
+    private async Task<OpenTask?> HolderTaskAsync(ClaimsPrincipal user, Caller me, WorkflowInstanceRecord row, CancellationToken ct)
     {
         if (row.Status == InstanceStatus.Draft)
             return row.CreatedBy == me.Id ? null : throw new DomainException(ErrorCode.Forbidden, "Only the requester can change a draft.");
         var actor = await instances.ActorAsync(user, ct);
         // shortcut: when one person holds two branches of a fork, the first one is used; add stage_key to the request if that happens.
-        return (await instances.OpenTasksAsync(row, actor, ct)).FirstOrDefault(t => t.Status == UserTaskStatus.Assigned && t.Assignee?.Id == actor.Subject.Id)
+        return (await instances.OpenTasksAsync(row, ct)).FirstOrDefault(t => t.Status == UserTaskStatus.Assigned && t.AssigneeId == actor.Subject.Id)
             ?? throw new DomainException(ErrorCode.Forbidden, "Claim this instance's task before changing it.");
     }
 
@@ -251,7 +257,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     }
 
 
-    private StageSubmission Audit(WorkflowInstanceRecord row, Caller me, WorkflowSetup setup, ElsaUserTask? task, string action, string? remark, bool toElsa)
+    private StageSubmission Audit(WorkflowInstanceRecord row, Caller me, WorkflowSetup setup, OpenTask? task, string action, string? remark, bool toElsa)
     {
         var stageKey = WorkflowInstanceInfra.StageOf(task);
         // The group the person acted for: a stage's assignment group, or a requester group, that they belong to.
@@ -289,7 +295,7 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
             throw;
         }
         // Elsa has moved on; only where it went is left to record (a later GET catches up if this fails).
-        submission.NextStageKeys = await instances.FollowElsaAsync(row, user, ct) ?? [];
+        submission.NextStageKeys = await instances.FollowElsaAsync(row, ct) ?? [];
         await instances.SaveChangesAsync(ct);
         await audits.PublishAsync(AuditMessage.From(submission, row, replaceIndex), ct);
     }

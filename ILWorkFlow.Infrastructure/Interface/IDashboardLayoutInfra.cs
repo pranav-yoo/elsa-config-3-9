@@ -10,5 +10,8 @@ public interface IDashboardLayoutInfra
     /// <summary>The saved key order, or null when none is saved.</summary>
     Task<IReadOnlyList<string>?> FindKeysAsync(string workflowDefinitionId, int version, CancellationToken ct);
 
+    /// <summary>The saved key order of each of these versions that has one, in one query.</summary>
+    Task<IReadOnlyDictionary<(string, int), IReadOnlyList<string>>> KeysAsync(IReadOnlyCollection<(string DefinitionId, int Version)> versions, CancellationToken ct);
+
     Task SaveAsync(string workflowDefinitionId, int version, IReadOnlyList<string> keys, string by, CancellationToken ct);
 }

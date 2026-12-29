@@ -11,21 +11,17 @@ namespace ILWorkFlow.Infrastructure.Persistence.UserTasks;
 /// <summary>What it takes to choose which of an instance's tasks to show. At: when it was completed, or created while open.</summary>
 public sealed record TaskKey(string Id, string InstanceId, UserTaskStatus Status, string? AssigneeId, DateTimeOffset At);
 
+/// <summary>The few columns of an open task our own steps need; loading Elsa's whole task takes seven queries.</summary>
+public sealed record OpenTask(string Id, string TaskType, UserTaskStatus Status, string? AssigneeId, int Revision, string BookmarkId);
+
 /// <summary>Our extra task conditions, added to Elsa's own task query.</summary>
 public sealed record TaskFilter(
     IReadOnlyCollection<string>? ElsaInstanceIds = null,
-    IReadOnlyCollection<string>? DefinitionIds = null,
-    bool Unowned = false,
-    string? ExceptTaskType = null,
-    ParticipantReference? CompletedBy = null,
-    IReadOnlyCollection<string>? OrDefinitionIds = null)
+    ParticipantReference? CompletedBy = null)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
     {
         if (ElsaInstanceIds is { } ids) tasks = tasks.Where(x => ids.Contains(x.WorkflowInstanceId));
-        if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
-        if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
-        if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
         if (CompletedBy is { } actor)
         {
             // Tasks this participant asked to complete (Elsa records CompletionRequested before the task finishes).
@@ -70,26 +66,44 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         return await Tasks(db, query, filter).Select(x => x.WorkflowInstanceId!).Distinct().ToListAsync(ct);
     }
 
-    /// <summary>How many workflow instances have a task Elsa's query (with <paramref name="filter"/>) finds, per workflow definition.</summary>
-    public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
+    /// <summary>The tasks Elsa's query finds, oldest first, without their history and candidates.</summary>
+    public async Task<IReadOnlyList<OpenTask>> OpenTasksAsync(UserTaskQuery query, CancellationToken ct)
     {
         await using var db = await CreateDbContextAsync(ct);
-        return await Tasks(db, query, filter).GroupBy(x => x.WorkflowDefinitionId ?? "")
-            .Select(g => new { g.Key, Count = g.Select(x => x.WorkflowInstanceId).Distinct().Count() })
-            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        return await BuildQuery(db, query).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Select(x => new OpenTask(x.Id, x.TaskType ?? "", x.Status, x.AssigneeId, x.Revision, x.BookmarkId ?? "")).ToListAsync(ct);
     }
 
-    private static IQueryable<UserTaskRecord> Tasks(UserTasksElsaDbContext db, UserTaskQuery query, TaskFilter filter)
+    public async Task<bool> AnyAsync(UserTaskQuery query, CancellationToken ct)
     {
-        var tasks = BuildQuery(db, query);
-        if (filter.OrDefinitionIds is { } definitions)
-        {
-            // A monitor: every task of these workflows, plus what the scope finds (their own tasks) in the others.
-            var scoped = tasks;
-            tasks = BuildQuery(db, query with { Scope = null }).Where(x => definitions.Contains(x.WorkflowDefinitionId) || scoped.Any(own => own.Id == x.Id));
-        }
-        return filter.Apply(tasks, db).Where(x => x.WorkflowInstanceId != null);
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).AnyAsync(ct);
     }
+
+    public async Task<int> CountAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).CountAsync(ct);
+    }
+
+    /// <summary>How many of the tasks Elsa's query finds each of these users holds; a user with none is left out.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountByAssigneeAsync(UserTaskQuery query, IReadOnlyCollection<string> userIds, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).Where(x => x.AssigneeType == nameof(UserTaskParticipantType.User) && userIds.Contains(x.AssigneeId))
+            .GroupBy(x => x.AssigneeId!).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+    }
+
+    /// <summary>The same with each instance's workflow definition id.</summary>
+    public async Task<IReadOnlyList<(string Definition, string InstanceId)>> InstancesAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        var rows = await Tasks(db, query, new TaskFilter()).Select(x => new { x.WorkflowDefinitionId, x.WorkflowInstanceId }).Distinct().ToListAsync(ct);
+        return rows.Select(x => (x.WorkflowDefinitionId ?? "", x.WorkflowInstanceId!)).ToList();
+    }
+
+    private static IQueryable<UserTaskRecord> Tasks(UserTasksElsaDbContext db, UserTaskQuery query, TaskFilter filter) =>
+        filter.Apply(BuildQuery(db, query), db).Where(x => x.WorkflowInstanceId != null);
 
     // Elsa's own task database (the same one its repository uses).
     private Task<UserTasksElsaDbContext> CreateDbContextAsync(CancellationToken ct) =>

@@ -219,9 +219,9 @@ Content-Type: application/json
 
 { "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
-### 8e. configured-viewer's dashboard: everyone's numbers for the monitored workflow (task A waits unclaimed; the ticket runs)
+### 8e. configured-viewer's dashboard: the monitored workflow's ticket runs; its unclaimed task is not in their bucket, so available is 0
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
-# @assert $.data.workflows[0].available_count == 1
+# @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].running_count == 1
 # @assert $.data.workflows[0].completed_count == 0

@@ -4,6 +4,7 @@ using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Management;
 using ILWorkFlow.Infrastructure.Groups;
 using ILWorkFlow.Infrastructure.Persistence;
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -15,7 +16,7 @@ namespace ILWorkFlow.Infrastructure.Authorization;
 /// this allows: configurators, the requester, members of the workflow's monitor groups, and anyone who
 /// has (or had) one of its tasks.
 /// </summary>
-public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUserTaskRepository tasks,
+public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, ElsaTaskQuery tasks,
     IUserTaskIdentityResolver identities, IUserTaskAccessPolicy access, WorkFlowDbContext db)
 {
     public async Task<bool> CanReadInstanceAsync(string id, ClaimsPrincipal user, CancellationToken ct)
@@ -35,7 +36,7 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         var setup = configuration is null ? NoSetup : ConfigurationJson.Read<WorkflowSetup>(configuration);
         if (WorkflowAccess.CanRead(caller, TicketState.GetRequester(instance.WorkflowState.Output), setup)) return true;
 
-        // 3. Anyone who has, could claim, or once handled one of its tasks. Ask Elsa's repository with the actor's own
+        // 3. Anyone who has, could claim, or once handled one of its tasks. Ask with Elsa's own query and the actor's own
         //    scope (never load all tasks and filter afterwards). History lets previous participants follow the ticket.
         var actor = await identities.ResolveAsync(user, ct);
         if (actor is null) return false;
@@ -43,8 +44,7 @@ public sealed class WorkflowAccessService(IWorkflowInstanceStore instances, IUse
         {
             var scope = await access.CreateScopeAsync(actor, kind, ct);
             if (scope is null) continue;
-            var result = await tasks.QueryAsync(new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowInstanceId = id, Limit = 1 }, ct);
-            if (result.Items.Count > 0) return true;
+            if (await tasks.AnyAsync(new UserTaskQuery { TenantId = tenant, Scope = scope, WorkflowInstanceId = id }, ct)) return true;
         }
         return false;
     }

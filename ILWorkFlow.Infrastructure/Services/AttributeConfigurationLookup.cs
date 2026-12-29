@@ -23,4 +23,16 @@ public sealed class AttributeConfigurationLookup(WorkFlowDbContext db) : IAttrib
             .Select(x => x.ConfigurationJson).SingleOrDefaultAsync(ct);
         return json is null ? null : JsonSerializer.Deserialize<AttributeConfigurationPayload>(json, Json);
     }
+
+    public async Task<IReadOnlyDictionary<(string, int), AttributeConfigurationPayload>> PayloadsAsync(
+        IReadOnlyCollection<(string DefinitionId, int Version)> versions, CancellationToken ct)
+    {
+        // Every pairing of these ids and versions, a few rows too many at worst; the wanted ones are picked here.
+        var (ids, numbers) = (versions.Select(v => v.DefinitionId).Distinct().ToList(), versions.Select(v => v.Version).Distinct().ToList());
+        var rows = await db.AttributeConfigurations.AsNoTracking()
+            .Where(x => ids.Contains(x.WorkflowDefinitionId) && numbers.Contains(x.AttrConfigVersionId))
+            .Select(x => new { x.WorkflowDefinitionId, x.AttrConfigVersionId, x.ConfigurationJson }).ToListAsync(ct);
+        return rows.Where(x => versions.Contains((x.WorkflowDefinitionId, x.AttrConfigVersionId)))
+            .ToDictionary(x => (x.WorkflowDefinitionId, x.AttrConfigVersionId), x => JsonSerializer.Deserialize<AttributeConfigurationPayload>(x.ConfigurationJson, Json)!);
+    }
 }
