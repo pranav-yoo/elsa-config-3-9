@@ -63,13 +63,19 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
         return await Tasks(db, query, filter).Select(x => x.WorkflowInstanceId!).Distinct().ToListAsync(ct);
     }
 
-    /// <summary>How many workflow instances have a task Elsa's query (with <paramref name="filter"/>) finds, per workflow definition.</summary>
-    public async Task<IReadOnlyDictionary<string, int>> CountByDefinitionAsync(UserTaskQuery query, TaskFilter filter, CancellationToken ct)
+    /// <summary>The materialization keys (tenant/instance/activity) of the tasks Elsa's query finds.</summary>
+    public async Task<IReadOnlySet<string>> MaterializationKeysAsync(UserTaskQuery query, CancellationToken ct)
     {
         await using var db = await CreateDbContextAsync(ct);
-        return await Tasks(db, query, filter).GroupBy(x => x.WorkflowDefinitionId ?? "")
-            .Select(g => new { g.Key, Count = g.Select(x => x.WorkflowInstanceId).Distinct().Count() })
-            .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        return await BuildQuery(db, query).Select(x => x.MaterializationKey).ToHashSetAsync(ct);
+    }
+
+    /// <summary>The same with each instance's workflow definition id.</summary>
+    public async Task<IReadOnlyList<(string Definition, string InstanceId)>> InstancesAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        var rows = await Tasks(db, query, new TaskFilter()).Select(x => new { x.WorkflowDefinitionId, x.WorkflowInstanceId }).Distinct().ToListAsync(ct);
+        return rows.Select(x => (x.WorkflowDefinitionId ?? "", x.WorkflowInstanceId!)).ToList();
     }
 
     private static IQueryable<UserTaskRecord> Tasks(UserTasksElsaDbContext db, UserTaskQuery query, TaskFilter filter) =>

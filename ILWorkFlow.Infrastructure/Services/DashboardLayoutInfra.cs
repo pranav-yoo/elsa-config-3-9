@@ -21,6 +21,18 @@ public sealed class DashboardLayoutInfra(WorkFlowDbContext db) : IDashboardLayou
             .Where(x => x.WorkflowDefinitionId == workflowDefinitionId && x.AttrConfigVersionId == version)
             .Select(x => x.AttributeKeys).SingleOrDefaultAsync(ct);
 
+    public async Task<IReadOnlyDictionary<(string, int), IReadOnlyList<string>>> KeysAsync(
+        IReadOnlyCollection<(string DefinitionId, int Version)> versions, CancellationToken ct)
+    {
+        // Every pairing of these ids and versions, a few rows too many at worst; the wanted ones are picked here.
+        var (ids, numbers) = (versions.Select(v => v.DefinitionId).Distinct().ToList(), versions.Select(v => v.Version).Distinct().ToList());
+        var rows = await db.DashboardLayouts.AsNoTracking()
+            .Where(x => ids.Contains(x.WorkflowDefinitionId) && numbers.Contains(x.AttrConfigVersionId))
+            .Select(x => new { x.WorkflowDefinitionId, x.AttrConfigVersionId, x.AttributeKeys }).ToListAsync(ct);
+        return rows.Where(x => versions.Contains((x.WorkflowDefinitionId, x.AttrConfigVersionId)))
+            .ToDictionary(x => (x.WorkflowDefinitionId, x.AttrConfigVersionId), x => (IReadOnlyList<string>)x.AttributeKeys);
+    }
+
     public async Task SaveAsync(string workflowDefinitionId, int version, IReadOnlyList<string> keys, string by, CancellationToken ct)
     {
         var row = await db.DashboardLayouts.FindAsync([workflowDefinitionId, version], ct);

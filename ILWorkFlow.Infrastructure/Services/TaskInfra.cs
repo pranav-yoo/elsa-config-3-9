@@ -50,22 +50,6 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return (query with { Scope = elsaScope, Statuses = status is null ? statuses : query.Statuses }, new TaskFilter());
     }
 
-    public async Task<IReadOnlyList<(string Definition, int Available, int Pending)>> CountMineAsync(ClaimsPrincipal user,
-        string? workflowDefinitionId, CancellationToken ct)
-    {
-        var actor = await ActorAsync(user, ct);
-        var query = new UserTaskQuery { TenantId = actor.Subject.TenantId, WorkflowDefinitionId = workflowDefinitionId };
-        // The task list's Available and Pending, so a count and its list always agree.
-        var available = await CountViewAsync(TaskListScope.Available);
-        var pending = await CountViewAsync(TaskListScope.Pending);
-        return available.Keys.Union(pending.Keys).Select(d => (d, available.GetValueOrDefault(d), pending.GetValueOrDefault(d))).ToList();
-
-        async Task<IReadOnlyDictionary<string, int>> CountViewAsync(TaskListScope view) =>
-            await ViewAsync(actor, view, ct) is var (scope, statuses)
-                ? await elsaQuery.CountByDefinitionAsync(query with { Scope = scope, Statuses = statuses }, new TaskFilter(), ct)
-                : new Dictionary<string, int>(); // a role that may not view tasks has none
-    }
-
     /// <summary>An Elsa manager (configurator) sees everyone's work; one grant of ours, a monitor whose role may view tasks sees it in the
     /// workflows they monitor (the grant TaskAccessPolicy gives for single tasks). Seeing is all it grants: acting still needs the
     /// role's permission (assign, cancel) or, to claim, a stage group.</summary>
@@ -76,21 +60,25 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         return actor.HasPermission("user-tasks", "view") ? monitoredDefinitions : [];
     }
 
-    public async Task<(IReadOnlyList<string> WorkedOn, IReadOnlyList<string> Waiting)> MyInstancesAsync(ClaimsPrincipal user, CancellationToken ct)
+    public async Task<MyInstances> MyInstancesAsync(ClaimsPrincipal user, CancellationToken ct)
     {
         // Someone Elsa does not know as a task user has worked on no task; their own raised instances still count.
-        if (await identities.ResolveAsync(user, ct) is not { } actor) return ([], []);
+        if (await identities.ResolveAsync(user, ct) is not { } actor) return new([], [], [], []);
         var query = new UserTaskQuery { TenantId = actor.Subject.TenantId };
         // A task I asked to complete that did complete (a refused completion leaves the task open for someone else).
         var workedOn = await elsaQuery.InstanceIdsAsync(query with { Statuses = [UserTaskStatus.Completed, UserTaskStatus.Completing] },
             new TaskFilter(CompletedBy: actor.Subject), ct);
+        // The task list's Available and Pending, so a count and its list always agree.
+        var available = await MineAsync(TaskListScope.Available);
+        var pending = await MineAsync(TaskListScope.Pending);
         // A role that cannot claim has no available count, so what it could not claim is not waiting for it.
-        TaskListScope[] views = actor.HasPermission("user-tasks", "claim") ? [TaskListScope.Pending, TaskListScope.Available] : [TaskListScope.Pending];
-        var waiting = new HashSet<string>();
-        foreach (var view in views)
-            if (await ViewAsync(actor, view, ct) is var (scope, statuses))
-                waiting.UnionWith(await elsaQuery.InstanceIdsAsync(query with { Scope = scope, Statuses = statuses }, new TaskFilter(), ct));
-        return (workedOn, [.. waiting]);
+        var waiting = (actor.HasPermission("user-tasks", "claim") ? pending.Concat(available) : pending).Select(x => x.InstanceId).Distinct();
+        return new(workedOn, [.. waiting], available, pending);
+
+        async Task<IReadOnlyList<(string Definition, string InstanceId)>> MineAsync(TaskListScope view) =>
+            await ViewAsync(actor, view, ct) is var (scope, statuses)
+                ? await elsaQuery.InstancesAsync(query with { Scope = scope, Statuses = statuses }, ct)
+                : []; // a role that may not view tasks has none
     }
 
     /// <summary>

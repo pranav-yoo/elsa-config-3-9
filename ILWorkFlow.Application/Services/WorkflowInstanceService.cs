@@ -206,8 +206,8 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
         InstanceInvolvement? mine = null;
         if (request.Mine)
         {
-            var (workedOn, waiting) = await tasks.MyInstancesAsync(user, ct);
-            mine = new(me, workedOn, waiting, []);
+            var my = await tasks.MyInstancesAsync(user, ct);
+            mine = new(me, my.WorkedOn, my.Waiting, []);
         }
         return await instances.SearchAsync(me, request, mine, ct);
     }

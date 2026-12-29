@@ -6,6 +6,11 @@ using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 
 namespace ILWorkFlow.Infrastructure.Interface;
 
+/// <summary>Elsa instance ids: WorkedOn, where I completed a task; Waiting, where an open task waits for me (I hold it or may claim it).
+/// Available (nobody holds the task, I am a candidate) and Pending (I hold it) are the waiting ones by workflow, each instance once.</summary>
+public sealed record MyInstances(IReadOnlyList<string> WorkedOn, IReadOnlyList<string> Waiting,
+    IReadOnlyList<(string Definition, string InstanceId)> Available, IReadOnlyList<(string Definition, string InstanceId)> Pending);
+
 /// <summary>Elsa's task manager for one caller; see TaskInfra.</summary>
 public interface ITaskInfra
 {
@@ -17,10 +22,8 @@ public interface ITaskInfra
     Task<IReadOnlyList<string>> InstanceIdsAsync(ClaimsPrincipal user, TaskListScope scope, UserTaskStatus? status, string? workflowDefinitionId, CancellationToken ct);
     /// <summary>For each of these instances (Elsa id, our status) the one of those tasks its row shows, by Elsa instance id.</summary>
     Task<IReadOnlyDictionary<string, UserTaskSummary>> CurrentTasksAsync(ClaimsPrincipal user, TaskListScope scope, UserTaskStatus? status, IReadOnlyDictionary<string, string> instances, CancellationToken ct);
-    /// <summary>Instances with a task of mine, per workflow definition: available (I could claim), pending (I hold, still open).</summary>
-    Task<IReadOnlyList<(string Definition, int Available, int Pending)>> CountMineAsync(ClaimsPrincipal user, string? workflowDefinitionId, CancellationToken ct);
-    /// <summary>Elsa instance ids: WorkedOn, where I completed a task; Waiting, where an open task waits for me (I hold it or could claim it).</summary>
-    Task<(IReadOnlyList<string> WorkedOn, IReadOnlyList<string> Waiting)> MyInstancesAsync(ClaimsPrincipal user, CancellationToken ct);
+    /// <summary>The instances I take part in through their tasks.</summary>
+    Task<MyInstances> MyInstancesAsync(ClaimsPrincipal user, CancellationToken ct);
     Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct);
     Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct);
     Task<UserTaskOperationResult> ReleaseAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct);
