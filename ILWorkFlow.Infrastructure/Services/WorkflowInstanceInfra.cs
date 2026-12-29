@@ -337,7 +337,8 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return open;
     }
 
-    /// <summary>The index rows a filter matches: a number matches that exact number, text the whole value (any case).
+    /// <summary>The index rows a filter matches: a number matches that exact number, text any part of a text value (any case).
+    /// A Dropdown's code, and a number or date given as text, still match whole: code 1 must not find 10.
     /// InstanceSearchRequestValidator has checked that the value is a number or text.</summary>
     private IQueryable<InstanceSearchRow> Matching(InstanceSearchFilter filter)
     {
@@ -348,6 +349,14 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             return rows.Where(x => x.ValNum == number);
         }
         var text = filter.Value.GetString()!.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_"); // LIKE wildcards match literally
-        return rows.Where(x => EF.Functions.ILike(x.ValText, text)); // the whole value, any case
+        var key = filter.AttributeKey;
+        // The index does not hold the data_type, so the configurations say where this key is a Dropdown (at any depth, any case).
+        var dropdowns = db.AttributeConfigurations.FromSql($"""
+            SELECT * FROM il_workflow.attribute_configuration WHERE jsonb_path_exists(configuration_json,
+                '$.** ? (@.attribute_key == $key && @.data_type like_regex "^dropdown$" flag "i")', jsonb_build_object('key', {key}::text))
+            """);
+        return rows.Where(x => EF.Functions.ILike(x.ValText, text)
+            || (EF.Functions.ILike(x.ValText, "%" + text + "%") && x.ValNum == null && x.ValDate == null && x.ValDateTime == null && x.ValTime == null
+                && !dropdowns.Any(c => c.WorkflowDefinitionId == x.WorkflowDefinitionId)));
     }
 }

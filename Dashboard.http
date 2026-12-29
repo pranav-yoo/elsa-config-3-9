@@ -288,7 +288,7 @@ Content-Type: application/json
 
 {
   "save_type": "SUBMIT", "workflow_definition_id": "{{definitionId}}",
-  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 6000 }, { "attribute_key": "region", "attribute_value": "EU" } ] } ]
+  "data": [ { "section_code": "CLAIM", "attributes": [ { "attribute_key": "claimAmount", "attribute_value": 6000 }, { "attribute_key": "region", "attribute_value": "EU" }, { "attribute_key": "category", "attribute_value": "TRAVEL" } ] } ]
 }
 
 
@@ -421,7 +421,7 @@ Content-Type: application/json
   "filters": [ { "attribute_key": "claimAmount", "value": 6000 } ] }
 
 
-### 9b2. Attribute filter: text matches the whole value, any case ("eu" finds EU)
+### 9b2. Attribute filter: text, any case ("eu" finds EU)
 # @assert $.data.total_count == 1
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
@@ -432,14 +432,55 @@ Content-Type: application/json
   "filters": [ { "attribute_key": "region", "value": "eu" } ] }
 
 
-### 9b3. ... only the whole value: "e" finds nothing
+### 9b3. ... or any part of it: "a" finds APAC, not EU
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].instance_number == {{small.response.body.$.data.instance_number}}
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "region", "value": "a" } ] }
+
+
+### 9b4. "%" and "_" are plain characters, not wildcards
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "Available", "workflow_definition_id": "{{definitionId}}",
-  "filters": [ { "attribute_key": "region", "value": "e" } ] }
+  "filters": [ { "attribute_key": "region", "value": "%" } ] }
+
+
+### 9b5. A number given as text matches whole: "600" does not find 6000
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "claimAmount", "value": "600" } ] }
+
+
+### 9b6. A Dropdown matches its whole code: "trav" finds nothing ...
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "category", "value": "trav" } ] }
+
+
+### 9b7. ... and "travel" finds TRAVEL
+# @assert $.data.total_count == 1
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "Available", "workflow_definition_id": "{{definitionId}}",
+  "filters": [ { "attribute_key": "category", "value": "travel" } ] }
 
 
 ### 9c. One instance by its number
