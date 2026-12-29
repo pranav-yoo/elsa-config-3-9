@@ -35,7 +35,7 @@ export class ElsaService {
   }
 
   /** POST /api/v1/instance-management/tasks — scope: Available | Pending | Running | Completed | All (the dashboard counts' names).
-   *  mine: this page shows the user's own work, also for a configurator or monitor. Each scope already holds only its own statuses; a chosen status chip replaces them. */
+   *  mine: this page shows the user's own work, also for a configurator or monitor. One row per instance; a chosen status chip narrows them. */
   async getTasks(token: string, scope: Scope, statusFilter = ''): Promise<any[]> {
     const status = statusFilter || null;
     const res = await firstValueFrom(this.http.post<any>('/api/v1/instance-management/tasks',

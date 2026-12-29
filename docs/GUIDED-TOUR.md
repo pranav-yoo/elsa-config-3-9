@@ -139,13 +139,13 @@ A button with `kind: Correction` sends the ticket back to the requester. They ge
 with `RESUBMIT`). Details: `docs/stages/05-correction.md`.
 
 ### 4.8 Task list, filters, sorting, dashboard count
-- `TaskService.ListAsync`: scope `Available` (I could claim), `Pending` (I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (configurator, or a monitor's
+- `TaskService.ListAsync`: one row per ticket from our table, with its current task (`Rules/CurrentTask.cs`); scope `Available` (a task I could claim), `Pending` (a task I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (configurator, or a monitor's
   workflows). Filters on attributes and the created date are answered from our tables
-  (`WorkflowInstanceInfra.ElsaInstanceIdsAsync`), sorting by an attribute from the search index (`TaskService.SortAsync`).
+  (`WorkflowInstanceInfra.ListAsync`), as are sorting and paging; Elsa only says which tickets have a task I hold or may claim (`TaskInfra.InstanceIdsAsync`).
 - `TaskInfra.ViewAsync` (own work) and `EveryoneViewAsync` (a configurator's or monitor's, unless `mine`) say what each scope means; the dashboard count uses the same methods, so a number and its list
   always agree.
 - `TaskService.CountAsync`: one row per workflow. A configurator or a monitor sees everyone's numbers; anyone else their
-  own (`available`, `pending` = tasks; `running`, `completed` = tickets).
+  own (all four count tickets).
 - `TaskService.FiltersAsync` (`.../task-filters`): what the list can filter and sort on.
 
 ### 4.9 Read, history, cancel

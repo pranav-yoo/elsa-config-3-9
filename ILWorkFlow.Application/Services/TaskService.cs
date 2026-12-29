@@ -17,7 +17,8 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     IWorkflowConfigurationVersionInfra configurations)
 {
 
-    /// <summary>The tasks of a scope (the caller's own, or everyone's as their dashboard count), newest first, each with its workflow instance number and dashboard attributes.</summary>
+    /// <summary>The instances of a scope (the caller's own, or everyone's as their dashboard count) from our table, one row each, newest
+    /// first, with its dashboard attributes and the task that matters now (<see cref="Infrastructure.Workflows.Rules.CurrentTask"/>).</summary>
     public async Task<Page<TaskListItem>> ListAsync(ClaimsPrincipal user, TaskListRequest request, CancellationToken ct)
     {
         Paging.Check(request.PageNo, request.PageSize);
@@ -28,67 +29,40 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
 
         var me = Caller.From(user);
-        var filter = new TaskFilter();
         // The dashboard count's rule: whose work is shown depends on the caller, unless they ask for mine. A monitor also keeps
-        // their own work in the workflows they do not monitor, so no task of theirs is hidden.
+        // their own work in the workflows they do not monitor, so nothing of theirs is hidden.
         var everyones = request.Mine && scope != TaskListScope.All ? []
             : await tasks.EveryonesDefinitionsAsync(user, await instances.MonitoredDefinitionsAsync(me, ct), ct);
-        // Running and Completed are about instances: ours says which, one task of each is listed.
-        var instanceStatus = scope switch { TaskListScope.Running => InstanceStatus.Open, TaskListScope.Completed => InstanceStatus.Completed, _ => null };
+        if (scope == TaskListScope.All && everyones is { Count: 0 })
+            throw new DomainException(ErrorCode.Forbidden, "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow.");
+
+        var instanceStatuses = new List<string>();
+        if (scope == TaskListScope.Running) instanceStatuses.Add(InstanceStatus.Open);
+        if (scope == TaskListScope.Completed) instanceStatuses.Add(InstanceStatus.Completed);
+        // Completed and Cancelled mean the whole instance: an open one also has completed tasks, of its earlier stages.
+        if (status == UserTaskStatus.Completed) instanceStatuses.Add(InstanceStatus.Completed);
+        if (status == UserTaskStatus.Cancelled) instanceStatuses.Add(InstanceStatus.Cancelled);
+
+        // Who holds or may claim a task only Elsa knows, so those instances come from it; everything else our table answers.
+        var aboutTasks = scope is TaskListScope.Available or TaskListScope.Pending;
+        if (!aboutTasks && status is (UserTaskStatus.Completed or UserTaskStatus.Cancelled)) status = null;
+        var withTask = aboutTasks || status is not null
+            ? await tasks.InstanceIdsAsync(user, scope, everyones, status, request.WorkflowDefinitionId, ct) : null;
         (Caller, IReadOnlyCollection<string>, IReadOnlyCollection<string>, IReadOnlyCollection<string>)? involving = null;
-        if (instanceStatus is not null && everyones is not null)
+        if (scope is TaskListScope.Running or TaskListScope.Completed && everyones is not null)
         {
             var (workedOn, holding) = await tasks.MyInstancesAsync(user, ct);
             involving = (me, workedOn, holding, everyones);
         }
-        // Conditions on the instance (its number, attributes, the day it was raised) are answered by our table.
-        if (!string.IsNullOrWhiteSpace(request.InstanceNumber) || request.Filters is { Count: > 0 } || request.CreatedFrom is not null || request.CreatedTo is not null
-            || instanceStatus is not null)
-            filter = filter with
-            {
-                ElsaInstanceIds = await instances.ElsaInstanceIdsAsync(me.Tenant, request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
-                    request.CreatedFrom, request.CreatedTo, instanceStatus, involving, ct)
-            };
-        var query = new UserTaskQuery
-        {
-            Statuses = status is { } s ? [s] : [],
-            Sort = "created", Descending = true, // newest task first: the default order, and the last tie-breaker of a sort list
-            WorkflowDefinitionId = request.WorkflowDefinitionId,
-        };
-        var reorder = request.SortBy?.Trim() is { Length: > 0 } sortBy
-            ? (keys, token) => SortAsync(me, keys, sortBy, request.SortOrder == SortOrder.Desc, token)
-            : (Func<IReadOnlyList<(string Id, string? InstanceId)>, CancellationToken, Task<IReadOnlyList<string>>>?)null;
-        var (items, total) = await tasks.ListAsync(user, query, scope, filter, everyones, request.PageNo, request.PageSize, reorder, ct);
-        return new(await WithInstanceDataAsync(me, items, ct), request.PageNo, request.PageSize, total);
+        var (rows, total) = await instances.ListAsync(me.Tenant, new InstanceListFilter(request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
+            request.CreatedFrom, request.CreatedTo, instanceStatuses, scope == TaskListScope.All ? everyones : null, withTask, involving,
+            request.SortBy?.Trim() is { Length: > 0 } sortBy ? sortBy : null, request.SortOrder == SortOrder.Desc), request.PageNo, request.PageSize, ct);
+        var current = await tasks.CurrentTasksAsync(user, scope, everyones, status, rows.ToDictionary(r => r.ElsaInstanceId!, r => r.Status), ct);
+        return new(await ItemsAsync(rows, current, ct), request.PageNo, request.PageSize, total);
     }
 
     /// <summary>The instance dates sort_by can name; any other key is a searchable attribute.</summary>
     public static readonly string[] SortDates = ["created_at", "updated_at"];
-
-    /// <summary>The task ids ordered by <paramref name="sortBy"/>: an instance date, or a searchable attribute's typed value (number,
-    /// then moment, then text). Tasks without a value come last; the order is stable, so ties keep Elsa's order (newest first).</summary>
-    private async Task<IReadOnlyList<string>> SortAsync(Caller me, IReadOnlyList<(string Id, string? InstanceId)> keys, string sortBy, bool descending,
-        CancellationToken ct)
-    {
-        var instanceIds = keys.Select(k => k.InstanceId).OfType<string>().Distinct().ToList();
-        if (SortDates.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
-        {
-            var dates = await instances.DatesAsync(me.Tenant, instanceIds, ct);
-            var created = string.Equals(sortBy, "created_at", StringComparison.OrdinalIgnoreCase);
-            DateTimeOffset? Date((string Id, string? InstanceId) key) =>
-                key.InstanceId is { } id && dates.TryGetValue(id, out var date) ? created ? date.Created : date.Updated : null;
-            return Then(keys.OrderBy(k => Date(k) is null), Date, descending).Select(key => key.Id).ToList();
-        }
-        var values = await instances.SortValuesAsync(me.Tenant, instanceIds, sortBy, ct);
-        InstanceSearchRow? Value((string Id, string? InstanceId) key) => key.InstanceId is { } id ? values.GetValueOrDefault(id) : null;
-        return Then(Then(Then(Then(Then(keys.OrderBy(k => Value(k) is null),
-                k => Value(k)?.ValNum, descending), k => Value(k)?.ValDate, descending), k => Value(k)?.ValDateTime, descending),
-                k => Value(k)?.ValTime, descending), k => Value(k)?.ValText, descending, StringComparer.OrdinalIgnoreCase)
-            .Select(key => key.Id).ToList();
-    }
-
-    private static IOrderedEnumerable<T> Then<T, TKey>(IOrderedEnumerable<T> ordered, Func<T, TKey> key, bool descending, IComparer<TKey>? comparer = null) =>
-        descending ? ordered.ThenByDescending(key, comparer) : ordered.ThenBy(key, comparer);
 
     /// <summary>What the task list can filter on for one workflow: from its newest published version (the searchable
     /// attributes of the attribute configuration it is paired with). 404 when nothing is published.</summary>
@@ -145,27 +119,21 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
     private async Task<IEnumerable<string>> RaisableAsync(Caller me, string? workflowDefinitionId, CancellationToken ct) =>
         (await instances.RaisableDefinitionsAsync(me, ct)).Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId);
 
-    /// <summary>Adds each task's instance number and dashboard attributes (submitted values, layout order).</summary>
-    private async Task<IReadOnlyList<TaskListItem>> WithInstanceDataAsync(Caller me, IReadOnlyList<UserTaskSummary> items, CancellationToken ct)
+    /// <summary>One item per instance: its current task, number and dashboard attributes (submitted values, layout order).</summary>
+    private async Task<IReadOnlyList<TaskListItem>> ItemsAsync(IReadOnlyList<WorkflowInstanceRecord> rows, IReadOnlyDictionary<string, UserTaskSummary> current,
+        CancellationToken ct)
     {
-        var elsaIds = items.Select(t => t.WorkflowInstanceId).OfType<string>().Distinct().ToList();
-        var rows = (await instances.ByElsaInstanceIdsAsync(me.Tenant, elsaIds, ct)).ToDictionary(r => r.ElsaInstanceId!);
         var columns = new Dictionary<(string, int), IReadOnlyList<DashboardColumn>>();
         var result = new List<TaskListItem>();
-        foreach (var task in items)
+        foreach (var row in rows)
         {
-            if (task.WorkflowInstanceId is null || !rows.TryGetValue(task.WorkflowInstanceId, out var row))
-            {
-                result.Add(new TaskListItem(task));
-                continue;
-            }
             var key = (row.WorkflowDefinitionId, row.AttributeConfigVersion);
             if (!columns.TryGetValue(key, out var layout))
                 columns[key] = layout = await attributeConfigurations.FindPayloadAsync(key.Item1, key.Item2, ct) is { } payload
                     ? DashboardLayout.Columns(payload, await layouts.FindKeysAsync(key.Item1, key.Item2, ct))
                     : [];
             var values = InstanceData.Values(JsonSerializer.Deserialize<IReadOnlyList<InstanceSection>>(row.CurrentData, AttributeConfigurationLookup.Json));
-            result.Add(new TaskListItem(task)
+            result.Add(new TaskListItem(current.GetValueOrDefault(row.ElsaInstanceId!) ?? WithoutTask(row))
             {
                 InstanceNumber = row.InstanceNumber,
                 Attributes = layout.Select(c => new TaskAttribute(c.Sequence, c.AttributeKey, c.DisplayName,
@@ -174,6 +142,14 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         }
         return result;
     }
+
+    /// <summary>An instance Elsa has no task for (just submitted, or no stage needed anyone): the row stays, with an empty task id.</summary>
+    private static UserTaskSummary WithoutTask(WorkflowInstanceRecord row) => new()
+    {
+        Id = "", Title = "", AllowedActions = [], WorkflowInstanceId = row.ElsaInstanceId, WorkflowDefinitionId = row.WorkflowDefinitionId,
+        WorkflowDefinitionVersion = row.WorkflowVersion, CreatedAt = row.CreatedAt, UpdatedAt = row.UpdatedAt,
+        Status = row.Status switch { InstanceStatus.Completed => nameof(UserTaskStatus.Completed), InstanceStatus.Cancelled => nameof(UserTaskStatus.Cancelled), _ => "" },
+    };
 
     /// <summary>The value as stored: a string bare, a number or boolean as written, null when empty.</summary>
     private static string? Text(JsonElement value) => value.ValueKind switch

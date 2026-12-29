@@ -37,7 +37,7 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Cancel([FromBody] CancelInstanceRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await instances.CancelAsync(User, request, ct));
 
-    /// <summary>The caller's tasks, newest first, each with its workflow instance number and dashboard attributes (layout
+    /// <summary>The caller's instances, one row each, newest first, each with its current task, number and dashboard attributes (layout
     /// order, submitted values). scope: Pending | Available | Running | Completed | All,
     /// as the dashboard count of that name (a configurator or monitor adds mine for only their own); filters combine with AND.</summary>
     [HttpPost("tasks")]

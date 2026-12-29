@@ -3,7 +3,8 @@ using ILWorkFlow.Contracts.Tasks.Requests;
 
 namespace ILWorkFlow.Infrastructure.Persistence.UserTasks;
 
-/// <summary>A task as Elsa lists it, plus its workflow instance's number and dashboard attributes (in layout order).</summary>
+/// <summary>One workflow instance: its number, dashboard attributes (in layout order) and the task that matters now as Elsa gives it
+/// (id is empty when Elsa has no task for it).</summary>
 public sealed record TaskListItem : UserTaskSummary
 {
     public TaskListItem(UserTaskSummary task) : base(task) { }

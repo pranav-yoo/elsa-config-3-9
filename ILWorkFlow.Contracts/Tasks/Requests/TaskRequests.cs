@@ -11,16 +11,16 @@ public sealed record TaskCommandRequest([Required] string TaskId, [Required] int
 public sealed record AssignTaskRequest(
     [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
-/// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Running | Completed (these two: one row per instance) | All, the same work the
-/// dashboard count of that name counts (All: every task for a configurator, the monitored workflows' tasks for a monitor whose role may view tasks; read-only
+/// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Running | Completed | All, one row per instance, the same work the
+/// dashboard count of that name counts (All: every submitted instance for a configurator, the monitored workflows' for a monitor whose role may view tasks; read-only
 /// unless the role may assign or cancel).
 /// mine: only my own Available, Pending, Running or Completed, for someone whose dashboard counts everyone's (a configurator or monitor);
 /// no effect on All or for anyone else.
-/// status: an Elsa task status, replacing the scope's own (Pending: Assigned; Available: Unassigned, Available; Running: those three; Completed: Completed). Filters
+/// status: the status the row shows. Completed and Cancelled mean the whole instance; any other, an instance with a task in it. Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
 /// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
-/// (task-filters lists them), sort_order Asc (default) or Desc; tasks without a value come last, ties newest first. Without
-/// sort_by: newest task first.</summary>
+/// (task-filters lists them), sort_order Asc (default) or Desc; instances without a value come last, ties newest first. Without
+/// sort_by: newest instance first.</summary>
 public sealed record TaskListRequest(
     TaskListScope? Scope = TaskListScope.Pending,
     TaskListStatus? Status = null,
@@ -58,8 +58,8 @@ public sealed record DomainValue(string Name, string Code);
 /// workflow they can raise or take part in.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
-/// <summary>One workflow's numbers. Everyone's view: available = tasks nobody holds, pending = held tasks, running and completed =
-/// instances. Own view: available = tasks I could claim (null when my role cannot claim), pending = tasks I hold (correction
+/// <summary>One workflow's numbers. Everyone's view: all count instances: available = with a task nobody holds, pending = with a held task, running and completed =
+/// instances. Own view: available = with a task I could claim (null when my role cannot claim), pending = with a task I hold (correction
 /// tasks too), running = instances I raised or completed a task on that are open and where I hold no task, completed = those
 /// instances finished as a whole. Drafts and cancelled instances count nowhere. workflow_name is the definition id; the office
 /// maps it from its workflow master.</summary>

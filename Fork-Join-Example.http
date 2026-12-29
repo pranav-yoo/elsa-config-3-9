@@ -355,12 +355,22 @@ Content-Type: application/json
 #
 # {"instance_number": "{{run.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{act7.response.body.$.data.row_version}}}
 
-### 18. Inspect all task statuses (G shows as closed, not Assigned)
+### 18. Scope All lists the ticket once, however many tasks it has had: the row shows its open task, not a finished stage
+# @assert $.data.total_count == 1
+# @assert $.data.items[0].status == Available
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{admin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "scope": "All", "instance_number": "{{run.response.body.$.data.instance_number}}" }
+
+### 18b. ... and status Completed means the whole ticket, so an open one is not in it
+# @assert $.data.total_count == 0
+POST {{baseUrl}}/api/v1/instance-management/tasks
+Authorization: Bearer {{admin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "scope": "All", "status": "Completed", "instance_number": "{{run.response.body.$.data.instance_number}}" }
 
 ### 19. Alice finds S
 # @name sTask

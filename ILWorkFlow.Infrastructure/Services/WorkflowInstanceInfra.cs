@@ -129,13 +129,6 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             .Select(x => (x.DefinitionId, x.DefinitionVersion, groups[x.DefinitionVersionId])).ToList();
     }
 
-    public async Task<IReadOnlyDictionary<string, InstanceSearchRow>> SortValuesAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds,
-        string attributeKey, CancellationToken ct) =>
-        await (from row in db.InstanceSearchIndex.AsNoTracking()
-               join instance in db.WorkflowInstances on row.InstanceNumber equals instance.InstanceNumber
-               where instance.TenantId == tenantId && row.AttrKey == attributeKey && elsaInstanceIds.Contains(instance.ElsaInstanceId!)
-               select new { instance.ElsaInstanceId, row }).ToDictionaryAsync(x => x.ElsaInstanceId!, x => x.row, ct);
-
     public async Task<IReadOnlyList<(string Definition, int Running, int Completed)>> MyInstanceCountsAsync(Caller me, string? workflowDefinitionId,
         IReadOnlyCollection<string> workedOn, IReadOnlyCollection<string> holding, CancellationToken ct) =>
         await CountByStatusAsync(Involving(Started(me.Tenant, workflowDefinitionId), me, workedOn), holding, ct);
@@ -174,12 +167,14 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         return rows.Select(r => (r.Key, r.Running, r.Completed)).ToList();
     }
 
-    public async Task<IReadOnlyList<string>> ElsaInstanceIdsAsync(string tenantId, string? workflowDefinitionId, string? instanceNumber,
-        IReadOnlyList<InstanceSearchFilter>? filters, DateOnly? createdFrom, DateOnly? createdTo,
-        string? status, (Caller Me, IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Holding, IReadOnlyCollection<string> Everyones)? involving, CancellationToken ct)
+    public async Task<(IReadOnlyList<WorkflowInstanceRecord> Rows, int Total)> ListAsync(string tenantId, InstanceListFilter wanted, int pageNo, int pageSize, CancellationToken ct)
     {
+        var (workflowDefinitionId, instanceNumber, filters, createdFrom, createdTo, statuses, definitions, elsaInstanceIds, involving, sortBy, descending) = wanted;
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && x.ElsaInstanceId != null);
-        if (status is not null) query = query.Where(x => x.Status == status);
+        foreach (var status in statuses) query = query.Where(x => x.Status == status);
+        if (definitions is not null) query = query.Where(x => definitions.Contains(x.WorkflowDefinitionId));
+        // shortcut: the ids come from Elsa's tables as one array parameter; fine for thousands of open instances, join in the database beyond.
+        if (elsaInstanceIds is not null) query = query.Where(x => elsaInstanceIds.Contains(x.ElsaInstanceId!));
         if (involving is var (me, workedOn, holding, everyones))
             query = query.Where(x => everyones.Contains(x.WorkflowDefinitionId)
                 || ((x.CreatedBy == me.Id || workedOn.Contains(x.ElsaInstanceId!)) && !holding.Contains(x.ElsaInstanceId!)));
@@ -201,17 +196,36 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
             var matches = Matching(filter);
             query = query.Where(x => matches.Any(v => v.InstanceNumber == x.InstanceNumber));
         }
-        // shortcut: the ids are loaded into memory and sent back as one array parameter; fine for thousands, use a subquery beyond.
-        return await query.Select(x => x.ElsaInstanceId!).ToListAsync(ct);
+        var total = await query.CountAsync(ct);
+        var rows = await Sorted(query, sortBy, descending).Skip(Paging.Skip(pageNo, pageSize)).Take(pageSize).ToListAsync(ct);
+        return (rows, total);
     }
 
-    public async Task<IReadOnlyList<WorkflowInstanceRecord>> ByElsaInstanceIdsAsync(string tenantId, IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
-        await db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!)).ToListAsync(ct);
-
-    public async Task<IReadOnlyDictionary<string, (DateTimeOffset Created, DateTimeOffset Updated)>> DatesAsync(string tenantId,
-        IReadOnlyCollection<string> elsaInstanceIds, CancellationToken ct) =>
-        await db.WorkflowInstances.Where(x => x.TenantId == tenantId && elsaInstanceIds.Contains(x.ElsaInstanceId!))
-            .Select(x => new { x.ElsaInstanceId, x.CreatedAt, x.UpdatedAt }).ToDictionaryAsync(x => x.ElsaInstanceId!, x => (x.CreatedAt, x.UpdatedAt), ct);
+    /// <summary>By an instance date, or a searchable attribute's typed value (number, then moment, then text in any case); instances
+    /// without a value come last. Ties, and no or an unknown key: newest first.</summary>
+    private IQueryable<WorkflowInstanceRecord> Sorted(IQueryable<WorkflowInstanceRecord> query, string? sortBy, bool descending)
+    {
+        var date = sortBy?.ToLowerInvariant() switch
+        {
+            null => query.OrderByDescending(x => x.CreatedAt),
+            "created_at" => descending ? query.OrderByDescending(x => x.CreatedAt) : query.OrderBy(x => x.CreatedAt),
+            "updated_at" => descending ? query.OrderByDescending(x => x.UpdatedAt) : query.OrderBy(x => x.UpdatedAt),
+            _ => null,
+        };
+        if (date is not null) return date.ThenByDescending(x => x.CreatedAt).ThenByDescending(x => x.InstanceNumber);
+        var values = db.InstanceSearchIndex.Where(v => v.AttrKey == sortBy); // one row per instance: (instance_number, attr_key) is the key
+        var joined = from instance in query
+                     join v in values on instance.InstanceNumber equals v.InstanceNumber into found
+                     from value in found.DefaultIfEmpty()
+                     select new { instance, value };
+        var ordered = joined.OrderBy(x => x.value == null);
+        ordered = descending
+            ? ordered.ThenByDescending(x => x.value!.ValNum).ThenByDescending(x => x.value!.ValDate).ThenByDescending(x => x.value!.ValDateTime)
+                .ThenByDescending(x => x.value!.ValTime).ThenByDescending(x => x.value!.ValText.ToLower())
+            : ordered.ThenBy(x => x.value!.ValNum).ThenBy(x => x.value!.ValDate).ThenBy(x => x.value!.ValDateTime)
+                .ThenBy(x => x.value!.ValTime).ThenBy(x => x.value!.ValText.ToLower());
+        return ordered.ThenByDescending(x => x.instance.CreatedAt).ThenByDescending(x => x.instance.InstanceNumber).Select(x => x.instance);
+    }
 
     public async Task<IReadOnlyList<StageSubmission>> HistoryAsync(string instanceNumber, CancellationToken ct) =>
         await db.StageSubmissions.AsNoTracking().Where(x => x.InstanceNumber == instanceNumber).OrderBy(x => x.Id).ToListAsync(ct);
