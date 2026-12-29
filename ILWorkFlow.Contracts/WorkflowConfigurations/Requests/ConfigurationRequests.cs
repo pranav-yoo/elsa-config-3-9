@@ -26,7 +26,7 @@ public sealed record SaveConfigurationRequest(
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GetConfigurationRequest(string? WorkflowDefinitionId, int? WorkflowVersion);
 
-/// <summary>Body of workflow-configurations/validate, /publish and /unpublish: the version to act on.</summary>
+/// <summary>Body of workflow-configurations/validate, /publish, /unpublish and /update-state: the version to act on.</summary>
 public sealed record ConfigurationVersionRequest(
     [System.ComponentModel.DataAnnotations.Required] string? WorkflowDefinitionId,
     [System.ComponentModel.DataAnnotations.Required] int? WorkflowVersion);

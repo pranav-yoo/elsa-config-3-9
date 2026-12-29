@@ -11,6 +11,8 @@ public interface IWorkflowConfigurationService
     Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
     /// <summary>Takes the published version down and makes it an editable draft again; 409 while any instance uses it.</summary>
     Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
+    /// <summary>Unpublishes the version when it is published, publishes it otherwise.</summary>
+    Task<WorkflowConfiguration> UpdateStateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
 
     /// <summary>
     /// The version tickets start on: Elsa's published version of the definition, with the setup it was built from.

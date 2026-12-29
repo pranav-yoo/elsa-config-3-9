@@ -68,6 +68,13 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
     public async Task<IActionResult> Unpublish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.UnpublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
+    /// <summary>Publish and unpublish in one call: a published version is unpublished, any other is published, each with the rules
+    /// above. Not repeatable: a second call flips it back. is_published in the answer is the new state.</summary>
+    [HttpPost("update-state")]
+    [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> UpdateState([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
+        ApiResultHelper.Ok(ToResponse(await service.UpdateStateAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
+
     private static WorkflowConfigurationResponse ToResponse(WorkflowConfiguration row) => new(
         row.DefinitionId, row.DefinitionVersion, row.AttrConfigVersionId, row.Revision, row.Ready,
         ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson));

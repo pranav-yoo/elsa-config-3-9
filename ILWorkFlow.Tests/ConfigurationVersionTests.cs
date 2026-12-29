@@ -121,6 +121,10 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // 7. A published version is immutable.
         await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 409);
 
+        // update-state flips it: published becomes a draft, and the next call publishes it again.
+        Assert.False((bool)(await Act("update-state", v1c))["isPublished"]!);
+        Assert.True((bool)(await Act("update-state", v1c))["isPublished"]!);
+
         // 8. Definition ID only, once the latest version is published: the next version opens as a draft. One draft at a time.
         var v2 = await Save(definitionId, null, "Second version");
         Assert.Equal((2, false), ((int)v2["workflowVersion"]!, (bool)v2["isPublished"]!));
@@ -128,6 +132,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await Save(definitionId, null, "x", "admin", 409);
         // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
         await Act("unpublish", v1c, 409);
+        await Act("update-state", v1c, 409);
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");

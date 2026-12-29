@@ -63,6 +63,13 @@ public sealed class WorkflowConfigurationService(
     public Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         versions.UnpublishAsync(workflowDefinitionId, workflowVersion, ct);
 
+    /// <summary>Flips the state. Two calls that both read the same state do not undo each other (the second publish is harmless, the
+    /// second unpublish a 409); one sent after the other finished does.</summary>
+    public async Task<WorkflowConfiguration> UpdateStateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
+        (await GetAsync(workflowDefinitionId, workflowVersion, ct)).Ready
+            ? await UnpublishAsync(workflowDefinitionId, workflowVersion, ct)
+            : await PublishAsync(workflowDefinitionId, workflowVersion, ct);
+
     public Task<PublishedSetup> GetPublishedAsync(string workflowDefinitionId, CancellationToken ct) =>
         versions.GetPublishedAsync(workflowDefinitionId, ct);
 }

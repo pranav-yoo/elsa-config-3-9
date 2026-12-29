@@ -231,3 +231,12 @@ Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
+
+
+### Publish or unpublish, whichever applies: a published version becomes a draft, any other is published (a Retired one replaces the current one)
+# The rules of publish and unpublish above apply. is_published in the answer is the new state. Do not retry it blindly: a second call flips it back.
+POST {{baseUrl}}/api/v1/workflow-configurations/update-state
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
