@@ -121,18 +121,31 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         // 7. A published version is immutable.
         await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 400);
 
-        // update-state flips it: published becomes a draft, and the next call publishes it again.
-        Assert.False((bool)(await Act("update-state", v1c))["isPublished"]!);
-        Assert.True((bool)(await Act("update-state", v1c))["isPublished"]!);
-
         // 8. Definition ID only, once the latest version is published: the next version opens as a draft. One draft at a time.
         var v2 = await Save(definitionId, null, "Second version");
         Assert.Equal((2, false), ((int)v2["workflowVersion"]!, (bool)v2["isPublished"]!));
         Assert.Equal(2, (int)(await Get(definitionId))["workflowVersion"]!);
         await Save(definitionId, null, "x", "admin", 400);
-        // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
+        // Unpublishing version 1 is refused while a newer version exists: publishing that one retires it.
         await Act("unpublish", v1c, 400);
         await Act("update-state", v1c, 400);
+
+        // update-state moves a version one way: draft, published, retired. A retired one (replaced or unpublished) stays retired.
+        Assert.True((bool)(await Act("update-state", v2))["isPublished"]!);
+        await Act("update-state", v1c, 400);
+        await Act("publish", v1c, 400);
+        Assert.False((bool)(await Act("update-state", v2))["isPublished"]!);
+        await Act("update-state", v2, 400);
+        await Act("publish", v2, 400);
+        await Act("unpublish", v2, 400);
+        await Save(definitionId, 2, "x", "admin", 400);
+        // With nothing published any more, the next version still opens, and publishes.
+        var v3 = await Save(definitionId, null, "Third version");
+        Assert.Equal(3, (int)v3["workflowVersion"]!);
+        await Save(definitionId, 3, "Third version, edited");
+        Assert.True((bool)(await Act("publish", v3))["isPublished"]!);
+        var versions = (await api.PostAsync("/api/v1/workflow-configurations/get-version", new { workflowDefinitionId = definitionId })).AsArray();
+        Assert.Equal(["Retired", "Retired", "Published"], versions.Select(v => (string)v!["status"]!));
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");
@@ -192,9 +205,6 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         Assert.True(await Counted());   // and back
         await Act("publish");
         Assert.True(await Counted());
-        await Act("unpublish");
-        await Save(1, [otherGroup], [otherGroup]);
-        Assert.False(await Counted());
     }
 
     /// <summary>A local Approver without configuration rights: eligible as a member and used for the 403 checks.</summary>

@@ -17,8 +17,8 @@ public sealed class WorkflowConfiguration
     public int? AttrConfigVersionId { get; set; }
     /// <summary>Grows on every save/publish. Used by EF Core as a concurrency token.</summary>
     public long Revision { get; set; } = 1;
-    /// <summary>Set on publish: a published setup cannot be edited. Cleared only by unpublishing, which requires that no
-    /// instance runs on the version.</summary>
+    /// <summary>Set on publish: a published setup cannot be edited. Never cleared: a version that
+    /// is no longer Ready is retired.</summary>
     public bool Frozen { get; set; }
     /// <summary>True once Elsa has successfully published this version, so tickets may start.</summary>
     public bool Ready { get; set; }

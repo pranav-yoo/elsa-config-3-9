@@ -32,7 +32,7 @@ public sealed class WorkflowConfigurationService(
                 x.Revision, x.AttrConfigVersionId))];
     }
 
-    /// <summary>Draft until published; then Published while it is the newest published version, Retired once a newer one is.</summary>
+    /// <summary>Draft until published; then Published while it is the newest published version, Retired once a newer one is or it is unpublished.</summary>
     public static string VersionStatus(bool frozen, int version, int? latestPublishedVersion) =>
         !frozen ? "Draft" : version == latestPublishedVersion ? "Published" : "Retired";
 
@@ -59,12 +59,12 @@ public sealed class WorkflowConfigurationService(
     public Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         versions.PublishAsync(workflowDefinitionId, workflowVersion, (setup, token) => validator.ValidateAndThrowAsync(setup, token), ct);
 
-    /// <summary>Takes the published version down and makes it an editable draft again; 400 while anything runs on it.</summary>
+    /// <summary>Retires the published version for good; 400 while anything runs on it.</summary>
     public Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         versions.UnpublishAsync(workflowDefinitionId, workflowVersion, ct);
 
-    /// <summary>Flips the state. Two calls that both read the same state do not undo each other (the second publish is harmless, the
-    /// second unpublish a 400); one sent after the other finished does.</summary>
+    /// <summary>Moves the version one step on: draft to published, published to retired; a retired one is refused (400). Two calls that
+    /// both read a draft publish it once; one sent after the other finished retires it.</summary>
     public async Task<WorkflowConfiguration> UpdateStateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         (await GetAsync(workflowDefinitionId, workflowVersion, ct)).Ready
             ? await UnpublishAsync(workflowDefinitionId, workflowVersion, ct)

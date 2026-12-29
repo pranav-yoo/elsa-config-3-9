@@ -9,9 +9,9 @@ public interface IWorkflowConfigurationService
     Task<WorkflowConfiguration> SaveAsync(SaveConfigurationRequest request, CancellationToken ct);
     Task ValidateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
     Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
-    /// <summary>Takes the published version down and makes it an editable draft again; 400 while any instance uses it.</summary>
+    /// <summary>Retires the published version for good; 400 while any instance uses it.</summary>
     Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
-    /// <summary>Unpublishes the version when it is published, publishes it otherwise.</summary>
+    /// <summary>One step on: publishes a draft, retires a published version; 400 for a retired one.</summary>
     Task<WorkflowConfiguration> UpdateStateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
 
     /// <summary>

@@ -75,6 +75,7 @@ public sealed class WorkflowConfigurationVersionInfra(
         await LockDefinitionAsync(row.DefinitionId, ct);
         await db.Entry(row).ReloadAsync(ct);
         if (row.Ready) return row; // already published: publishing twice is harmless
+        if (row.Frozen) throw new DomainException(ErrorCode.Conflict, $"Version {row.DefinitionVersion} is retired and cannot be published again. Save a new version instead.");
 
         // Users or roles may have changed since the draft was saved.
         await validate(ConfigurationJson.Read<WorkflowSetup>(row.ConfigurationJson), ct);
@@ -88,7 +89,7 @@ public sealed class WorkflowConfigurationVersionInfra(
             throw Errors.Validation("Elsa rejected the definition: " + string.Join("; ", result.ValidationErrors.Select(error => error.Message)));
 
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
-        row.Frozen = true; // reset only by UnpublishAsync, once no instance uses this version
+        row.Frozen = true; // for good: a version goes from draft to published to retired, never back
         row.Ready = true;
         row.Revision++;
         // Elsa keeps one published version per definition: the one it replaced can take no new tickets.
@@ -100,7 +101,7 @@ public sealed class WorkflowConfigurationVersionInfra(
     }
 
     /// <summary>
-    /// Takes the published version down (Elsa retracts it) and makes it an editable draft again. Refused (400) while an
+    /// Retires the published version (Elsa retracts it) for good; changes go into a new version. Refused (400) while an
     /// Elsa instance runs on it or a workflow instance (draft or open) is pinned to it.
     /// </summary>
     public async Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
@@ -126,8 +127,7 @@ public sealed class WorkflowConfigurationVersionInfra(
 
         await publisher.RetractAsync(definition, ct);
         row.DefinitionHash = await StoredHashAsync(definition.Id, ct);
-        row.Frozen = false;
-        row.Ready = false;
+        row.Ready = false; // Frozen stays: retired
         row.Revision++;
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -199,6 +199,13 @@ public sealed class WorkflowConfigurationVersionInfra(
             throw new DomainException(ErrorCode.Conflict, $"Version {latest.DefinitionVersion} is still a draft: send workflow_version {latest.DefinitionVersion} to update it.");
 
         var definition = await publisher.GetDraftAsync(definitionId, VersionOptions.Latest, ct);
+        if (definition?.Id == latest.DefinitionVersionId)
+        {
+            // The latest version was unpublished, so Elsa offers that one as the draft; it is retired, so start a new one instead.
+            definition = await publisher.NewAsync(cancellationToken: ct);
+            definition.DefinitionId = definitionId;
+            definition.Version = latest.DefinitionVersion + 1; // Elsa sets the same number when it stores the draft
+        }
         if (definition is null || definition.Version <= latest.DefinitionVersion)
             throw new DomainException(ErrorCode.Conflict, "Elsa could not open a new version of this definition.");
         return (AddRow(definition), definition);

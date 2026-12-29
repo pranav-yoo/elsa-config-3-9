@@ -196,7 +196,7 @@ Content-Type: application/json
 
 ### List the definition's versions with their status
 # Oldest first, without the configuration: [{ "workflow_version": 1, "status": "Published", "revision": ..., "attr_config_version_id": 1 }].
-# Status is Draft (also an unpublished version), Published (the newest published version) or Retired. Add "workflow_version" for just that version.
+# Status is Draft (editable), Published (the newest published version) or Retired (replaced or unpublished, for good). Add "workflow_version" for just that version.
 POST {{baseUrl}}/api/v1/workflow-configurations/get-version
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -223,9 +223,9 @@ Content-Type: application/json
 }
 
 
-### Unpublish the published version
+### Unpublish the published version: it is Retired for good
 # Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 400, with the counts).
-# The version becomes an editable draft again (status Draft): update it with workflow_version, then publish it again.
+# A retired version cannot be edited or published again (400): save without workflow_version to open the next version.
 POST {{baseUrl}}/api/v1/workflow-configurations/unpublish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -233,8 +233,8 @@ Content-Type: application/json
 { "workflow_definition_id": "{{createConfiguration.response.body.$.data.workflow_definition_id}}", "workflow_version": {{createConfiguration.response.body.$.data.workflow_version}} }
 
 
-### Publish or unpublish, whichever applies: a published version becomes a draft, any other is published (a Retired one replaces the current one)
-# The rules of publish and unpublish above apply. is_published in the answer is the new state. Do not retry it blindly: a second call flips it back.
+### One step on: a Draft is published, a Published version is Retired for good, a Retired one is refused (400)
+# The rules of publish and unpublish above apply. is_published in the answer is the new state. Do not retry it blindly: a second call on a draft retires it.
 POST {{baseUrl}}/api/v1/workflow-configurations/update-state
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

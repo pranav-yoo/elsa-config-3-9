@@ -180,12 +180,12 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 | Body contains | Result |
 |---|---|
 | `configuration` only | New definition with a generated `workflow_definition_id`, version 1. |
-| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published, opens the next version (400 while a draft version exists). |
+| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published or retired, opens the next version (400 while a draft version exists). |
 | `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 400 if already published). |
 
 `attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
-`POST /api/v1/workflow-configurations/update-state` (same body) does whichever applies: unpublishes a published version, publishes any other.
-`POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) takes the published version down and makes it an editable draft again, only while no
+`POST /api/v1/workflow-configurations/update-state` (same body) moves a version one step on: Draft → Published → Retired. Retired is final (400): save a new version instead.
+`POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) retires the published version for good, only while no
 instance runs on it and no newer version exists (else 400).
 
 ```json

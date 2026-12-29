@@ -60,15 +60,15 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
     public async Task<IActionResult> Publish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.PublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
-    /// <summary>Take the published version down so no new instance starts on it, and make it an editable draft again.
+    /// <summary>Retire the published version for good: no new instance starts on it, and it cannot be edited or published again.
     /// 400 while any instance runs on it or a workflow instance (draft or open) is pinned to it.</summary>
     [HttpPost("unpublish")]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Unpublish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(ToResponse(await service.UnpublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
-    /// <summary>Publish and unpublish in one call: a published version is unpublished, any other is published, each with the rules
-    /// above. Not repeatable: a second call flips it back. is_published in the answer is the new state.</summary>
+    /// <summary>Publish and unpublish in one call, one step on: a draft is published, a published version is retired for good, a
+    /// retired one is refused (400). Not repeatable: a second call on a draft retires it. is_published in the answer is the new state.</summary>
     [HttpPost("update-state")]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateState([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>

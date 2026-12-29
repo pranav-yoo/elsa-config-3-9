@@ -20,11 +20,11 @@ public interface IWorkflowConfigurationVersionInfra
     Task<WorkflowConfiguration> SaveDraftAsync(string? workflowDefinitionId, int? workflowVersion, WorkflowSetup setup,
         int? attrConfigVersionId, CancellationToken ct);
 
-    /// <summary>Publishes through Elsa after <paramref name="validate"/> accepts the stored setup (run inside the lock).</summary>
+    /// <summary>Publishes a draft through Elsa (400 for a retired version) after <paramref name="validate"/> accepts the stored setup (run inside the lock).</summary>
     Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion,
         Func<WorkflowSetup, CancellationToken, Task> validate, CancellationToken ct);
 
-    /// <summary>Retracts the published version back to a draft; 400 while an Elsa or workflow instance uses it.</summary>
+    /// <summary>Retires the published version for good; 400 while an Elsa or workflow instance uses it.</summary>
     Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct);
 
     /// <summary>The published version tickets start on; 404, 403 or 400 when there is none made through this API.</summary>
