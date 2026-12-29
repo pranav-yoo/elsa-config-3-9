@@ -57,7 +57,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
   - **Decision**: one button per `actions` entry (`key`, `label`), keys sent exactly as given (for example `Approve`, `Reject`, `REFER_UW`). `allowed_actions` holds permissions (`release`, `complete`, `assign`...). A decision button is enabled when `allowed_actions` contains `complete`. Observers get disabled buttons.
   - Choosing a button shows an input box. Submit stays disabled until a button is chosen.
   - **Submit** reads the task again (fresh revision), posts complete, closes the drawer, waits 1.2 s, reloads the list.
-  - **Release** (footer) shows when `allowed_actions` has `release`. **Reassign** (user select + reason) shows when it has `assign`.
+  - **Release** (footer) shows when `allowed_actions` has `release` (only for whoever holds the task). **Reassign** (user select + reason) shows when it has `assign`.
   - **History** lists events (type, time, reason).
   - Errors from the server are shown inside the drawer.
 

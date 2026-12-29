@@ -34,7 +34,7 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
         foreach (var task in tasks)
         {
             var item = await UserTaskModelMapper.ToSummaryAsync(task, actor, access, ct);
-            current[item.WorkflowInstanceId!] = Ended.Contains(item.Status) ? item with { AllowedActions = [] } : item;
+            current[item.WorkflowInstanceId!] = item with { AllowedActions = Offered(item.AllowedActions, item.Status, item.Assignee, actor) };
         }
         return current;
     }
@@ -98,11 +98,16 @@ public sealed class TaskInfra(IUserTaskManager manager, IUserTaskIdentityResolve
 
     public async Task<UserTaskDetail?> GetAsync(ClaimsPrincipal user, string taskId, CancellationToken ct)
     {
-        var task = await manager.GetAsync("", taskId, await ActorAsync(user, ct), ct);
-        return task is not null && Ended.Contains(task.Status)
-            ? task with { AllowedActions = [], Actions = [], Form = task.Form is { } form ? form with { Actions = [] } : null }
-            : task;
+        var actor = await ActorAsync(user, ct);
+        if (await manager.GetAsync("", taskId, actor, ct) is not { } task) return null;
+        task = task with { AllowedActions = Offered(task.AllowedActions, task.Status, task.Assignee, actor) };
+        return Ended.Contains(task.Status) ? task with { Actions = [], Form = task.Form is { } form ? form with { Actions = [] } : null } : task;
     }
+
+    /// <summary>What of Elsa's allowed actions makes sense now: none once the task has ended, and release only for whoever holds it. A
+    /// supervisor assigns straight to another person; Elsa would offer them release even on a task nobody holds.</summary>
+    private static IReadOnlyCollection<string> Offered(IReadOnlyCollection<string> allowed, string status, UserTaskParticipantSummary? holder, UserTaskActor actor) =>
+        Ended.Contains(status) ? [] : holder?.Id == actor.Subject.Id ? allowed : [.. allowed.Where(action => action != "release")];
 
     public async Task<UserTaskOperationResult> ClaimAsync(ClaimsPrincipal user, string taskId, int expectedRevision, string operationId, CancellationToken ct) =>
         await manager.ClaimAsync("", taskId, new(expectedRevision, operationId), await ActorAsync(user, ct), ct);
