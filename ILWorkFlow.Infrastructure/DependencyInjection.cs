@@ -105,9 +105,6 @@ public static class DependencyInjection
         services.AddScoped<SiblingTaskFinalizer>();
         services.AddScoped<IUserTaskWorkflowResumer>(sp => sp.GetRequiredService<SiblingTaskFinalizer>());
         services.AddSingleton<IUserTaskFormProvider, TicketFormProvider>();
-        // Elsa's repair pass, without the finished tasks it would otherwise load again every time.
-        services.AddScoped<IUserTaskReconciler>(sp => ActivatorUtilities.CreateInstance<DefaultUserTaskReconciler>(sp,
-            new UnfinishedTasks(sp.GetRequiredService<IUserTaskRepository>(), sp.GetRequiredService<Persistence.UserTasks.ElsaTaskQuery>())));
         // Elsa's task access rules plus our observer and supervisor groups (Elsa's class is sealed, so we wrap it).
         services.AddSingleton<DefaultUserTaskAccessPolicy>();
         services.AddScoped<IUserTaskAccessPolicy, TaskAccessPolicy>();
