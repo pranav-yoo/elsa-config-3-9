@@ -41,6 +41,9 @@ public static class SetupFactory
 public sealed class FakeDirectory(params string[] canComplete) : ITaskPermissions
 {
     public Task<bool> CanReviewTasksAsync(string userId, CancellationToken ct) => Task.FromResult(canComplete.Contains(userId));
+
+    public Task<IReadOnlyList<string>> ReviewersAsync(IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>(userIds.Where(canComplete.Contains).ToList());
 }
 
 /// <summary>Stands in for our group tables: group id -> user ids. Groups not listed do not exist.</summary>
@@ -59,8 +62,8 @@ public sealed class FakeLoad(Dictionary<string, int>? openTasks = null) : IAssig
     /// <summary>Review tasks Elsa has created for the stage so far; a test raises it after each assignment, as Elsa would.</summary>
     public int StageTasks { get; set; }
 
-    public Task<int> CountOpenTasksAsync(string userId, CancellationToken ct) =>
-        Task.FromResult(openTasks?.GetValueOrDefault(userId) ?? 0);
+    public Task<IReadOnlyDictionary<string, int>> CountOpenTasksAsync(IReadOnlyCollection<string> userIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, int>>(openTasks ?? []);
 
     public Task<int> CountStageTasksAsync(string workflowDefinitionId, string stageKey, CancellationToken ct) => Task.FromResult(StageTasks);
 }

@@ -4,6 +4,7 @@ using Elsa.UserTasks.Models;
 using Elsa.UserTasks.Services;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Filters;
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 
 namespace ILWorkFlow.Infrastructure.Workflows;
 
@@ -13,7 +14,7 @@ namespace ILWorkFlow.Infrastructure.Workflows;
 /// reconciliation worker runs. Cancelling a whole run leaves its tasks open too (and its bookmarks in place), so cancel
 /// calls <see cref="CloseTasksNoLongerAwaitedAsync"/> with <c>runEnded</c>.
 /// </summary>
-public sealed class SiblingTaskFinalizer(DefaultUserTaskWorkflowResumer native, IUserTaskRepository tasks, IBookmarkStore bookmarks,
+public sealed class SiblingTaskFinalizer(DefaultUserTaskWorkflowResumer native, ElsaTaskQuery tasks, IBookmarkStore bookmarks,
     IServiceProvider services, ISystemClock clock) : IUserTaskWorkflowResumer
 {
     public async Task ResumeAsync(UserTask task, UserTaskStimulus stimulus, CancellationToken cancellationToken = default)
@@ -26,18 +27,18 @@ public sealed class SiblingTaskFinalizer(DefaultUserTaskWorkflowResumer native, 
     /// when <paramref name="runEnded"/> (a cancelled run waits for nothing).</summary>
     public async Task CloseTasksNoLongerAwaitedAsync(string tenantId, string workflowInstanceId, CancellationToken cancellationToken, bool runEnded = false)
     {
-        var open = await tasks.QueryAsync(new UserTaskQuery
+        var open = await tasks.OpenTasksAsync(new UserTaskQuery
         {
-            TenantId = tenantId, WorkflowInstanceId = workflowInstanceId, Limit = 100,
+            TenantId = tenantId, WorkflowInstanceId = workflowInstanceId,
             Statuses = [UserTaskStatus.Assigned, UserTaskStatus.Available, UserTaskStatus.Unassigned, UserTaskStatus.Completing]
         }, cancellationToken);
 
-        foreach (var other in open.Items)
+        foreach (var other in open)
         {
-            var stillWaiting = runEnded ? null : await bookmarks.FindAsync(new BookmarkFilter { BookmarkId = other.BookmarkId, WorkflowInstanceId = other.WorkflowInstanceId }, cancellationToken);
+            var stillWaiting = runEnded ? null : await bookmarks.FindAsync(new BookmarkFilter { BookmarkId = other.BookmarkId, WorkflowInstanceId = workflowInstanceId }, cancellationToken);
             if (stillWaiting is null)
                 await services.GetRequiredService<IUserTaskProjectionService>()
-                    .FinalizeBookmarkRemovalAsync(new UserTaskBookmarkRemoval(other.TenantId, other.Id, other.BookmarkId, clock.UtcNow), cancellationToken);
+                    .FinalizeBookmarkRemovalAsync(new UserTaskBookmarkRemoval(tenantId, other.Id, other.BookmarkId, clock.UtcNow), cancellationToken);
         }
     }
 }

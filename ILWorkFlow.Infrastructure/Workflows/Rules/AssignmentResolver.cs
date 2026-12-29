@@ -61,25 +61,13 @@ public sealed class AssignmentResolver(IMemberGroups groups, ITaskPermissions us
         (await groups.MembersAsync(groupIds, ct)).Contains(user) && await users.CanReviewTasksAsync(user, ct);
 
     // The members of the groups who have the user-tasks:claim and user-tasks:complete permissions, sorted by user id.
-    private async Task<List<string>> ReviewersAsync(string[] groupIds, CancellationToken ct)
-    {
-        var reviewers = new List<string>();
-        foreach (var user in await groups.MembersAsync(groupIds, ct))
-            if (await users.CanReviewTasksAsync(user, ct))
-                reviewers.Add(user);
-        return reviewers;
-    }
+    private async Task<IReadOnlyList<string>> ReviewersAsync(string[] groupIds, CancellationToken ct) =>
+        await users.ReviewersAsync(await groups.MembersAsync(groupIds, ct), ct);
 
-    // The list is sorted by id and only a strictly smaller count wins, so ties go to the lowest id.
-    private async Task<string> FewestOpenTasksAsync(List<string> reviewers, CancellationToken ct)
+    // The list is sorted by id and MinBy keeps the first of equals, so ties go to the lowest id.
+    private async Task<string> FewestOpenTasksAsync(IReadOnlyList<string> reviewers, CancellationToken ct)
     {
-        var chosen = reviewers[0];
-        var fewest = int.MaxValue;
-        foreach (var user in reviewers)
-        {
-            var count = await load.CountOpenTasksAsync(user, ct);
-            if (count < fewest) (chosen, fewest) = (user, count);
-        }
-        return chosen;
+        var open = await load.CountOpenTasksAsync(reviewers, ct);
+        return reviewers.MinBy(user => open.GetValueOrDefault(user))!;
     }
 }

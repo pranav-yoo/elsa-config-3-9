@@ -10,20 +10,20 @@ using Elsa.Workflows.Runtime;
 using Elsa.UserTasks.Contracts;
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkflowInstances;
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using ILWorkFlow.Infrastructure.Persistence;
 using ILWorkFlow.Infrastructure.Workflows;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.EntityFrameworkCore;
 using ElsaStatus = Elsa.Workflows.WorkflowStatus;
 using ElsaSubStatus = Elsa.Workflows.WorkflowSubStatus;
-using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
 
 namespace ILWorkFlow.Infrastructure.Services;
 
 /// <summary>Workflow instance rows, their audit and search index, and the Elsa side of an instance (start, task completion,
 /// open tasks, following Elsa's status). The rules for who may do what live in the Application's WorkflowInstanceService.</summary>
 public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter starter, IWorkflowInstanceStore elsaInstances,
-    IUserTaskRepository tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities, IWorkflowCancellationService cancellation, SiblingTaskFinalizer finalizer) : IWorkflowInstanceInfra
+    ElsaTaskQuery tasks, IUserTaskManager taskManager, IUserTaskIdentityResolver identities, IWorkflowCancellationService cancellation, SiblingTaskFinalizer finalizer) : IWorkflowInstanceInfra
 {
     /// <summary>The stage key recorded for the requester's correction task.</summary>
     public const string CorrectionStage = "CORRECTION";
@@ -226,22 +226,17 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     public async Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct) =>
         await identities.ResolveAsync(user, ct) ?? throw new DomainException(ErrorCode.Forbidden, "Unknown task user.");
 
-    public async Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct)
+    public Task<IReadOnlyList<OpenTask>> OpenTasksAsync(WorkflowInstanceRecord row, CancellationToken ct) => tasks.OpenTasksAsync(new UserTaskQuery
     {
-        var scope = new UserTaskQueryScope(row.TenantId, actor.Subject, [], IsManager: true, UserTaskQueryScopeKind.All, ExcludeBlocking: false);
-        var result = await tasks.QueryAsync(new UserTaskQuery
-        {
-            TenantId = row.TenantId, Scope = scope, WorkflowInstanceId = row.ElsaInstanceId, Limit = 100,
-            Statuses = [UserTaskStatus.Unassigned, UserTaskStatus.Available, UserTaskStatus.Assigned]
-        }, ct);
-        return result.Items.ToList();
-    }
+        TenantId = row.TenantId, WorkflowInstanceId = row.ElsaInstanceId,
+        Statuses = [UserTaskStatus.Unassigned, UserTaskStatus.Available, UserTaskStatus.Assigned]
+    }, ct);
 
     public async Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct) =>
         ConfigurationJson.Read<WorkflowSetup>(await db.WorkflowConfigurations.AsNoTracking()
             .Where(x => x.DefinitionVersionId == row.DefinitionVersionId).Select(x => x.ConfigurationJson).SingleAsync(ct));
 
-    public static string? StageOf(ElsaUserTask? task) => task?.TaskType switch
+    public static string? StageOf(OpenTask? task) => task?.TaskType switch
     {
         null => null,
         TicketReview.CorrectionTaskType => CorrectionStage,
@@ -287,7 +282,7 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         row.ElsaInstanceId = started.WorkflowInstanceId;
     }
 
-    public async Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data,
+    public async Task CompleteAsync(ClaimsPrincipal user, OpenTask task, string actionKey, Dictionary<string, object> data,
         string operationId, CancellationToken ct)
     {
         var actor = await ActorAsync(user, ct);
@@ -304,12 +299,11 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
     /// the open stages from its open tasks. Elsa resumes inside the request, so this is current right after a start or completion.
     /// Returns the open stage keys, or null when nothing changed.
     /// </summary>
-    public async Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, ClaimsPrincipal user, CancellationToken ct)
+    public async Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, CancellationToken ct)
     {
         var instance = await elsaInstances.FindAsync(new WorkflowInstanceFilter { Id = row.ElsaInstanceId }, ct);
         if (instance is null) return null;
-        var actor = await ActorAsync(user, ct);
-        var open = (await OpenTasksAsync(row, actor, ct)).Select(StageOf).OfType<string>().Distinct().ToArray();
+        var open = (await OpenTasksAsync(row, ct)).Select(StageOf).OfType<string>().Distinct().ToArray();
 
         var status = instance.SubStatus == ElsaSubStatus.Cancelled ? InstanceStatus.Cancelled
             : instance.Status == ElsaStatus.Finished ? InstanceStatus.Completed : InstanceStatus.Open;

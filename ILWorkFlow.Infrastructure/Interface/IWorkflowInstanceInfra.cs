@@ -1,10 +1,10 @@
+using ILWorkFlow.Infrastructure.Persistence.UserTasks;
 using System.Security.Claims;
 using System.Text.Json;
 using Elsa.UserTasks.Models;
 using ILWorkFlow.Contracts.WorkFlow.Attributes;
 using ILWorkFlow.Contracts.WorkflowInstances;
 using Microsoft.EntityFrameworkCore.Storage;
-using ElsaUserTask = Elsa.UserTasks.Models.UserTask;
 
 namespace ILWorkFlow.Infrastructure.Interface;
 
@@ -45,11 +45,11 @@ public interface IWorkflowInstanceInfra
     /// <summary>Cancels the instance's Elsa run (and its open tasks); false when Elsa did not.</summary>
     Task<bool> CancelElsaAsync(WorkflowInstanceRecord row, CancellationToken ct);
     Task<UserTaskActor> ActorAsync(ClaimsPrincipal user, CancellationToken ct);
-    Task<IReadOnlyList<ElsaUserTask>> OpenTasksAsync(WorkflowInstanceRecord row, UserTaskActor actor, CancellationToken ct);
+    Task<IReadOnlyList<OpenTask>> OpenTasksAsync(WorkflowInstanceRecord row, CancellationToken ct);
     Task<WorkflowSetup> SetupAsync(WorkflowInstanceRecord row, CancellationToken ct);
     Task ReplaceSearchRowsAsync(string instanceNumber, string workflowDefinitionId, IEnumerable<AttributeConfigurationAttribute> attributes,
         IReadOnlyDictionary<string, JsonElement> values, CancellationToken ct);
     Task StartAsync(WorkflowInstanceRecord row, Dictionary<string, JsonElement> attributes, CancellationToken ct);
-    Task CompleteAsync(ClaimsPrincipal user, ElsaUserTask task, string actionKey, Dictionary<string, object> data, string operationId, CancellationToken ct);
-    Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, ClaimsPrincipal user, CancellationToken ct);
+    Task CompleteAsync(ClaimsPrincipal user, OpenTask task, string actionKey, Dictionary<string, object> data, string operationId, CancellationToken ct);
+    Task<string[]?> FollowElsaAsync(WorkflowInstanceRecord row, CancellationToken ct);
 }

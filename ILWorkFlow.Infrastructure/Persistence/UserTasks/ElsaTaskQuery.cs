@@ -11,6 +11,9 @@ namespace ILWorkFlow.Infrastructure.Persistence.UserTasks;
 /// <summary>What it takes to choose which of an instance's tasks to show. At: when it was completed, or created while open.</summary>
 public sealed record TaskKey(string Id, string InstanceId, UserTaskStatus Status, string? AssigneeId, DateTimeOffset At);
 
+/// <summary>The few columns of an open task our own steps need; loading Elsa's whole task takes seven queries.</summary>
+public sealed record OpenTask(string Id, string TaskType, UserTaskStatus Status, string? AssigneeId, int Revision, string BookmarkId);
+
 /// <summary>Our extra task conditions, added to Elsa's own task query.</summary>
 public sealed record TaskFilter(
     IReadOnlyCollection<string>? ElsaInstanceIds = null,
@@ -61,6 +64,34 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
     {
         await using var db = await CreateDbContextAsync(ct);
         return await Tasks(db, query, filter).Select(x => x.WorkflowInstanceId!).Distinct().ToListAsync(ct);
+    }
+
+    /// <summary>The tasks Elsa's query finds, oldest first, without their history and candidates.</summary>
+    public async Task<IReadOnlyList<OpenTask>> OpenTasksAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Select(x => new OpenTask(x.Id, x.TaskType ?? "", x.Status, x.AssigneeId, x.Revision, x.BookmarkId ?? "")).ToListAsync(ct);
+    }
+
+    public async Task<bool> AnyAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).AnyAsync(ct);
+    }
+
+    public async Task<int> CountAsync(UserTaskQuery query, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).CountAsync(ct);
+    }
+
+    /// <summary>How many of the tasks Elsa's query finds each of these users holds; a user with none is left out.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> CountByAssigneeAsync(UserTaskQuery query, IReadOnlyCollection<string> userIds, CancellationToken ct)
+    {
+        await using var db = await CreateDbContextAsync(ct);
+        return await BuildQuery(db, query).Where(x => x.AssigneeType == nameof(UserTaskParticipantType.User) && userIds.Contains(x.AssigneeId))
+            .GroupBy(x => x.AssigneeId!).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }
 
     /// <summary>The materialization keys (tenant/instance/activity) of the tasks Elsa's query finds.</summary>
