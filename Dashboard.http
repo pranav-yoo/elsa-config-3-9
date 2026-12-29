@@ -597,6 +597,16 @@ Content-Type: application/json
 { "scope": "Available", "workflow_definition_id": "{{otherDefinitionId}}" }
 
 
+### 9e6b. ... and so does her dashboard: monitoring one workflow does not hide the others she works in
+# @assert $.data.workflows[0].workflow_definition_id == {{otherDefinitionId}}
+# @assert $.data.workflows[0].available_count == 1
+POST {{baseUrl}}/api/v1/instance-management/dashboard-count
+Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "workflow_definition_id": "{{otherDefinitionId}}" }
+
+
 ### 9e7. ... but the supervisor's scope all does not include a workflow they do not monitor
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
@@ -863,8 +873,10 @@ Content-Type: application/json
 { "scope": "Pending", "workflow_definition_id": "{{definitionId}}", "mine": true }
 
 
-### 12b. A workflow the supervisor does not monitor (and cannot raise) gives no row
-# @assert $.data.workflows == []
+### 12b. A workflow the supervisor can raise but does not monitor shows too, with only their own numbers (alice's available task is not counted)
+# @assert $.data.workflows[0].workflow_definition_id == {{otherDefinitionId}}
+# @assert $.data.workflows[0].available_count == 0
+# @assert $.data.workflows[0].running_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

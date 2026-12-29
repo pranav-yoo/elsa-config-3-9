@@ -82,7 +82,7 @@ registration.
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
 configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{workflow_definition_id}`, optional) counts
 one row per workflow with `available`, `pending`, `running` and `completed`, all counting instances. The token picks the view: a
-configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers, and a monitor their own in the other workflows; anyone else their own, for every
 workflow they can raise or take part in (available: with a task they could claim, null when their role cannot claim; pending: with a task they
 hold; running: instances they raised or completed a task on, open, where they hold no task; completed: those finished). Drafts and
 cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Running`, `Completed`, or `All` for every submitted instance; always one row per instance)

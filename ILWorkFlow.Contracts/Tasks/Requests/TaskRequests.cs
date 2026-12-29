@@ -54,7 +54,7 @@ public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayNam
 public sealed record DomainValue(string Name, string Code);
 
 /// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow. The token picks the view: a configurator
-/// (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers; anyone else their own, for every
+/// (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers, and a monitor their own in the other workflows; anyone else their own, for every
 /// workflow they can raise or take part in.</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
