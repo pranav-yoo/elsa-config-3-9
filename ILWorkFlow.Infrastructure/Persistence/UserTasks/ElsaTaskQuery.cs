@@ -94,13 +94,6 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
             .GroupBy(x => x.AssigneeId!).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }
 
-    /// <summary>The materialization keys (tenant/instance/activity) of the tasks Elsa's query finds.</summary>
-    public async Task<IReadOnlySet<string>> MaterializationKeysAsync(UserTaskQuery query, CancellationToken ct)
-    {
-        await using var db = await CreateDbContextAsync(ct);
-        return await BuildQuery(db, query).Select(x => x.MaterializationKey).ToHashSetAsync(ct);
-    }
-
     /// <summary>The same with each instance's workflow definition id.</summary>
     public async Task<IReadOnlyList<(string Definition, string InstanceId)>> InstancesAsync(UserTaskQuery query, CancellationToken ct)
     {
