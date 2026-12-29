@@ -103,7 +103,7 @@ Content-Type: application/json
       {
         "stage_key": "A", "stage_title": "Triage",
         "assignment": { "policy": "Bucket", "groups": ["{{aliceGroupId}}"] },
-        "actions": [ { "action_key": "APPROVE", "kind": "Stage", "stage_keys": ["B"] } ]
+        "actions": [ { "action_key": "APPROVE", "kind": "Stage", "stage_keys": ["B"] }, { "action_key": "REJECT", "kind": "End", "require_reason": true } ]
       },
       {
         "stage_key": "B", "stage_title": "Approval",
@@ -242,6 +242,7 @@ Content-Type: application/json
 ### 9b. Task A as the Supervisor sees it: allowed_actions are what the Supervisor role grants (no claim, no complete: monitoring never grants those; release only to whoever holds the task)
 # @name taskA
 # @assert $.data.allowed_actions == ["assign","update-scheduling","cancel"]
+# @assert $.data.actions == [{"key":"APPROVE","label":"APPROVE","require_remark":false},{"key":"REJECT","label":"REJECT","require_remark":true}]
 POST {{baseUrl}}/api/v1/instance-management/tasks/get
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

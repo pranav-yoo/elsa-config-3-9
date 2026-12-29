@@ -33,7 +33,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 | Call | Notes |
 |---|---|
 | `POST /api/v1/instance-management/tasks` | Body `{scope, status?, page_no?, page_size?, sort_by? (created_at\|updated_at\|searchable attribute_key), sort_order? (Asc\|Desc), workflow_definition_id?, instance_number?, created_from?, created_to? (dates yyyy-MM-dd, inclusive, the instance's day raised), filters?}`. Returns a page `{items:[...], page_no, page_size, total_count}`; each item adds `instance_number` and `attributes` `[{sequence, attribute_key, display_name, value}]`. One item per instance, carrying its current task (`id` is empty if it has none). scope: Available, Pending (default), Running, Completed, All, each the same instances as the dashboard count of that name (Available and Pending always the caller's own; Running and Completed everyone's for a configurator or monitor, add `mine: true` for only their own); status: the status the row shows (Completed and Cancelled mean the whole instance) |
-| `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons), `allowed_actions` (both empty once the task has ended), `revision`, `data`, `form`, `workflow` |
+| `POST /api/v1/instance-management/tasks/get` `{task_id}` | Detail: `actions` (stage buttons, each `key`, `label`, `require_remark`), `allowed_actions` (both empty once the task has ended), `revision`, `data`, `form`, `workflow` |
 | `POST /api/v1/instance-management/tasks/claim` | Body `{task_id, expected_revision, operation_id}` |
 | `POST /api/v1/instance-management/tasks/release` | Same body |
 | `POST /api/v1/instance-management/tasks/assign` | `{task_id, user_id, reason?, expected_revision, operation_id}` |
@@ -44,7 +44,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 - Task commands (claim, release, assign) return 202 (accepted; wait about 1.2 s then reload) or 400 (conflict; reload and retry). An action returns the instance, or 400 when `row_version` is stale (read the instance again).
 - `operation_id` is a fresh GUID per call (`crypto.randomUUID()`). `expected_revision` is the task's `revision`; read the task right before sending.
 - Responses are snake_case. `ElsaService` converts keys to camelCase with a recursive `camel()` helper, except `data` (ticket attributes such as `claimAmount` keep their names). Components only see camelCase.
-- Example task keys after conversion: `id, title, summary, status, assignee{displayName}, workflowInstanceId, createdAt, revision, actions[{key,label}], allowedActions[], data, workflow{definitionName}`.
+- Example task keys after conversion: `id, title, summary, status, assignee{displayName}, workflowInstanceId, createdAt, revision, actions[{key,label,requireRemark}], allowedActions[], data, workflow{definitionName}`.
 
 ## Behaviour
 - **Tabs** (scope): Pending, Available, Running, Completed, All.
@@ -64,8 +64,7 @@ The UI uses only `/api/*`; it never calls Elsa's own API.
 ## Action remarks (server validation)
 | Action key (case-insensitive match in UI) | `remark` |
 |---|---|
-| APPROVE | optional |
-| REJECT, or any action with `require_reason` | required and non-empty |
+| any action with `require_remark: true` in tasks/get (`require_reason` in the configuration) | required and non-empty |
 | RESUBMIT | not an action: the requester corrects with `POST /api/v1/workflow-instances/save` (`save_type: SUBMIT`, the whole data, `instance_number`, `row_version`) |
 | any other key | optional |
 

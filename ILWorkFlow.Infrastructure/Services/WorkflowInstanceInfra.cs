@@ -236,7 +236,9 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
         ConfigurationJson.Read<WorkflowSetup>(await db.WorkflowConfigurations.AsNoTracking()
             .Where(x => x.DefinitionVersionId == row.DefinitionVersionId).Select(x => x.ConfigurationJson).SingleAsync(ct));
 
-    public static string? StageOf(OpenTask? task) => task?.TaskType switch
+    public static string? StageOf(OpenTask? task) => StageOf(task?.TaskType);
+
+    public static string? StageOf(string? taskType) => taskType switch
     {
         null => null,
         TicketReview.CorrectionTaskType => CorrectionStage,

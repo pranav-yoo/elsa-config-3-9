@@ -59,9 +59,9 @@ public sealed class InstanceManagementController(TaskService service, WorkflowIn
     public async Task<IActionResult> Count([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DashboardCountRequest? request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.CountAsync(User, request?.WorkflowDefinitionId, ct));
 
-    /// <summary>Task detail, including its actions (buttons) and allowedActions for the caller.</summary>
+    /// <summary>Task detail, including its actions (buttons, each with require_remark) and allowed_actions for the caller.</summary>
     [HttpPost("tasks/get")]
-    [ProducesResponseType(typeof(Result<UserTaskDetail>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(Result<TaskDetail>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Get([FromBody] GetTaskRequest request, CancellationToken ct) =>
         ApiResultHelper.Ok(await service.GetAsync(User, request.TaskId, ct));
 

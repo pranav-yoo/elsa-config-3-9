@@ -139,8 +139,19 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         _ => value.GetRawText(),
     };
 
-    public async Task<UserTaskDetail> GetAsync(ClaimsPrincipal user, string? taskId, CancellationToken ct) =>
-        await tasks.GetAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+    /// <summary>One task, its buttons with what the version its ticket runs on (not the latest) says about them.</summary>
+    public async Task<TaskDetail> GetAsync(ClaimsPrincipal user, string? taskId, CancellationToken ct)
+    {
+        var task = await tasks.GetAsync(user, Required(taskId), ct) ?? throw new DomainException(ErrorCode.NotFound, "Task not found.");
+        var version = task.Actions.Count > 0 && task.TaskType != TicketReview.CorrectionTaskType && task.WorkflowDefinitionId is { } definition
+            ? await configurations.FindAsync(definition, task.WorkflowDefinitionVersion, ct) : null;
+        var stage = version is null ? null
+            : ConfigurationJson.Read<WorkflowSetup>(version.ConfigurationJson).FindStage(WorkflowInstanceInfra.StageOf(task.TaskType) ?? "");
+        return new(task)
+        {
+            Actions = [.. task.Actions.Select(x => new TaskButton(x.Key, x.Label, InstanceActionRequestValidator.Find(stage, x.Key)?.RequireReason ?? false))]
+        };
+    }
 
     private static string Required(string? taskId) => string.IsNullOrWhiteSpace(taskId) ? throw Errors.Validation("task_id is required.") : taskId;
 
