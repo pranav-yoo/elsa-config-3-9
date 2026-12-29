@@ -14,8 +14,7 @@ public sealed record AssignTaskRequest(
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Running | Completed | All, one row per instance, the same work the
 /// dashboard count of that name counts (All: every submitted instance for a configurator, the monitored workflows' for a monitor whose role may view tasks; read-only
 /// unless the role may assign or cancel).
-/// mine: only my own Available, Pending, Running or Completed, for someone whose dashboard counts everyone's (a configurator or monitor);
-/// no effect on All or for anyone else.
+/// mine: Running and Completed without those I only see as a monitor or configurator; no effect on the others.
 /// status: the status the row shows. Completed and Cancelled mean the whole instance; any other, an instance with a task in it. Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
 /// bound the day the task's instance was raised. sort_by: created_at or updated_at (the instance's) or a searchable attribute_key
@@ -53,16 +52,14 @@ public sealed record TaskFilterAttribute(string AttributeKey, string? DisplayNam
 /// <summary>One choice of a Dropdown attribute: the name to show and the code stored and filtered on.</summary>
 public sealed record DomainValue(string Name, string Code);
 
-/// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow. The token picks the view: a configurator
-/// (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers, and a monitor their own in the other workflows; anyone else their own, for every
-/// workflow they can raise or take part in.</summary>
+/// <summary>POST /api/v1/instance-management/dashboard-count: one row per workflow the caller monitors, can raise or takes part in (a
+/// configurator: every one with instances).</summary>
 public sealed record DashboardCount(IReadOnlyList<WorkflowTaskCount> Workflows);
 
-/// <summary>One workflow's numbers. Everyone's view: all count instances: available = with a task nobody holds, pending = with a held task, running and completed =
-/// instances. Own view: available = with a task I could claim (null when my role cannot claim), pending = with a task I hold (correction
-/// tasks too), running = instances I raised or completed a task on that are open and where I hold no task, completed = those
-/// instances finished as a whole. Drafts and cancelled instances count nowhere. workflow_name is the definition id; the office
-/// maps it from its workflow master.</summary>
+/// <summary>One workflow's numbers, all counting instances. available: a task in my bucket nobody holds (null when my role cannot claim).
+/// pending: a task I hold (correction tasks too). running: open and not waiting for me, so never also available or pending: raised by me or
+/// with a task I completed, and anyone's when I monitor the workflow (or am a configurator). completed: the same, finished. Drafts and
+/// cancelled instances count nowhere. workflow_name is the definition id; the office maps it from its workflow master.</summary>
 public sealed record WorkflowTaskCount(string WorkflowDefinitionId, string WorkflowName, int? AvailableCount, int PendingCount, int RunningCount,
     int CompletedCount);
 

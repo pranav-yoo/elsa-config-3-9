@@ -202,8 +202,14 @@ public sealed class WorkflowInstanceService(IWorkflowInstanceInfra instances, IW
     {
         Paging.Check(request.PageNo, request.PageSize);
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(request, ct);
-        var mine = request.Mine ? await tasks.MyInstancesAsync(user, ct) : ((IReadOnlyList<string>, IReadOnlyList<string>)?)null;
-        return await instances.SearchAsync(Me(user), request, mine, ct);
+        var me = Me(user);
+        InstanceInvolvement? mine = null;
+        if (request.Mine)
+        {
+            var (workedOn, waiting) = await tasks.MyInstancesAsync(user, ct);
+            mine = new(me, workedOn, waiting, []);
+        }
+        return await instances.SearchAsync(me, request, mine, ct);
     }
 
     // ---- loading and access

@@ -14,18 +14,11 @@ public sealed record TaskKey(string Id, string InstanceId, UserTaskStatus Status
 /// <summary>Our extra task conditions, added to Elsa's own task query.</summary>
 public sealed record TaskFilter(
     IReadOnlyCollection<string>? ElsaInstanceIds = null,
-    IReadOnlyCollection<string>? DefinitionIds = null,
-    bool Unowned = false,
-    string? ExceptTaskType = null,
-    ParticipantReference? CompletedBy = null,
-    IReadOnlyCollection<string>? OrDefinitionIds = null)
+    ParticipantReference? CompletedBy = null)
 {
     public IQueryable<UserTaskRecord> Apply(IQueryable<UserTaskRecord> tasks, UserTasksElsaDbContext db)
     {
         if (ElsaInstanceIds is { } ids) tasks = tasks.Where(x => ids.Contains(x.WorkflowInstanceId));
-        if (DefinitionIds is { } definitions) tasks = tasks.Where(x => definitions.Contains(x.WorkflowDefinitionId));
-        if (Unowned) tasks = tasks.Where(x => x.AssigneeId == null);
-        if (ExceptTaskType is { } type) tasks = tasks.Where(x => x.TaskType != type);
         if (CompletedBy is { } actor)
         {
             // Tasks this participant asked to complete (Elsa records CompletionRequested before the task finishes).
@@ -79,17 +72,8 @@ public sealed class ElsaTaskQuery(IServiceProvider services)
             .ToDictionaryAsync(x => x.Key, x => x.Count, ct);
     }
 
-    private static IQueryable<UserTaskRecord> Tasks(UserTasksElsaDbContext db, UserTaskQuery query, TaskFilter filter)
-    {
-        var tasks = BuildQuery(db, query);
-        if (filter.OrDefinitionIds is { } definitions)
-        {
-            // A monitor: every task of these workflows, plus what the scope finds (their own tasks) in the others.
-            var scoped = tasks;
-            tasks = BuildQuery(db, query with { Scope = null }).Where(x => definitions.Contains(x.WorkflowDefinitionId) || scoped.Any(own => own.Id == x.Id));
-        }
-        return filter.Apply(tasks, db).Where(x => x.WorkflowInstanceId != null);
-    }
+    private static IQueryable<UserTaskRecord> Tasks(UserTasksElsaDbContext db, UserTaskQuery query, TaskFilter filter) =>
+        filter.Apply(BuildQuery(db, query), db).Where(x => x.WorkflowInstanceId != null);
 
     // Elsa's own task database (the same one its repository uses).
     private Task<UserTasksElsaDbContext> CreateDbContextAsync(CancellationToken ct) =>

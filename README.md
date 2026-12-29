@@ -81,10 +81,10 @@ registration.
 
 Dashboards: `POST /api/v1/dashboard-layouts/save|get` orders a workflow's `for_dashboard` attributes (per attribute
 configuration version, saved only once it is ACTIVE); `POST /api/v1/instance-management/dashboard-count` (`{workflow_definition_id}`, optional) counts
-one row per workflow with `available`, `pending`, `running` and `completed`, all counting instances. The token picks the view: a
-configurator (every workflow) or a monitor whose role may view tasks (the workflows they monitor) sees everyone's numbers, and a monitor their own in the other workflows; anyone else their own, for every
-workflow they can raise or take part in (available: with a task they could claim, null when their role cannot claim; pending: with a task they
-hold; running: instances they raised or completed a task on, open, where they hold no task; completed: those finished). Drafts and
+one row per workflow with `available`, `pending`, `running` and `completed`, all counting instances. `available` (a task in
+one's bucket nobody holds, null when the role cannot claim) and `pending` (a task one holds) are always the caller's own. `running` is open and not
+waiting for the caller: raised by them or with a task they completed, and anyone's in the workflows they monitor (a configurator: every
+workflow); `completed` is the same, finished. An instance waiting for the caller is never also running. Drafts and
 cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Running`, `Completed`, or `All` for every submitted instance; always one row per instance)
 and `POST /api/v1/workflow-instances/search` with `status` `OPEN` or `COMPLETED` (`mine: true` for one's own). `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
@@ -93,7 +93,7 @@ configuration). A filter is `{attribute_key, value}`: a number matches exactly, 
 a searchable attribute, `sort_order` `Asc` (default) or `Desc` (task-filters lists both); instances without a value come last, newest
 instance first breaks ties and is the order without `sort_by`. `created_from`/`created_to` are dates (inclusive, UTC) on the day the instance was raised
 (scope and status are enums: `Pending`, `Assigned`, ...; case is ignored on input). The task list's `scope` is `Available`,
-`Pending` (default), `Running`, `Completed` or `All`: each lists exactly what the caller's dashboard count of that name counts, so a configurator gets everyone's, and a monitor everyone's in the workflows they monitor plus their own elsewhere; `mine: true` lists only their own (one row per instance, read from our `workflow_instances`, showing its open task, one's own first, or its last one once it ended; `status` `Completed` or `Cancelled` means the whole instance). `POST /api/v1/instance-management/cancel` ends a whole instance
+`Pending` (default), `Running`, `Completed` or `All`: each lists exactly what the caller's dashboard count of that name counts, so `Available` and `Pending` are always one's own; `mine: true` limits `Running` and `Completed` to one's own too (one row per instance, read from our `workflow_instances`, showing its open task, one's own first, or its last one once it ended; `status` `Completed` or `Cancelled` means the whole instance). `POST /api/v1/instance-management/cancel` ends a whole instance
 (configurators, and monitors whose role may cancel).
 
 `attributes` is the ticket's business data (for example `{ "claimAmount": 6000 }`). It is stored with every revision and
@@ -264,8 +264,8 @@ Published versions never change; running tickets keep the version they started w
     - Both only pick members whose role grants `user-tasks:claim` and `complete` (reviewers); with nobody left the task waits for a supervisor.
 - **`join`**: set on the stage where parallel branches meet. `"All"` opens it after every branch approved, `"Any"` after the first one
   (the other branch tasks are cancelled).
-- **`monitor_groups`** (workflow): members whose role may view tasks read every instance and task of the workflow, see its
-  everyone numbers on the dashboard and list its tasks with `scope: All`. That is all monitoring gives: `allowed_actions` stays
+- **`monitor_groups`** (workflow): members whose role may view tasks read every instance and task of the workflow, count everyone's
+  running and completed instances on the dashboard and list its tasks with `scope: All`. That is all monitoring gives: `allowed_actions` stays
   empty (no claim: that needs a stage group) unless the role may also assign, release or cancel (Supervisor). Nobody completes
   through this list.
 - **`requester_groups`** (workflow, optional): when given, only members (and configurators) may raise instances of this

@@ -29,8 +29,8 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
 
         var me = Caller.From(user);
-        // The dashboard count's rule: whose work is shown depends on the caller, unless they ask for mine. A monitor also keeps
-        // their own work in the workflows they do not monitor, so nothing of theirs is hidden.
+        // The dashboard count's rule: Available and Pending are always one's own; Running, Completed and All are everyone's where the
+        // caller sees everyone's work (unless they ask for mine), plus their own elsewhere.
         var everyones = request.Mine && scope != TaskListScope.All ? []
             : await tasks.EveryonesDefinitionsAsync(user, await instances.MonitoredDefinitionsAsync(me, ct), ct);
         if (scope == TaskListScope.All && everyones is { Count: 0 })
@@ -47,17 +47,12 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         var aboutTasks = scope is TaskListScope.Available or TaskListScope.Pending;
         if (!aboutTasks && status is (UserTaskStatus.Completed or UserTaskStatus.Cancelled)) status = null;
         var withTask = aboutTasks || status is not null
-            ? await tasks.InstanceIdsAsync(user, scope, everyones, status, request.WorkflowDefinitionId, ct) : null;
-        (Caller, IReadOnlyCollection<string>, IReadOnlyCollection<string>, IReadOnlyCollection<string>)? involving = null;
-        if (scope is TaskListScope.Running or TaskListScope.Completed && everyones is not null)
-        {
-            var (workedOn, holding) = await tasks.MyInstancesAsync(user, ct);
-            involving = (me, workedOn, holding, everyones);
-        }
+            ? await tasks.InstanceIdsAsync(user, scope, status, request.WorkflowDefinitionId, ct) : null;
+        var involving = scope is TaskListScope.Running or TaskListScope.Completed ? await InvolvementAsync(user, me, everyones, ct) : null;
         var (rows, total) = await instances.ListAsync(me.Tenant, new InstanceListFilter(request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
             request.CreatedFrom, request.CreatedTo, instanceStatuses, scope == TaskListScope.All ? everyones : null, withTask, involving,
             request.SortBy?.Trim() is { Length: > 0 } sortBy ? sortBy : null, request.SortOrder == SortOrder.Desc), request.PageNo, request.PageSize, ct);
-        var current = await tasks.CurrentTasksAsync(user, scope, everyones, status, rows.ToDictionary(r => r.ElsaInstanceId!, r => r.Status), ct);
+        var current = await tasks.CurrentTasksAsync(user, scope, status, rows.ToDictionary(r => r.ElsaInstanceId!, r => r.Status), ct);
         return new(await ItemsAsync(rows, current, ct), request.PageNo, request.PageSize, total);
     }
 
@@ -82,48 +77,32 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
             Enum.GetValues<SortOrder>(), attributes);
     }
 
-    /// <summary>One row per workflow; the token picks everyone's numbers (configurator: every workflow; monitor: those they monitor) or the
-    /// caller's own (anyone, and a monitor in the workflows they do not monitor). See <see cref="WorkflowTaskCount"/> for what each number counts.</summary>
+    /// <summary>One row per workflow the caller monitors, can raise or takes part in (a configurator: every one with instances). See
+    /// <see cref="WorkflowTaskCount"/> for what each number counts.</summary>
     public async Task<DashboardCount> CountAsync(ClaimsPrincipal user, string? workflowDefinitionId, CancellationToken ct)
     {
         var me = Caller.From(user);
         // Monitored workflows only widen the view of a role that may view tasks; skip the lookup for anyone else.
         var monitored = me.Can("user-tasks", "view") ? await instances.MonitoredDefinitionsAsync(me, ct) : [];
-        if (await tasks.CountAllAsync(user, workflowDefinitionId, monitored, ct) is not { } all)
-            return new((await MyCountsAsync(user, me, workflowDefinitionId, ct)).OrderBy(w => w.WorkflowDefinitionId, StringComparer.Ordinal).ToList());
-
-        var allTasks = all.Counts.ToDictionary(c => c.Definition);
-        var allInstances = (await instances.AllInstanceCountsAsync(me.Tenant, workflowDefinitionId, all.Definitions, ct)).ToDictionary(c => c.Definition);
-        // A monitor sees each monitored workflow (zeros included); a configurator every workflow with numbers or that they can raise.
-        var everyones = (all.Definitions?.Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId)
-            ?? (await RaisableAsync(me, workflowDefinitionId, ct)).Union(allTasks.Keys).Union(allInstances.Keys)).Distinct().Select(d =>
-        {
-            allTasks.TryGetValue(d, out var task);
-            allInstances.TryGetValue(d, out var instance);
-            return new WorkflowTaskCount(d, d, task.Available, task.Pending, instance.Running, instance.Completed);
-        });
-        // Monitoring one workflow must not hide the others a monitor raises or works in: those show their own numbers, as the list does.
-        var own = all.Definitions is null ? [] : (await MyCountsAsync(user, me, workflowDefinitionId, ct)).Where(w => !all.Definitions.Contains(w.WorkflowDefinitionId));
-        return new(everyones.Concat(own).OrderBy(w => w.WorkflowDefinitionId, StringComparer.Ordinal).ToList());
-    }
-
-    /// <summary>The caller's own numbers, for every workflow they can raise or take part in.</summary>
-    private async Task<IEnumerable<WorkflowTaskCount>> MyCountsAsync(ClaimsPrincipal user, Caller me, string? workflowDefinitionId, CancellationToken ct)
-    {
+        var everyones = await tasks.EveryonesDefinitionsAsync(user, monitored, ct);
         var myTasks = (await tasks.CountMineAsync(user, workflowDefinitionId, ct)).ToDictionary(c => c.Definition);
-        var (workedOn, holding) = await tasks.MyInstancesAsync(user, ct);
-        var myInstances = (await instances.MyInstanceCountsAsync(me, workflowDefinitionId, workedOn, holding, ct)).ToDictionary(c => c.Definition);
+        var seen = (await instances.InstanceCountsAsync(workflowDefinitionId, await InvolvementAsync(user, me, everyones, ct), ct)).ToDictionary(c => c.Definition);
         var canClaim = me.Can("user-tasks", "claim");
-        return (await RaisableAsync(me, workflowDefinitionId, ct)).Union(myTasks.Keys).Union(myInstances.Keys).Select(d =>
+        var shown = (everyones ?? []).Union(await instances.RaisableDefinitionsAsync(me, ct))
+            .Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId).Union(myTasks.Keys).Union(seen.Keys);
+        return new(shown.Order(StringComparer.Ordinal).Select(d =>
         {
             myTasks.TryGetValue(d, out var task);
-            myInstances.TryGetValue(d, out var instance);
+            seen.TryGetValue(d, out var instance);
             return new WorkflowTaskCount(d, d, canClaim ? task.Available : null, task.Pending, instance.Running, instance.Completed);
-        });
+        }).ToList());
     }
 
-    private async Task<IEnumerable<string>> RaisableAsync(Caller me, string? workflowDefinitionId, CancellationToken ct) =>
-        (await instances.RaisableDefinitionsAsync(me, ct)).Where(d => string.IsNullOrWhiteSpace(workflowDefinitionId) || d == workflowDefinitionId);
+    private async Task<InstanceInvolvement> InvolvementAsync(ClaimsPrincipal user, Caller me, IReadOnlyList<string>? everyones, CancellationToken ct)
+    {
+        var (workedOn, waiting) = await tasks.MyInstancesAsync(user, ct);
+        return new(me, workedOn, waiting, everyones);
+    }
 
     /// <summary>One item per instance: its current task, number and dashboard attributes (submitted values, layout order).</summary>
     private async Task<IReadOnlyList<TaskListItem>> ItemsAsync(IReadOnlyList<WorkflowInstanceRecord> rows, IReadOnlyDictionary<string, UserTaskSummary> current,

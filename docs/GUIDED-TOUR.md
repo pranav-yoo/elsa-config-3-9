@@ -142,10 +142,10 @@ with `RESUBMIT`). Details: `docs/stages/05-correction.md`.
 - `TaskService.ListAsync`: one row per ticket from our table, with its current task (`Rules/CurrentTask.cs`); scope `Available` (a task I could claim), `Pending` (a task I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (configurator, or a monitor's
   workflows). Filters on attributes and the created date are answered from our tables
   (`WorkflowInstanceInfra.ListAsync`), as are sorting and paging; Elsa only says which tickets have a task I hold or may claim (`TaskInfra.InstanceIdsAsync`).
-- `TaskInfra.ViewAsync` (own work) and `EveryoneViewAsync` (a configurator's or monitor's, unless `mine`) say what each scope means; the dashboard count uses the same methods, so a number and its list
-  always agree.
-- `TaskService.CountAsync`: one row per workflow. A configurator or a monitor sees everyone's numbers; anyone else their
-  own (all four count tickets).
+- `TaskInfra.ViewAsync` says what `Available` and `Pending` mean (always one's own), `WorkflowInstanceInfra.Seen` what `Running` and `Completed`
+  mean (one's own, plus everyone's in monitored workflows, without those waiting for the caller); the dashboard count uses the same
+  methods, so a number and its list always agree.
+- `TaskService.CountAsync`: one row per workflow, all four counting tickets.
 - `TaskService.FiltersAsync` (`.../task-filters`): what the list can filter and sort on.
 
 ### 4.9 Read, history, cancel
@@ -166,7 +166,7 @@ Every submit, button and cancel writes one **audit row** (`stage_submissions`); 
 | May raise a workflow (role may execute; requester groups when set) | `WorkflowAccess.CanRaise` |
 | May read a ticket (configurator, requester, monitor, or anyone who had one of its tasks) | `WorkflowAccess.CanRead`, `WorkflowAccessService` |
 | May act on a task (Elsa's rules, plus monitors by their role: view, assign, cancel; never complete) | `TaskAccessPolicy` |
-| Sees everyone's tasks (`scope All`, dashboard) | `TaskInfra.AllScopeAsync` |
+| Sees everyone's tickets (`scope All`, Running, Completed) | `TaskInfra.EveryonesDefinitionsAsync` |
 
 A task's `allowed_actions` is computed from the same rules, so the UI never shows a button the API would refuse.
 

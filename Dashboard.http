@@ -644,12 +644,12 @@ Content-Type: application/json
 { "scope": "everything" }
 
 
-### 10. Dashboard count: alice monitors this workflow, so she sees everyone's numbers: two unclaimed tasks, two running claims
+### 10. Dashboard count: both claims wait in alice's bucket, so they are available and not also running, though she monitors the workflow
 # @assert $.data.workflows[0].workflow_definition_id == {{definitionId}}
 # @assert $.data.workflows[0].workflow_name == {{definitionId}}
 # @assert $.data.workflows[0].available_count == 2
 # @assert $.data.workflows[0].pending_count == 0
-# @assert $.data.workflows[0].running_count == 2
+# @assert $.data.workflows[0].running_count == 0
 # @assert $.data.workflows[0].completed_count == 0
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -682,11 +682,11 @@ Content-Type: application/json
 { "instance_number": "{{small.response.body.$.data.instance_number}}", "action_key": "APPROVE", "row_version": {{small.response.body.$.data.row_version}} }
 
 
-### 11. alice's count (everyone's, she monitors): nothing to claim, the big claim held and running, the small claim completed
+### 11. alice's count : nothing to claim, the big claim pending (she holds it, so it is not running for her), the small claim completed
 # @name aliceCount
 # @assert $.data.workflows[0].available_count == 0
 # @assert $.data.workflows[0].pending_count == 1
-# @assert $.data.workflows[0].running_count == 1
+# @assert $.data.workflows[0].running_count == 0
 # @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -774,23 +774,13 @@ Content-Type: application/json
 { "scope": "Running", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 11a7. alice monitors, so Running lists every open claim, the one she holds too, as her count says
-# @assert $.data.total_count == {{aliceCount.response.body.$.data.workflows[0].running_count}}
-# @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
-POST {{baseUrl}}/api/v1/instance-management/tasks
-Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
-Content-Type: application/json
-
-{ "scope": "Running", "workflow_definition_id": "{{definitionId}}" }
-
-
-### 11a8. ... with mine it is empty: she holds the claim's task, so for her it is Pending
+### 11a7. alice monitors, but the one open claim waits for her: it is Pending, not Running, as her count says
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Running", "workflow_definition_id": "{{definitionId}}", "mine": true }
+{ "scope": "Running", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 11b. The count agrees with the task list: alice's held tasks of this workflow
@@ -813,7 +803,7 @@ Content-Type: application/json
 
 
 ### 11d. alice's own running list (mine) is empty: she holds the big claim's task (pending work) and completed none on it.
-# Her dashboard shows everyone's numbers because she monitors this workflow; without mine this search lists the big claim.
+# Her dashboard also counts everyone's completed claims because she monitors this workflow.
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/workflow-instances/search
 Authorization: Bearer {{aliceLogin.response.body.$.data.access_token}}
@@ -832,10 +822,10 @@ Content-Type: application/json
 { "mine": true, "status": "OPEN", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 12. The supervisor's count is everyone's (decided from the token) for the monitored workflow, whoever holds the tasks
+### 12. The supervisor holds nothing, so available and pending are 0; running and completed are everyone's for the workflow they monitor
 # @name supervisorCount
 # @assert $.data.workflows[0].available_count == 0
-# @assert $.data.workflows[0].pending_count == 1
+# @assert $.data.workflows[0].pending_count == 0
 # @assert $.data.workflows[0].running_count == 1
 # @assert $.data.workflows[0].completed_count == 1
 POST {{baseUrl}}/api/v1/instance-management/dashboard-count
@@ -845,17 +835,17 @@ Content-Type: application/json
 { "workflow_definition_id": "{{definitionId}}" }
 
 
-### 12a. Each number's list agrees: Pending holds alice's task ...
-# @assert $.data.total_count == {{supervisorCount.response.body.$.data.workflows[0].pending_count}}
+### 12a. Each number's list agrees: Running holds the claim alice works on ...
+# @assert $.data.total_count == {{supervisorCount.response.body.$.data.workflows[0].running_count}}
 # @assert $.data.items[0].instance_number == {{big.response.body.$.data.instance_number}}
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}" }
+{ "scope": "Running", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 12a2. ... Available is empty: everything is claimed ...
+### 12a2. ... Available is empty: nothing waits in the supervisor's bucket ...
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
@@ -864,13 +854,13 @@ Content-Type: application/json
 { "scope": "Available", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 12a3. ... and with mine the supervisor holds nothing
+### 12a3. ... and so is Pending: alice's task is not the supervisor's
 # @assert $.data.total_count == 0
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}", "mine": true }
+{ "scope": "Pending", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 12b. A workflow the supervisor can raise but does not monitor shows too, with only their own numbers (alice's available task is not counted)
