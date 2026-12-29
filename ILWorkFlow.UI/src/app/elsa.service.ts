@@ -67,7 +67,7 @@ export class ElsaService {
     }, { headers }));
   }
 
-  /** Commands answer 202 (accepted), 400 (bad action or data), 404, or 409 (the task changed: reload and retry). */
+  /** Commands answer 202 (accepted), 404, or 400 (bad action or data, or the task changed: reload and retry; data.code says which). */
   private command(token: string, task: any, name: string, body: object = {}): Promise<any> {
     return firstValueFrom(this.http.post(`/api/v1/instance-management/tasks/${name}`,
       { task_id: task.id, expected_revision: task.revision, operation_id: crypto.randomUUID(), ...body }, { headers: this.auth(token) }));

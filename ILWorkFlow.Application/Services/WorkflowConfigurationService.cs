@@ -9,7 +9,7 @@ namespace ILWorkFlow.Application.Services;
 /// Save request rules:
 /// <list type="bullet">
 /// <item>No workflow_definition_id: create a new definition (Elsa generates the ID) at version 1.</item>
-/// <item>workflow_definition_id only: create that definition, or its next version once the latest is published (409 while a draft exists).</item>
+/// <item>workflow_definition_id only: create that definition, or its next version once the latest is published (400 while a draft exists).</item>
 /// <item>workflow_definition_id + workflow_version: update that draft (published versions are read-only).</item>
 /// </list>
 /// </summary>
@@ -59,12 +59,12 @@ public sealed class WorkflowConfigurationService(
     public Task<WorkflowConfiguration> PublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         versions.PublishAsync(workflowDefinitionId, workflowVersion, (setup, token) => validator.ValidateAndThrowAsync(setup, token), ct);
 
-    /// <summary>Takes the published version down and makes it an editable draft again; 409 while anything runs on it.</summary>
+    /// <summary>Takes the published version down and makes it an editable draft again; 400 while anything runs on it.</summary>
     public Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         versions.UnpublishAsync(workflowDefinitionId, workflowVersion, ct);
 
     /// <summary>Flips the state. Two calls that both read the same state do not undo each other (the second publish is harmless, the
-    /// second unpublish a 409); one sent after the other finished does.</summary>
+    /// second unpublish a 400); one sent after the other finished does.</summary>
     public async Task<WorkflowConfiguration> UpdateStateAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct) =>
         (await GetAsync(workflowDefinitionId, workflowVersion, ct)).Ready
             ? await UnpublishAsync(workflowDefinitionId, workflowVersion, ct)

@@ -127,11 +127,11 @@ Upgrading: Elsa applies its own EF migrations at startup (3.10 adds `WorkflowDef
 
 `ILWorkFlow.Tests/ConfigurationVersionTests.cs` exercises the configuration endpoints against a running API: create, update, get by version, validate, publish, immutability and permissions.
 
-`ILWorkFlow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 409) must fail that way; optional alternatives stay commented out.
+`ILWorkFlow.Tests/HttpFileSequenceTests.cs` runs every sample `.http` file exactly as written (one test case per file), filling `PASTE_*` user and group IDs from the `configured-*` users and groups and giving each `...DefinitionId` a fresh value. A request marked `# @expect 400` (or 403) must fail that way; optional alternatives stay commented out.
 
 Pending-task restart recovery must be tested after changes to activity types, callback method names, serialization, storage drivers or provider configuration. Keep legacy registered activity types while persisted instances can reference them.
 
-The native task command store can race after its initial operation lookup. PostgreSQL uniqueness errors are mapped to HTTP 409 at the API boundary; the database constraint remains authoritative. Concurrent-claim tests use distinct operation IDs and require one winner, with an explicit denial/conflict for the other caller.
+The native task command store can race after its initial operation lookup. PostgreSQL uniqueness errors are mapped to HTTP 400 at the API boundary; the database constraint remains authoritative. Concurrent-claim tests use distinct operation IDs and require one winner, with an explicit denial/conflict for the other caller.
 
 Native completion is asynchronous: 202 is acceptance, not proof the next task exists yet. Poll the next task/instance. Submission retries are not yet deduplicated; correlation IDs are searchable references, not idempotency keys. An outbox/idempotent submission mechanism, parallel approval thresholds, large payload/retention policies, multi-node runtime coordination, production identity-directory linking, attachments and notifications are later work.
 

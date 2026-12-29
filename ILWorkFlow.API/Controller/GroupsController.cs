@@ -13,7 +13,6 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
-[ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
 [ConfiguratorOnly]
 public sealed class GroupsController(GroupService groups) : ControllerBase

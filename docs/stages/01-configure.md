@@ -14,8 +14,8 @@ Try it with [Workflow-Configuration.http](../../Workflow-Configuration.http).
 | Body contains | Result |
 |---|---|
 | `configuration` only | New definition with an Elsa-generated ID, version 1 |
-| `workflow_definition_id` + `configuration` | New definition with that ID (409 if it already exists) |
-| `workflow_definition_id` + `workflow_version` + `configuration` | Update that draft (409 if published) |
+| `workflow_definition_id` + `configuration` | New definition with that ID (400 if it already exists) |
+| `workflow_definition_id` + `workflow_version` + `configuration` | Update that draft (400 if published) |
 
 The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurator`). Unknown JSON fields return 400 (`[JsonUnmappedMemberHandling(Disallow)]`).
 
@@ -55,7 +55,7 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 3. Opens a database transaction.
 4. Either `OpenDraftAsync` (version given: advisory-lock the definition, re-read the row, refuse if `Frozen` or published in Elsa, `Revision++`)
    or `CreateDefinitionAsync` (lock the ID; a new ID gets `publisher.NewAsync()`, an existing one `NextVersionAsync`:
-   409 while the latest version is a draft, else `publisher.GetDraftAsync` opens the next version).
+   400 while the latest version is a draft, else `publisher.GetDraftAsync` opens the next version).
 5. Fills the Elsa definition: name (= the definition ID), `MaterializerName = "Json"`, `StringData = WorkflowDefinitionBuilder.Build(setup)`, inputs (`attributes`, `requesterId`) and outputs (see stage 7).
 6. `publisher.SaveDraftAsync`: Elsa stores the draft.
 7. Updates our row (`WorkflowConfiguration`): Elsa IDs/version, the setup JSON, the SHA-256 `DefinitionHash` of the stored Elsa JSON, `Ready = false`.
@@ -63,7 +63,7 @@ The policy needs permission `workflows/definitions:write` (`Caller.IsConfigurato
 
 **Why the lock?** `pg_advisory_xact_lock(hash(definitionId))` makes two saves of the same definition run one after another, even on different servers. The lock is released at commit.
 
-**Why the hash?** At publish and at ticket start, the stored Elsa JSON is hashed again; a mismatch means someone edited the definition outside this API (409).
+**Why the hash?** At publish and at ticket start, the stored Elsa JSON is hashed again; a mismatch means someone edited the definition outside this API (400).
 
 ## The validator rules (`WorkflowConfigurationValidator`)
 

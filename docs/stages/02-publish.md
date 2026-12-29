@@ -8,7 +8,7 @@
 1. Transaction + advisory lock on the definition ID; re-read the row inside the lock.
 2. Already `Ready`? Return it unchanged (publishing twice is harmless).
 3. Re-run `WorkflowConfigurationValidator`: an approver may have lost a role since the draft was saved.
-4. Load the Elsa draft and compare its hash with `DefinitionHash`: different → **409** "changed outside this API".
+4. Load the Elsa draft and compare its hash with `DefinitionHash`: different → **400** "changed outside this API".
 5. `publisher.PublishAsync` (Elsa). If Elsa rejects the definition → **400** with Elsa's messages.
 6. Update the row: new hash, `Frozen = true`, `Ready = true`, `Revision++`. Commit.
 

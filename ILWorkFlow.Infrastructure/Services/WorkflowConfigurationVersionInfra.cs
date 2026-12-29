@@ -100,7 +100,7 @@ public sealed class WorkflowConfigurationVersionInfra(
     }
 
     /// <summary>
-    /// Takes the published version down (Elsa retracts it) and makes it an editable draft again. Refused (409) while an
+    /// Takes the published version down (Elsa retracts it) and makes it an editable draft again. Refused (400) while an
     /// Elsa instance runs on it or a workflow instance (draft or open) is pinned to it.
     /// </summary>
     public async Task<WorkflowConfiguration> UnpublishAsync(string workflowDefinitionId, int workflowVersion, CancellationToken ct)
@@ -180,7 +180,7 @@ public sealed class WorkflowConfigurationVersionInfra(
         return (AddRow(definition), definition);
     }
 
-    /// <summary>The definition exists: open its next version, Elsa's copy of the latest. One draft at a time, so 409 while the
+    /// <summary>The definition exists: open its next version, Elsa's copy of the latest. One draft at a time, so 400 while the
     /// latest version is still a draft.</summary>
     private async Task<(WorkflowConfiguration Row, WorkflowDefinition Definition)> NextVersionAsync(string definitionId, CancellationToken ct)
     {

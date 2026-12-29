@@ -50,7 +50,7 @@ Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Re
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a
-moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
+moment to appear) or **400** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
 
 ## 4c. The answer is validated: `TicketFormProvider` → `TaskDecisionValidator`
 

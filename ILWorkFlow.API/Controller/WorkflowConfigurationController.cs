@@ -12,14 +12,13 @@ namespace ILWorkFlow.API.Controller;
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status401Unauthorized)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status403Forbidden)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status404NotFound)]
-[ProducesResponseType(typeof(Result<object>), StatusCodes.Status409Conflict)]
 [ProducesResponseType(typeof(Result<object>), StatusCodes.Status500InternalServerError)]
 [ConfiguratorOnly]
 public sealed class WorkflowConfigurationController(IWorkflowConfigurationService service) : ControllerBase
 {
     /// <summary>
     /// The only write endpoint. Without workflow_definition_id it creates a new definition. With only workflow_definition_id
-    /// it creates that definition (409 if it exists). With both IDs it updates that draft version.
+    /// it creates that definition (400 if it exists). With both IDs it updates that draft version.
     /// </summary>
     [HttpPost]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
@@ -62,7 +61,7 @@ public sealed class WorkflowConfigurationController(IWorkflowConfigurationServic
         ApiResultHelper.Ok(ToResponse(await service.PublishAsync(request.WorkflowDefinitionId!, request.WorkflowVersion!.Value, ct)));
 
     /// <summary>Take the published version down so no new instance starts on it, and make it an editable draft again.
-    /// 409 while any instance runs on it or a workflow instance (draft or open) is pinned to it.</summary>
+    /// 400 while any instance runs on it or a workflow instance (draft or open) is pinned to it.</summary>
     [HttpPost("unpublish")]
     [ProducesResponseType(typeof(Result<WorkflowConfigurationResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Unpublish([FromBody] ConfigurationVersionRequest request, CancellationToken ct) =>

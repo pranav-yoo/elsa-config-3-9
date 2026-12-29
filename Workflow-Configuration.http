@@ -146,7 +146,7 @@ Content-Type: application/json
 
 
 ### Update same draft using POST
-# Same endpoint as create. Pass BOTH workflow_definition_id and workflow_version to update that draft; the response revision grows on every save and is never sent. An unknown version number returns 404; editing a published version returns 409. Object references are intentionally unquoted JSON.
+# Same endpoint as create. Pass BOTH workflow_definition_id and workflow_version to update that draft; the response revision grows on every save and is never sent. An unknown version number returns 404; editing a published version returns 400. Object references are intentionally unquoted JSON.
 # @name updateConfiguration
 POST {{baseUrl}}/api/v1/workflow-configurations
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
@@ -209,7 +209,7 @@ Content-Type: application/json
 
 ### Create the next version (a published definition is never edited: its changes go into a new version)
 # workflow_definition_id WITHOUT workflow_version: once the latest version is published this opens version 2 as a draft,
-# with whatever configuration you send. 409 while a draft version exists: update that one with workflow_version instead.
+# with whatever configuration you send. 400 while a draft version exists: update that one with workflow_version instead.
 # Then validate and publish version 2 as above; publishing it retires version 1 (running instances keep version 1).
 # @name createNextVersion
 POST {{baseUrl}}/api/v1/workflow-configurations
@@ -224,7 +224,7 @@ Content-Type: application/json
 
 
 ### Unpublish the published version
-# Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 409, with the counts).
+# Only while nothing uses it: no running Elsa instance and no draft or open workflow instance pinned to it (else 400, with the counts).
 # The version becomes an editable draft again (status Draft): update it with workflow_version, then publish it again.
 POST {{baseUrl}}/api/v1/workflow-configurations/unpublish
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}

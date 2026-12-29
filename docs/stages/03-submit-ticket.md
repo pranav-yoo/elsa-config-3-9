@@ -21,7 +21,7 @@ and Elsa gets a routing copy of the workflow's attributes.
 | `SaveInstanceRequestValidator`: save type, definition ID or instance number, row version; body ≤ 1 MB | 400 / 413 |
 | The caller may raise this workflow (`WorkflowAccess.CanRaise`: execute permission and requester groups) | 403 |
 | A **published** Elsa definition with this ID exists (`IWorkflowConfigurationService.GetPublishedAsync`) | 404 |
-| It was created through `/api/v1/workflow-configurations`; our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 403 / 409 |
+| It was created through `/api/v1/workflow-configurations`; our row is `Ready` and `Frozen`, and the Elsa JSON hash matches | 403 / 400 |
 | `InstanceDataValidator`: sections and keys of the attribute configuration, mandatory values on SUBMIT | 400 |
 | `TicketAttributesValidator`: the workflow's routing attributes, each of its type | 400 |
 

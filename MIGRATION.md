@@ -20,7 +20,7 @@ Legend:
 - Office `Contracts/Enums/WorkFlowEnum.cs`: make sure `ErrorCode` contains `Validation`, `NotFound`, `Forbidden`, `Conflict` and
   `ServiceUnavailable`. Add the ones it lacks; these are the only codes this engine raises.
   The middleware maps `Validation` to 400, `NotFound` to 404, `Forbidden` to 403, `ServiceUnavailable` to 503, and every
-  other code to 409.
+  other code to 400.
 - Office `Services/AttributeConfigurationInfra.SaveAsync` throws `ArgumentException` and `InvalidOperationException`. Our
   middleware does not map those (the framework throws them too, so mapping them would leak internal messages), and
   they would become 500s. Change them:

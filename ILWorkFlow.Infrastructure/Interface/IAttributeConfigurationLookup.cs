@@ -7,7 +7,7 @@ namespace ILWorkFlow.Infrastructure.Interface;
 /// </summary>
 public interface IAttributeConfigurationLookup
 {
-    /// <summary>One version's attributes; 409 when the version does not exist.</summary>
+    /// <summary>One version's attributes; 400 when the version does not exist.</summary>
     Task<AttributeConfigurationPayload> GetPayloadAsync(string workflowDefinitionId, int version, CancellationToken ct);
 
     /// <summary>One version's attributes, or null when the version does not exist.</summary>

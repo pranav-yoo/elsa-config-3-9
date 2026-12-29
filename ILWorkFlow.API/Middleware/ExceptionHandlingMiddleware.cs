@@ -34,16 +34,16 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (Elsa.UserTasks.Contracts.UserTaskRevisionConflictException)
         {
-            await ApiResultHelper.WriteErrorAsync(http, 409, "revision_conflict", "The task changed. Read it again and retry with the current revision.");
+            await ApiResultHelper.WriteErrorAsync(http, 400, "revision_conflict", "The task changed. Read it again and retry with the current revision.");
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Two identical task commands raced; the database unique index caught the second one.
-            await ApiResultHelper.WriteErrorAsync(http, 409, "operation_conflict", "A competing operation was already recorded. Reload the task before retrying.");
+            await ApiResultHelper.WriteErrorAsync(http, 400, "operation_conflict", "A competing operation was already recorded. Reload the task before retrying.");
         }
         catch (DbUpdateConcurrencyException)
         {
-            await ApiResultHelper.WriteErrorAsync(http, 409, "revision_conflict", "The record changed. Read the current revision and retry.");
+            await ApiResultHelper.WriteErrorAsync(http, 400, "revision_conflict", "The record changed. Read the current revision and retry.");
         }
         catch (BadHttpRequestException exception)
         {
@@ -62,8 +62,8 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     }
 
     /// <summary>
-    /// HTTP status for an office <see cref="ErrorCode"/>. Codes not listed here are raised through
-    /// <see cref="Errors.Conflict"/>, so they answer 409.
+    /// HTTP status for an office <see cref="ErrorCode"/>. Anything else (a conflict) is raised through
+    /// <see cref="Errors.Conflict"/>, and answers 400; the code in the body (conflict) tells it from a validation error.
     /// </summary>
     public static int StatusOf(ErrorCode code) => code switch
     {
@@ -71,6 +71,6 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         ErrorCode.NotFound => StatusCodes.Status404NotFound,
         ErrorCode.Forbidden => StatusCodes.Status403Forbidden,
         ErrorCode.ServiceUnavailable => StatusCodes.Status503ServiceUnavailable,
-        _ => StatusCodes.Status409Conflict
+        _ => StatusCodes.Status400BadRequest
     };
 }

@@ -8,7 +8,7 @@ namespace ILWorkFlow.Contracts.WorkflowConfigurations.Requests;
 /// <list type="bullet">
 /// <item>No <c>workflow_definition_id</c>: create a new definition with a generated ID and its first version.</item>
 /// <item><c>workflow_definition_id</c> only: create that definition, or, once its latest version is published, its next
-/// version (409 while a draft version exists: update that one).</item>
+/// version (400 while a draft version exists: update that one).</item>
 /// <item>Both IDs: update that draft version.</item>
 /// </list>
 /// <c>attr_config_version_id</c> (required): the attribute configuration version (of the same definition) this version uses.

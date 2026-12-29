@@ -180,13 +180,13 @@ Run one request at a time (VS Code REST Client) and copy the IDs between files.
 | Body contains | Result |
 |---|---|
 | `configuration` only | New definition with a generated `workflow_definition_id`, version 1. |
-| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published, opens the next version (409 while a draft version exists). |
-| `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 409 if already published). |
+| `workflow_definition_id` + `configuration` | Creates that definition; once its latest version is published, opens the next version (400 while a draft version exists). |
+| `workflow_definition_id` + `workflow_version` + `configuration` | Updates that draft (404 unknown version, 400 if already published). |
 
 `attr_config_version_id`, next to `workflow_definition_id`, pairs an attribute configuration version of the same definition.
 `POST /api/v1/workflow-configurations/update-state` (same body) does whichever applies: unpublishes a published version, publishes any other.
 `POST /api/v1/workflow-configurations/unpublish` (`{workflow_definition_id, workflow_version}`) takes the published version down and makes it an editable draft again, only while no
-instance runs on it and no newer version exists (else 409).
+instance runs on it and no newer version exists (else 400).
 
 ```json
 {
@@ -289,14 +289,14 @@ Every list in a configuration holds group ids (from `POST /api/v1/groups`); the 
 
 `/api/*` endpoints return `{ "trace_id", "status_code", "messages", "data" }`; errors put a `code` (and `errors[]` for validation) in `data`.
 Task commands return 202 (accepted; the next task may take a moment to appear)
-or 409 (the task changed: reload and retry). Invalid task data returns Elsa's 422.
+or 400 (the task changed: reload and retry). Invalid task data returns Elsa's 422.
 
 ## Verify
 
 `dotnet test ILWorkFlow.UnitTests` runs the fast tests (validators, rules, assignment, ticket record, task snapshot, builder).
 `dotnet test ILWorkFlow.Tests` runs every sample `.http` file end to end against the running API: it fills the user and group IDs from
 the `configured-*` users and groups of Authentication.http and gives every `...DefinitionId` a fresh value, and `# @expect <status>`
-(for example 400 or 409) marks a request that must fail that way. Run Authentication.http once first; the API must run in
+(for example 400 or 403) marks a request that must fail that way. Run Authentication.http once first; the API must run in
 Development, because the samples log in through `POST /api/v1/auth/token`.
 
 ## Not included yet

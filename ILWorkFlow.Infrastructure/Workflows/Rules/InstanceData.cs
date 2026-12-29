@@ -21,7 +21,7 @@ public static class InstanceData
         return values;
     }
 
-    /// <summary>The configuration's attributes in form order. A configuration that repeats a key cannot store data (409).</summary>
+    /// <summary>The configuration's attributes in form order. A configuration that repeats a key cannot store data (400).</summary>
     public static IReadOnlyList<AttributeConfigurationAttribute> Attributes(AttributeConfigurationPayload configuration)
     {
         var attributes = configuration.Section.SelectMany(section =>

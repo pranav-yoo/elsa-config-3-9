@@ -166,8 +166,8 @@ Content-Type: application/json
 }
 
 
-### 5c. EXPECTED 409: version 2 is not ACTIVE yet, so its layout cannot be saved
-# @expect 409
+### 5c. EXPECTED 400: version 2 is not ACTIVE yet, so its layout cannot be saved
+# @expect 400
 POST {{baseUrl}}/api/v1/dashboard-layouts/save
 Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -907,8 +907,8 @@ Content-Type: application/json
 { "instance_number": "{{big.response.body.$.data.instance_number}}", "remark": " ", "row_version": {{big.response.body.$.data.row_version}} }
 
 
-### 14c. EXPECTED 409: a stale row_version
-# @expect 409
+### 14c. EXPECTED 400: a stale row_version
+# @expect 400
 POST {{baseUrl}}/api/v1/instance-management/cancel
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
@@ -968,8 +968,8 @@ Content-Type: application/json
 { "mine": true, "workflow_definition_id": "{{definitionId}}" }
 
 
-### 15d. EXPECTED 409: a cancelled instance cannot be cancelled again
-# @expect 409
+### 15d. EXPECTED 400: a cancelled instance cannot be cancelled again
+# @expect 400
 POST {{baseUrl}}/api/v1/instance-management/cancel
 Authorization: Bearer {{supervisorLogin.response.body.$.data.access_token}}
 Content-Type: application/json

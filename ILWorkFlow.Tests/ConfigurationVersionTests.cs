@@ -7,7 +7,7 @@ namespace ILWorkFlow.Tests;
 /// Live checks for the configuration contract: ONE save endpoint keyed by workflow_definition_id / workflow_version (the Elsa version number).
 /// <list type="bullet">
 /// <item>No IDs: new definition with a generated ID and its first version.</item>
-/// <item>workflow_definition_id only: that definition, or its next version once the latest is published (409 while a draft exists).</item>
+/// <item>workflow_definition_id only: that definition, or its next version once the latest is published (400 while a draft exists).</item>
 /// <item>Both IDs: update that draft version.</item>
 /// <item>Revision is internal: returned, grows on every save and publish, never sent by clients.</item>
 /// </list>
@@ -97,7 +97,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         await api.PostAsync("/api/v1/workflow-configurations/get", new JsonObject { ["workflowVersion"] = 1 }, "admin", 400); // definition required
 
         // 4. Definition ID only for an existing definition: refused.
-        await Save(definitionId, null, "Second draft", "admin", 409);
+        await Save(definitionId, null, "Second draft", "admin", 400);
 
         // 5. Bad requests.
         await Save(null, (int)v1["workflowVersion"]!, "x", "admin", 400);                // version without a definition ID
@@ -119,7 +119,7 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         Assert.Equal(4L, (long)(await Act("publish", v1c))["revision"]!);
 
         // 7. A published version is immutable.
-        await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 409);
+        await Save(definitionId, (int)v1["workflowVersion"]!, "x", "admin", 400);
 
         // update-state flips it: published becomes a draft, and the next call publishes it again.
         Assert.False((bool)(await Act("update-state", v1c))["isPublished"]!);
@@ -129,10 +129,10 @@ public sealed class ConfigurationVersionTests(ITestOutputHelper output)
         var v2 = await Save(definitionId, null, "Second version");
         Assert.Equal((2, false), ((int)v2["workflowVersion"]!, (bool)v2["isPublished"]!));
         Assert.Equal(2, (int)(await Get(definitionId))["workflowVersion"]!);
-        await Save(definitionId, null, "x", "admin", 409);
+        await Save(definitionId, null, "x", "admin", 400);
         // Unpublishing version 1 now would leave two drafts: refused while a newer version exists.
-        await Act("unpublish", v1c, 409);
-        await Act("update-state", v1c, 409);
+        await Act("unpublish", v1c, 400);
+        await Act("update-state", v1c, 400);
 
         // 9. Permissions and unknown targets.
         await api.LoginAsync("approver", "config-version-approver@example.com", "Password123!");
