@@ -21,6 +21,17 @@ public class AttributeConfigurationTests
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SaveConfigurationRequest>(
             """{ "workflow_definition_id": "claims", "configuration": { "start_stage": "A", "stages": [], "attr_config_version_id": 2 } }""", Api));
 
+    [Theory]
+    [InlineData("""[{ "key": "forged", "type": "Number" }]""")]
+    [InlineData("null")]
+    [InlineData("\"anything\"")]
+    public void Attributes_inside_configuration_are_accepted_and_ignored(string sent)
+    {
+        var request = JsonSerializer.Deserialize<SaveConfigurationRequest>(
+            $$"""{ "configuration": { "start_stage": "A", "stages": [], "attributes": {{sent}} } }""", Api)!;
+        Assert.Empty(request.Configuration.ToSetup([]).Attributes!);
+    }
+
     [Fact]
     public void A_stored_setup_that_still_holds_the_old_key_reads() =>
         Assert.Equal("A", ConfigurationJson.Read<WorkflowSetup>("""{ "startStage": "A", "stages": [], "attrConfigVersionId": 2 }""").StartStage);

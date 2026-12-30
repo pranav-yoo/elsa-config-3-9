@@ -238,7 +238,7 @@ Published versions never change; running tickets keep the version they started w
 - **`actions[].rules`** (optional): `{ "conditions": [...], "kind": ..., "stage_keys": [...] }`. When the button is pressed, the first
   rule whose conditions match the ticket attributes decides the route; otherwise the action's own `kind`/`stage_keys` apply.
 - **`attr_config_version_id`** (required, next to `workflow_definition_id`): the attribute configuration version this workflow
-  uses. Its `applicable_in_workflow` attributes become the workflow's `attributes` on save (they are not sent in the request):
+  uses. Its `applicable_in_workflow` attributes become the workflow's `attributes` on save (`attributes` in the request is ignored, so the `configuration` of a get can be sent back as it is):
   `[{ "key": "claimAmount", "type": "Number", "required": true }]`, typed by `data_type` (Decimal and other numbers `Number`,
   `Date`, `Boolean`, anything else `String`) and required when `is_mandatory`. A ticket, and a resubmitted correction, sends
   these to Elsa, each of its type with every required one present (otherwise 400). Stored with the version, so a running

@@ -32,10 +32,11 @@ public sealed record ConfigurationVersionRequest(
     [System.ComponentModel.DataAnnotations.Required] int? WorkflowVersion);
 
 /// <summary>The "configuration" object of a save request: first stage, stages, optional monitor/requester groups. The workflow's
-/// attributes are not sent: they come from the attribute configuration (attr_config_version_id).</summary>
+/// attributes come from the attribute configuration (attr_config_version_id).</summary>
+/// <param name="Attributes">Accepted, whatever it holds, so the configuration of a get can be sent back as it is; never used.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record WorkflowSetupRequest(string StartStage, StageDefinition[] Stages, string[]? MonitorGroups = null,
-    string[]? RequesterGroups = null)
+    string[]? RequesterGroups = null, System.Text.Json.JsonElement? Attributes = null)
 {
     public WorkflowSetup ToSetup(AttributeDefinition[] attributes) => new(StartStage, Stages, MonitorGroups, RequesterGroups, attributes);
 }
