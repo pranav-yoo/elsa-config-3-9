@@ -29,12 +29,10 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         await new InstanceSearchRequestValidator().ValidateAndThrowAsync(new InstanceSearchRequest(request.Filters), ct);
 
         var me = Caller.From(user);
-        // The dashboard count's rule: Available and Pending are always one's own; Running, Completed and All are everyone's where the
-        // caller sees everyone's work (unless they ask for mine), plus their own elsewhere.
+        // The dashboard count's rule: Available and Pending are always one's own; Running and Completed are everyone's where the
+        // caller sees everyone's work (unless they ask for mine), plus their own elsewhere. All is all of these together.
         var everyones = request.Mine && scope != TaskListScope.All ? []
             : await tasks.EveryonesDefinitionsAsync(user, await instances.MonitoredDefinitionsAsync(me, ct), ct);
-        if (scope == TaskListScope.All && everyones is { Count: 0 })
-            throw new DomainException(ErrorCode.Forbidden, "scope All needs a configurator, or a monitor (with user-tasks:view) of at least one workflow.");
 
         var instanceStatuses = new List<string>();
         if (scope == TaskListScope.Running) instanceStatuses.Add(InstanceStatus.Open);
@@ -48,10 +46,16 @@ public sealed class TaskService(ITaskInfra tasks, IWorkflowInstanceInfra instanc
         if (!aboutTasks && status is (UserTaskStatus.Completed or UserTaskStatus.Cancelled)) status = null;
         var withTask = aboutTasks || status is not null
             ? await tasks.InstanceIdsAsync(user, scope, status, request.WorkflowDefinitionId, ct) : null;
-        var involving = scope is TaskListScope.Running or TaskListScope.Completed && await tasks.MyInstancesAsync(user, ct) is var mine
-            ? new InstanceInvolvement(me, mine.WorkedOn, mine.Waiting, everyones) : null;
+        InstanceInvolvement? involving = null;
+        if (!aboutTasks && (scope != TaskListScope.All || everyones is not null)) // a configurator's All leaves nothing out
+        {
+            var mine = await tasks.MyInstancesAsync(user, ct);
+            involving = scope == TaskListScope.All
+                ? new(me, [.. mine.WorkedOn, .. mine.Waiting], [], everyones) // what waits for me is in it too
+                : new(me, mine.WorkedOn, mine.Waiting, everyones);
+        }
         var (rows, total) = await instances.ListAsync(me.Tenant, new InstanceListFilter(request.WorkflowDefinitionId, request.InstanceNumber, request.Filters,
-            request.CreatedFrom, request.CreatedTo, instanceStatuses, scope == TaskListScope.All ? everyones : null, withTask, involving,
+            request.CreatedFrom, request.CreatedTo, instanceStatuses, withTask, involving,
             request.SortBy?.Trim() is { Length: > 0 } sortBy ? sortBy : null, request.SortOrder == SortOrder.Desc), request.PageNo, request.PageSize, ct);
         var current = await tasks.CurrentTasksAsync(user, scope, status, rows.ToDictionary(r => r.ElsaInstanceId!, r => r.Status), ct);
         return new(await ItemsAsync(rows, current, ct), request.PageNo, request.PageSize, total);

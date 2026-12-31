@@ -157,10 +157,9 @@ public sealed class WorkflowInstanceInfra(WorkFlowDbContext db, IWorkflowStarter
 
     public async Task<(IReadOnlyList<WorkflowInstanceRecord> Rows, int Total)> ListAsync(string tenantId, InstanceListFilter wanted, int pageNo, int pageSize, CancellationToken ct)
     {
-        var (workflowDefinitionId, instanceNumber, filters, createdFrom, createdTo, statuses, definitions, elsaInstanceIds, involving, sortBy, descending) = wanted;
+        var (workflowDefinitionId, instanceNumber, filters, createdFrom, createdTo, statuses, elsaInstanceIds, involving, sortBy, descending) = wanted;
         var query = db.WorkflowInstances.AsNoTracking().Where(x => x.TenantId == tenantId && x.ElsaInstanceId != null);
         foreach (var status in statuses) query = query.Where(x => x.Status == status);
-        if (definitions is not null) query = query.Where(x => definitions.Contains(x.WorkflowDefinitionId));
         // shortcut: the ids come from Elsa's tables as one array parameter; fine for thousands of open instances, join in the database beyond.
         if (elsaInstanceIds is not null) query = query.Where(x => elsaInstanceIds.Contains(x.ElsaInstanceId!));
         if (involving is not null) query = Seen(query, involving);

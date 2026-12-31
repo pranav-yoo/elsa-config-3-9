@@ -13,11 +13,10 @@ namespace ILWorkFlow.Infrastructure.Interface;
 public sealed record InstanceInvolvement(Caller Me, IReadOnlyCollection<string> WorkedOn, IReadOnlyCollection<string> Waiting, IReadOnlyCollection<string>? Everyones);
 
 /// <summary>Which instances the task list shows (validated filters; created between the two dates, inclusive, in UTC). Statuses: all must
-/// hold. DefinitionIds, ElsaInstanceIds: only these, when given. Involving: only the
-/// running and completed instances the dashboard counts for that caller. SortBy: an instance date or a searchable attribute; null is newest first.</summary>
+/// hold. ElsaInstanceIds: only these, when given. Involving: only the instances
+/// that caller takes part in or sees. SortBy: an instance date or a searchable attribute; null is newest first.</summary>
 public sealed record InstanceListFilter(string? WorkflowDefinitionId, string? InstanceNumber, IReadOnlyList<InstanceSearchFilter>? Filters,
-    DateOnly? CreatedFrom, DateOnly? CreatedTo, IReadOnlyList<string> Statuses, IReadOnlyCollection<string>? DefinitionIds,
-    IReadOnlyCollection<string>? ElsaInstanceIds,
+    DateOnly? CreatedFrom, DateOnly? CreatedTo, IReadOnlyList<string> Statuses, IReadOnlyCollection<string>? ElsaInstanceIds,
     InstanceInvolvement? Involving,
     string? SortBy, bool Descending);
 

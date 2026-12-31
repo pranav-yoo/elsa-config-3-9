@@ -626,13 +626,13 @@ Content-Type: application/json
 { "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
 
-### 9f. EXPECTED 403: scope all for someone who monitors nothing and is not a configurator
-# @expect 403
+### 9f. Someone who monitors nothing has scope all too: their own work (here the two claims they raised)
+# @assert $.data.total_count == 2
 POST {{baseUrl}}/api/v1/instance-management/tasks
 Authorization: Bearer {{requesterLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
-{ "scope": "All" }
+{ "scope": "All", "workflow_definition_id": "{{definitionId}}" }
 
 
 ### 9g. EXPECTED 400: unknown scope

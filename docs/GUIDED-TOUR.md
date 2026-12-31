@@ -139,8 +139,7 @@ A button with `kind: Correction` sends the ticket back to the requester. They ge
 with `RESUBMIT`). Details: `docs/stages/05-correction.md`.
 
 ### 4.8 Task list, filters, sorting, dashboard count
-- `TaskService.ListAsync`: one row per ticket from our table, with its current task (`Rules/CurrentTask.cs`); scope `Available` (a task I could claim), `Pending` (a task I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (configurator, or a monitor's
-  workflows). Filters on attributes and the created date are answered from our tables
+- `TaskService.ListAsync`: one row per ticket from our table, with its current task (`Rules/CurrentTask.cs`); scope `Available` (a task I could claim), `Pending` (a task I hold), `Running` and `Completed` (open and finished instances I took part in), `All` (all of these together, cancelled ones too). Filters on attributes and the created date are answered from our tables
   (`WorkflowInstanceInfra.ListAsync`), as are sorting and paging; Elsa only says which tickets have a task I hold or may claim (`TaskInfra.InstanceIdsAsync`).
 - `TaskInfra.ViewAsync` says what `Available` and `Pending` mean (always one's own), `WorkflowInstanceInfra.Seen` what `Running` and `Completed`
   mean (one's own, plus everyone's in monitored workflows, without those waiting for the caller); the dashboard count uses the same

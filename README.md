@@ -85,7 +85,7 @@ one row per workflow with `available`, `pending`, `running` and `completed`, all
 one's bucket nobody holds, null when the role cannot claim) and `pending` (a task one holds) are always the caller's own. `running` is open and not
 waiting for the caller: raised by them or with a task they completed, and anyone's in the workflows they monitor (a configurator: every
 workflow); `completed` is the same, finished. An instance waiting for the caller is never also running. Drafts and
-cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Running`, `Completed`, or `All` for every submitted instance; always one row per instance)
+cancelled instances count nowhere. The lists behind them: `POST .../tasks` (scope `Available`, `Pending`, `Running`, `Completed`, or `All` for all of them together, cancelled ones too; always one row per instance)
 and `POST /api/v1/workflow-instances/search` with `status` `OPEN` or `COMPLETED` (`mine: true` for one's own). `POST /api/v1/instance-management/task-filters` (`{workflow_definition_id}`) lists what
 the task list can filter and sort on: scopes, statuses, every sort key and the searchable attributes (from the published attribute
 configuration). A filter is `{attribute_key, value}`: a number matches exactly, text matches any part of the value (any case), a date or Dropdown its whole value or code

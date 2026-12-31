@@ -12,8 +12,8 @@ public sealed record AssignTaskRequest(
     [Required] string TaskId, [Required] string UserId, string? Reason, [Required] int? ExpectedRevision, [Required] string OperationId);
 
 /// <summary>Body of POST /api/v1/instance-management/tasks. scope: Available | Pending (default) | Running | Completed | All, one row per instance, the same work the
-/// dashboard count of that name counts (All: every submitted instance for a configurator, the monitored workflows' for a monitor whose role may view tasks; read-only
-/// unless the role may assign or cancel).
+/// dashboard count of that name counts (All: the other four together, and the cancelled ones; a configurator: every submitted
+/// instance).
 /// mine: Running and Completed without those I only see as a monitor or configurator; no effect on the others.
 /// status: the status the row shows. Completed and Cancelled mean the whole instance; any other, an instance with a task in it. Filters
 /// combine with AND; filters (attribute conditions) use the instance-search shape. created_from/to (dates, inclusive, UTC)
