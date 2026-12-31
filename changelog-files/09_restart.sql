@@ -14,3 +14,12 @@ TRUNCATE
   "Elsa"."UserTaskInvitationDeliveries", "Elsa"."UserTaskGuestSessions"
 RESTART IDENTITY;
 --rollback empty
+
+--changeset Pranav:2 labels:restart-workflows
+-- DELETES EVERY WORKFLOW AND GROUP too, so the dashboard is empty. Users and roles stay. Restart the API afterwards.
+TRUNCATE
+  il_workflow.workflow_configurations, il_workflow.dashboard_layouts,
+  il_workflow.member_groups, il_workflow.member_group_users,
+  "Elsa"."WorkflowDefinitions", "Elsa"."Triggers", "Elsa"."WorkflowDefinitionRegistryGenerations"
+RESTART IDENTITY;
+--rollback empty

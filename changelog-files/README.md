@@ -12,6 +12,6 @@ Liquibase-formatted SQL for our tables (schema `il_workflow`). Run the files in 
 | `06_workflow_instances.sql` | `instance_number_counters`, `workflow_instances`, `stage_submissions`, `instance_search_index` | Yes |
 | `07_dashboard_layouts.sql` | `dashboard_layouts` | Yes |
 | `08_users.sql` | `users` | Yes |
-| `09_restart.sql` | none: **deletes** every ticket, `workflow_master` and `attribute_configuration`, once | **Office only**, and only to start over. Skip it locally: `workflow_master` does not exist here. |
+| `09_restart.sql` | none: **deletes** every ticket, `workflow_master` and `attribute_configuration`, once; then every workflow and group | **Office only**, and only to start over. Skip it locally: `workflow_master` does not exist here. |
 
 To change a table, append a new changeset to its file. Never edit a changeset that has already run.
