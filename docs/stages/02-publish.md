@@ -1,6 +1,6 @@
 # Stage 2: Publish
 
-`POST /api/v1/workflow-configurations/{workflow_definition_id}/versions/{workflow_version}/publish`
+`POST /api/v1/workflow-configurations/publish` with `{ "workflow_definition_id": "...", "workflow_version": 1 }`
 → `WorkflowConfigurationController.Publish` → `WorkflowConfigurationService.PublishAsync`.
 
 ## Step by step
@@ -8,7 +8,7 @@
 1. Transaction + advisory lock on the definition ID; re-read the row inside the lock.
 2. Already `Ready`? Return it unchanged (publishing twice is harmless).
 3. Re-run `WorkflowConfigurationValidator`: an approver may have lost a role since the draft was saved.
-4. Load the Elsa draft and compare its hash with `DefinitionHash`: different → **409** "changed outside this API".
+4. Load the Elsa draft and compare its hash with `DefinitionHash`: different → **400** "changed outside this API".
 5. `publisher.PublishAsync` (Elsa). If Elsa rejects the definition → **400** with Elsa's messages.
 6. Update the row: new hash, `Frozen = true`, `Ready = true`, `Revision++`. Commit.
 
@@ -16,11 +16,12 @@
 
 | Flag | Set when | Used by |
 |---|---|---|
-| `Ready` | Publish succeeded | Ticket start (stage 3) refuses unpublished versions |
-| `Frozen` | Publish succeeded; **never cleared** | Saving refuses to edit it, even after Elsa retracts it when a newer version is published |
+| `Ready` | Publish succeeded; cleared when a newer version is published or this one is unpublished | Ticket start (stage 3) refuses unpublished versions |
+| `Frozen` | Publish succeeded; never cleared. `Frozen` without `Ready` is a retired version, which is refused by publish | Saving refuses to edit it, even after Elsa retracts it when a newer version is published |
 | `DefinitionHash` | Every save and publish | Publish and ticket start detect outside edits |
 
 ## Versions
 
-Once published, a version never changes. Running tickets keep the version they started with: the setup is embedded in
+A version goes one way: Draft → Published → Retired (replaced by a newer one, or unpublished). Once published it never changes: changes go into the next version (save with the
+definition ID only), and unpublishing is refused while an instance runs on the version or is pinned to it. Running tickets keep the version they started with: the setup is embedded in
 their flowchart (the snapshot), and ticket start pins the exact version (stage 3).

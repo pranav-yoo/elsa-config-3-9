@@ -38,20 +38,19 @@ The `UserTask` properties are lambdas evaluated by Elsa when it materializes the
 
 ## 4b. People work on the task
 
-Through `TasksController` (`/api/v1/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not mapped unless `ElsaApi:Enabled`.
+Through `InstanceManagementController` (`/api/v1/instance-management/tasks`, `Result` envelope, snake_case). Elsa's own `/elsa/api/user-tasks` is not offered.
 
 | Request | Purpose |
 |---|---|
-| `GET /api/v1/tasks?scope=assigned\|available\|history\|all` | Lists (`available` = tasks I could claim) |
-| `GET /api/v1/tasks/{id}` | Detail: `actions`, `allowed_actions`, `revision`, data |
-| `GET /api/v1/tasks/{id}/events` | Audit trail |
-| `POST /api/v1/tasks/{id}/claim` / `release` | Take or give back a bucket task |
-| `POST /api/v1/tasks/{id}/assign` | Reassign (owner or supervisor) |
-| `POST /api/v1/tasks/{id}/complete` | Press a button: `{ action_key, data: { reason?, comment? }, expected_revision, operation_id }` |
+| `POST /api/v1/instance-management/tasks` | Lists instances from our table, one row each with its current task (`scope` Available = with a task I could claim, Pending = with a task I hold, Running and Completed = open and finished ones I took part in, All), matching the dashboard counts; Running and Completed add everyone's for a configurator or monitor unless `mine: true`, with filters, `instance_number` and dashboard attributes |
+| `POST /api/v1/instance-management/tasks/get` (`{task_id}`) | Detail: `actions` (each `key`, `label`, `require_remark`), `allowed_actions` (both empty once the task has ended), `revision`, data |
+| `POST /api/v1/instance-management/tasks/claim` / `release` (`{task_id, expected_revision, operation_id}`) | Take or give back a bucket task |
+| `POST /api/v1/instance-management/tasks/assign` (adds `user_id`, `reason`) | Reassign (owner or supervisor) |
+| `POST /api/v1/instance-management/actions` | Press a button on the instance: `{ instance_number, action_key, remark?, row_version }` (the holder of the stage's task) |
 
 Every command sends `expected_revision` (optimistic concurrency: a stale revision is a conflict) and `operation_id`
 (idempotency: retrying the same command with the same ID is safe). Commands return **202** when accepted (the next task may take a
-moment to appear) or **409** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
+moment to appear) or **400** with Elsa's conflict code. Elsa enforces who may do what (candidates, owner, supervisors), with `TaskAccessPolicy` adding the observer and supervisor groups.
 
 ## 4c. The answer is validated: `TicketFormProvider` → `TaskDecisionValidator`
 
