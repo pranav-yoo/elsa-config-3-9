@@ -4,19 +4,34 @@ using ILWorkFlow.Contracts.Roles;
 
 namespace ILWorkFlow.Application.Validator.Roles;
 
-/// <summary>Checks a role save before anything is written: a unique name and valid permissions. Every problem is reported together (400).</summary>
+/// <summary>Checks a role save before anything is written: a unique name and valid permissions, or for a delete that no user has the role. Every problem is reported together (400).</summary>
 public sealed class SaveRoleRequestValidator : AbstractValidator<SaveRoleRequest>
 {
     private readonly IRoleInfra _roles;
+    private readonly IUserInfra _users;
 
-    public SaveRoleRequestValidator(IRoleInfra roles)
+    public SaveRoleRequestValidator(IRoleInfra roles, IUserInfra users)
     {
-        _roles = roles;
+        (_roles, _users) = (roles, users);
 
         RuleFor(x => x).CustomAsync(CheckRoleExistsAsync).When(x => !string.IsNullOrWhiteSpace(x.Id));
-        RuleFor(x => x.Name).NotEmpty().WithMessage("name is required.").MaximumLength(200).WithMessage("name can have at most 200 characters.");
-        RuleFor(x => x).CustomAsync(CheckNameIsFreeAsync).When(x => !string.IsNullOrWhiteSpace(x.Name));
-        RuleFor(x => x).Custom(CheckPermissions);
+        When(x => x.Deleted, () =>
+        {
+            RuleFor(x => x.Id).NotEmpty().WithMessage("id is required to delete a role.");
+            RuleFor(x => x).CustomAsync(CheckNobodyHasItAsync).When(x => !string.IsNullOrWhiteSpace(x.Id));
+        }).Otherwise(() =>
+        {
+            RuleFor(x => x.Name).NotEmpty().WithMessage("name is required.").MaximumLength(200).WithMessage("name can have at most 200 characters.");
+            RuleFor(x => x).CustomAsync(CheckNameIsFreeAsync).When(x => !string.IsNullOrWhiteSpace(x.Name));
+            RuleFor(x => x).Custom(CheckPermissions);
+        });
+    }
+
+    /// <summary>Users keep only the role's id and no foreign key guards it: without the role they would lose every permission.</summary>
+    private async Task CheckNobodyHasItAsync(SaveRoleRequest request, ValidationContext<SaveRoleRequest> context, CancellationToken ct)
+    {
+        var count = (await _users.ListAsync(ct)).Count(user => user.Roles.Contains(request.Id!));
+        if (count > 0) context.AddFailure($"{count} user(s) still have this role; give them another role first.");
     }
 
     private async Task CheckRoleExistsAsync(SaveRoleRequest request, ValidationContext<SaveRoleRequest> context, CancellationToken ct)

@@ -142,7 +142,7 @@ Configurations name **member groups**, never single users. A group is a named se
 | `POST /api/v1/groups/get` | `{id}`: one group; `{search}`: names containing it; paged; each with its users. |
 | `POST /api/v1/users` | No `id`: create (`emp_id`, `name`, `email`: the login, stored lowercase, `password`, `role`: exactly one role id, optional `mobile_no`, optional `groups`: add the new user to these groups in the same call). With `id`: edit (`emp_id` never changes; a new `email` changes the login; `groups` is refused: use `POST /api/v1/groups`). `"deleted": true`: delete (and leave every group). |
 | `POST /api/v1/users/get` | `{id, role, search, include_groups}`, all optional; paged, by name. Never returns passwords. |
-| `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). |
+| `POST /api/v1/roles` | No `id`: create (`name`, `permissions` such as `user-tasks:claim`). With `id`: edit (the full new permission list). `"deleted": true` with the `id`: delete for good; 400 while a user has the role. |
 | `POST /api/v1/roles/get` | `{id}`: one role; empty body: every role. |
 
 Configurators only. Every problem in a save comes back together as one 400 (`messages` lists each one) and nothing is saved:

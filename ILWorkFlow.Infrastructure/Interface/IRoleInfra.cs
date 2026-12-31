@@ -10,4 +10,5 @@ public interface IRoleInfra
     Task<Role?> FindByNameAsync(string name, CancellationToken ct);
     Task<IEnumerable<Role>> ListAsync(CancellationToken ct);
     Task SaveAsync(Role role, CancellationToken ct);
+    Task DeleteAsync(string id, CancellationToken ct);
 }

@@ -1,5 +1,5 @@
 # Elsa roles (a role is a named list of permissions; users get roles), managed through our API (Elsa stores them).
-# One POST: no id = create (the server generates the id), with id = edit name and permissions. GET returns one role
+# One POST: no id = create (the server generates the id), with id = edit name and permissions, or "deleted": true = delete (400 while a user has the role). GET returns one role
 # (?id=) or all. Configurators only. Run Authentication.http first.
 # The current workflow configuration needs exactly three roles (a user has exactly one); sections R1-R3 set each one's
 # permissions by id. On a database without them, drop the "id" line to create the role instead.
@@ -134,3 +134,29 @@ Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
 Content-Type: application/json
 
 { "id": "no-such-role" }
+
+
+### 8. EXPECTED 400: a role someone has cannot be deleted (this caller has Configurator)
+# @expect 400
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{configuratorRoleId}}", "deleted": true }
+
+
+### 9. Delete the role of step 1: the id is enough
+POST {{baseUrl}}/api/v1/roles
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createRole.response.body.$.data.id}}", "deleted": true }
+
+
+### 10. EXPECTED 404: it is gone
+# @expect 404
+POST {{baseUrl}}/api/v1/roles/get
+Authorization: Bearer {{configuratorLogin.response.body.$.data.access_token}}
+Content-Type: application/json
+
+{ "id": "{{createRole.response.body.$.data.id}}" }

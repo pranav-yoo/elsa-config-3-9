@@ -5,13 +5,19 @@ using ILWorkFlow.Contracts.Roles;
 
 namespace ILWorkFlow.Application.Services;
 
-/// <summary>Create, edit and read Elsa roles (POST /api/v1/roles and /roles/get). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
-public sealed class RoleService(IRoleInfra roles)
+/// <summary>Create, edit, delete and read Elsa roles (POST /api/v1/roles and /roles/get). Elsa stores them; this class only adds our rules. Configurators only (RolesController's policy).</summary>
+public sealed class RoleService(IRoleInfra roles, IUserInfra users)
 {
-    /// <summary>Creates (no id) or updates (with id) a role.</summary>
-    public async Task<RoleResponse> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
+    /// <summary>Creates (no id) or updates (with id) a role. Returns the saved role, or null when it was deleted.</summary>
+    public async Task<RoleResponse?> SaveAsync(ClaimsPrincipal caller, SaveRoleRequest request, CancellationToken ct)
     {
-        await new SaveRoleRequestValidator(roles).ValidateAndThrowAsync(request, ct);
+        await new SaveRoleRequestValidator(roles, users).ValidateAndThrowAsync(request, ct);
+
+        if (request.Deleted)
+        {
+            await roles.DeleteAsync(request.Id!, ct);
+            return null;
+        }
 
         var role = request.Id is { Length: > 0 }
             ? (await roles.FindAsync(request.Id, ct))!

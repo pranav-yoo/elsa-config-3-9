@@ -17,11 +17,11 @@ namespace ILWorkFlow.API.Controller;
 [ConfiguratorOnly]
 public sealed class RolesController(RoleService roles) : ControllerBase
 {
-    /// <summary>Create a role (no id) or edit one (with id). Configurators only.</summary>
+    /// <summary>Create a role (no id), or edit or delete one (with id). Configurators only.</summary>
     [HttpPost]
     [ProducesResponseType(typeof(Result<RoleResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Save([FromBody] SaveRoleRequest request, CancellationToken ct) =>
-        ApiResultHelper.Ok(await roles.SaveAsync(User, request, ct));
+        await roles.SaveAsync(User, request, ct) is { } saved ? ApiResultHelper.Ok(saved) : ApiResultHelper.Ok<object?>(null, "Role deleted.");
 
     /// <summary>One role (id), or every role (empty body).</summary>
     [HttpPost("get")]
